@@ -13,6 +13,13 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   for, so the Windows rules, stories and graph run on them; every other action type is kept as a
   Defender row with its action type as the operation. Times without a zone are read in the
   evidence's zone, else as UTC, and said so; a record exported twice is in the case once.
+- A case exports as an anonymized bundle, for a machine not cleared for the case (Report, case
+  bundle panel). Accounts, computers, the organisation's domains and addresses, private IP
+  addresses, domain SIDs, tenant and object ids, MAC addresses, people's names and listed words
+  are replaced by keyed pseudonyms in every field and in free text, the same pseudonym for a name
+  everywhere, so findings, chains, stories and notes still join after import. Subnets, RIDs and
+  Windows' own accounts are kept; internet indicators are kept unless asked. A passphrase gives
+  the same pseudonyms in every package; a separate map file reads them back.
 - Server limits hold in more places, and a staged upload belongs to whoever started it. Each read
   of a mail rescore job runs within `FORENSIC_STORE_QUERY_MAX_S`; a read past it ends the job with
   an error that names the limit, and the mail scores are left as they were. A cancelled server

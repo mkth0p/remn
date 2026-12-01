@@ -101,6 +101,53 @@ document. Older server backups omitted row IDs, so their investigation links can
 recovered reliably; import rejects those explicitly. Original evidence files are separate
 from these parsed-data backups and should be retained separately.
 
+### Anonymized case bundles
+
+The same panel exports an anonymized bundle, for a machine or a colleague not cleared for the
+case. It imports like any other bundle, and the case it makes has the same rows, findings,
+reviews, notes, chains and stories, with the organisation's names replaced by pseudonyms.
+
+What is replaced, in every field and in free text (raw event XML, command lines, script blocks,
+mail subjects, bodies and headers, notes, AI conversations, report text, keys of nested maps):
+
+| Name | Learnt from | Becomes |
+|---|---|---|
+| Accounts | user fields (`TargetUserName`, `SubjectUserName`, UPNs, `UserId`, `DOMAIN\user`), profile paths, `CN=` | `user-3fa9c2` |
+| Computers | `Computer`, `WorkstationName`, device and host name fields, UNC paths, machine accounts (`WS01$`) | `HOST-8B1D04`, and `HOST-8B1D04$` |
+| The organisation's domains | case settings, AD domain fields, UPNs, recipients, `DC=` | label by label: `ws01.corp.acme.fr` is `HOST-….org-….org-….fr`; NetBIOS `ACME` is the same `ORG-…` token as the `acme` label, also inside a lookalike such as `acme-secure.com` |
+| E-mail addresses | at an internal domain, or whose local part is a known account | `user-…@org-….fr` |
+| People | display names, recipients, VIP and organisation names, internal senders, analyst | `Person 1CA27F`; given and family names alone when written with a capital |
+| Private IPv4 and IPv6 | anywhere | the same range, with subnets kept (each octet is permuted under a key that depends on the octets before it: two hosts of one /24 stay in one /24; `.0` and `.255` stay); a CIDR in the settings maps to the right CIDR |
+| Domain SIDs | anywhere | `S-1-5-21-` with a new domain part and the same RID (500, 512 and 1107 still read as they did); Entra SIDs `S-1-12-1-` replaced whole |
+| Tenant, organisation, object, device ids | GUID and id fields | another GUID of the same shape; the same GUID in free text too |
+| MAC addresses | anywhere | the vendor prefix kept |
+| Listed words | the export's own list (client name, projects, sites) and OU names | `term-…` |
+
+Kept as they are: times, event ids, rule ids and finding keys, hashes, Windows' own accounts
+and groups (`SYSTEM`, `Administrator`, `krbtgt`, `Domain Admins`), system paths and process
+names, well-known SIDs, loopback, multicast and documentation addresses. Internet addresses,
+external domains and external senders are the investigation's indicators and are kept unless
+the export is asked to replace them too: an internet IPv4 address then becomes one in
+198.18.0.0/15 (read as an internet address, without its subnet), an IPv6 one one in
+2001:db8::/32, and a domain found in a sender, URL host or DNS query field, outside the 10,000
+most visited, is replaced label by label wherever it appears.
+The export can also leave out raw event XML, mail HTML and full mail headers. Encoded content
+(a base64 command line, attachment content) is not decoded and is not rewritten.
+
+Pseudonyms are keyed (HMAC-SHA-256). With a passphrase (stretched with PBKDF2, 600,000 rounds)
+every package of the case anonymized with it maps each name the same way, so two packages still
+line up; without one, the key is random and lives only for that export. The bundle's header says
+it is anonymized and gives a key id, which says nothing of the key. A second file,
+`….anonymization-map.json`, lists each pseudonym and what it stands for: it stays on the
+cleared machine and must never travel with the bundle. `reidentify` in
+`frontend/src/data/anonymize/bundle.ts` reads a text written on the other machine back with it.
+The plain bundle the export reads is written to the browser's private storage and removed once
+the anonymized one is written; neither file name carries the case's name.
+
+The replacement works from the names the case holds: a name that appears only in free text,
+never in a field or a shape it knows, is replaced only if it is listed. Read the anonymized
+bundle before it leaves (it is text) and list what remains.
+
 The server's operator backs up the server stores themselves, every case at once, with
 `tools/store_backup.py`: a byte copy of each store with its digests and row counts, checked
 before it counts, and a restore that checks the backup first and never writes over a case.

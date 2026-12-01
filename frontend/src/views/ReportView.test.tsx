@@ -30,11 +30,12 @@ vi.mock('../util/export', async (orig) => ({
   downloadBlob: vi.fn(),
   exportCaseBundle: vi.fn(async (_k: unknown, progress: (m: string) => void) => progress('bundle written')),
   importCaseBundle: vi.fn(async () => 7),
+  exportAnonymizedCaseBundle: vi.fn(async (_k: unknown, _o: unknown, progress: (m: string) => void) => progress('anonymized bundle written')),
 }))
 vi.mock('../data/stories', async (orig) => ({ ...(await orig<typeof import('../data/stories')>()), buildStories: vi.fn(async () => undefined) }))
 
 import { ReportView } from './ReportView'
-import { downloadBlob, exportCaseBundle, importCaseBundle } from '../util/export'
+import { downloadBlob, exportAnonymizedCaseBundle, exportCaseBundle, importCaseBundle } from '../util/export'
 import { buildStories } from '../data/stories'
 
 const WAIT = { timeout: 8000 }
@@ -279,6 +280,25 @@ describe('the parts of the Report page', () => {
       fireEvent.change(input, { target: { files: [new File(['{}'], 'case.remn.ndjson')] } })
       await waitFor(() => expect(vi.mocked(importCaseBundle)).toHaveBeenCalledTimes(1), WAIT)
       await waitFor(() => expect(toasts().some((t) => t.startsWith('case imported (#7)'))).toBe(true), WAIT)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'exports an anonymized bundle with the words, passphrase and choices given',
+    async () => {
+      await act(async () => {
+        render(<ReportView />)
+      })
+      await waitFor(() => screen.getByText(/anonymized bundle \(for a machine/), WAIT)
+      fireEvent.click(screen.getByText(/anonymized bundle \(for a machine/))
+      fireEvent.change(screen.getByLabelText(/passphrase \(optional/), { target: { value: 'a long passphrase' } })
+      fireEvent.change(screen.getByLabelText(/words to replace as well/), { target: { value: 'Acme\n\n Project Kite \n' } })
+      fireEvent.click(screen.getByLabelText(/leave out raw event XML/))
+      fireEvent.click(screen.getByText('export anonymized bundle and its map'))
+      expect(vi.mocked(exportAnonymizedCaseBundle)).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(exportAnonymizedCaseBundle).mock.calls[0][1]).toEqual({ passphrase: 'a long passphrase', terms: ['Acme', 'Project Kite'], external: false, dropRaw: true })
+      expect(await screen.findByText('anonymized bundle written')).toBeTruthy()
     },
     TEST_TIMEOUT,
   )

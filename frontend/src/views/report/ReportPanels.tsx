@@ -7,7 +7,7 @@ import type { ReportSettings } from '../../data/review'
 import { getDb, type Case, type CaseNote, type Finding } from '../../db/schema'
 import { toast } from '../../state/store'
 import { fmtNum, renderMarkdown } from '../../util/format'
-import { downloadBlob, exportCaseBundle, importCaseBundle } from '../../util/export'
+import { downloadBlob, exportAnonymizedCaseBundle, exportCaseBundle, importCaseBundle } from '../../util/export'
 import { navigatorLayer, timelineRecords, toTimelineCsv, toTimesketchJsonl } from '../../util/responderExports'
 import { ORDER } from './model'
 
@@ -225,7 +225,69 @@ export function CaseBundlePanel({ kase }: { kase: Case }) {
           <div className="big">drop a bundle to import</div>
         </Dropzone>
         <div className="hint">The bundle contains every row of the case and a SHA-256 of its content, verified at import.</div>
+        <AnonymizedExport kase={kase} />
       </div>
     </div>
+  )
+}
+
+/** The same bundle with the organisation's names replaced, for a machine that is not cleared for the case. */
+function AnonymizedExport({ kase }: { kase: Case }) {
+  const [passphrase, setPassphrase] = useState('')
+  const [terms, setTerms] = useState('')
+  const [external, setExternal] = useState(false)
+  const [dropRaw, setDropRaw] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState('')
+  const run = () => {
+    setBusy(true)
+    exportAnonymizedCaseBundle(
+      kase,
+      {
+        passphrase: passphrase || undefined,
+        terms: terms
+          .split(/\r?\n/)
+          .map((t) => t.trim())
+          .filter(Boolean),
+        external,
+        dropRaw,
+      },
+      setProgress,
+    )
+      .catch((e) => toast('err', e.message, 0))
+      .finally(() => setBusy(false))
+  }
+  return (
+    <details className="col" style={{ gap: 6 }}>
+      <summary className="small">anonymized bundle (for a machine not cleared for this case)</summary>
+      <div className="hint">
+        Every user, computer, internal domain and address, SID, tenant and object id, person's name and listed word is replaced by a pseudonym, in every field and in free text (raw records, command
+        lines, mail bodies, notes, AI conversations). A name becomes the same pseudonym everywhere, so findings, timelines, chains and stories still join; private addresses keep their subnets and SIDs
+        their RIDs. A second file maps each pseudonym back: keep it on this machine, never with the bundle. Times, hashes, rule ids and Windows' own accounts and paths are kept. Encoded content
+        (base64 command lines, attachments) is not read.
+      </div>
+      <label className="col small" style={{ gap: 2 }}>
+        passphrase (optional: the same one gives the same pseudonyms in every package of the case)
+        <input className="input small" type="password" autoComplete="new-password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+      </label>
+      <label className="col small" style={{ gap: 2 }}>
+        words to replace as well, one per line (client name, projects, sites, people the case does not name in its fields)
+        <textarea className="input small" rows={3} value={terms} onChange={(e) => setTerms(e.target.value)} />
+      </label>
+      <label className="row small" style={{ gap: 6 }}>
+        <input type="checkbox" checked={external} onChange={(e) => setExternal(e.target.checked)} />
+        also replace internet addresses, external domains and addresses (the attacker's indicators then no longer read as themselves)
+      </label>
+      <label className="row small" style={{ gap: 6 }}>
+        <input type="checkbox" checked={dropRaw} onChange={(e) => setDropRaw(e.target.checked)} />
+        leave out raw event XML, mail HTML and full headers
+      </label>
+      <div className="row">
+        <button className="btn sm" disabled={busy} onClick={run}>
+          <IconDownload /> export anonymized bundle and its map
+        </button>
+        <span className="small dim">{progress}</span>
+      </div>
+    </details>
   )
 }
