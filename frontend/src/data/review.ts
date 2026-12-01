@@ -40,6 +40,8 @@ export interface ReportSettings {
   includeReviewed: boolean
   /** only findings an analyst has looked at (status not new) */
   onlyReviewed: boolean
+  /** the "How AI was used" section (the analyst's choice: no proposal sets it) */
+  includeAiUsage: boolean
   /** the stories section (the decided stories still count in the verdict when it is off) */
   includeStories: boolean
   /** sections written for this case (by the analyst, or the model's proposal the analyst accepted) */
@@ -211,6 +213,7 @@ export const DEFAULT_REPORT: ReportSettings = {
   includeReviewed: true,
   onlyReviewed: false,
   includeStories: true,
+  includeAiUsage: true,
   customSections: [],
   client: EMPTY_CLIENT,
   language: 'en',

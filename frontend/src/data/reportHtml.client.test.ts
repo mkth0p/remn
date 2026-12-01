@@ -514,3 +514,29 @@ describe('sections written for the case', () => {
     expect(groupByRule([k1, k2]).map((g) => g.title)).toEqual(['Files copied to a USB disk', 'Libraries saved as archives'])
   })
 })
+
+describe('the "How AI was used" section', () => {
+  const ai = {
+    runs: 2,
+    toolCalls: 9,
+    proposals: 3,
+    accepted: 2,
+    rejected: 1,
+    undone: 0,
+    notices: 0,
+    models: ['sonnet'],
+    transports: ['claude'],
+    first: 1,
+    last: 2,
+    byProposalKind: {},
+    check: { entries: 14, intact: true, head: 'ab'.repeat(32) },
+  }
+  it('prints when a model took part, and not when the analyst leaves it out', () => {
+    const base = data({}, { ai })
+    expect(section(buildReportHtml(base), 'ai')).toContain('ab'.repeat(32))
+    const off = { ...base, settings: { ...base.settings, includeAiUsage: false } }
+    expect(section(buildReportHtml(off), 'ai')).toBe('')
+    expect(reportDocumentXml(base)).toContain('How AI was used')
+    expect(reportDocumentXml(off)).not.toContain('How AI was used')
+  })
+})

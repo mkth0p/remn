@@ -2104,7 +2104,7 @@ export function buildReportHtml(d: ReportData): string {
         )}${groups.some((g) => d.ruleAuthors?.[g.ruleId]) ? `<div class="cap">${h(t.finding.authors)}</div>` : ''}`
       : `<div class="empty">${h(t.finding.none)}</div>`,
   })
-  if (d.ai && d.ai.runs) sections.push({ id: 'ai', title: t.section.ai, body: aiSection(t, d.ai) })
+  if (d.ai && d.ai.runs && settings.includeAiUsage !== false) sections.push({ id: 'ai', title: t.section.ai, body: aiSection(t, d.ai) })
   sections.push({ id: 'method', title: t.section.method, body: method(t, d, verdict, confidence) })
   sections.push({
     id: 'settings',

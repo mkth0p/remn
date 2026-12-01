@@ -245,7 +245,8 @@ key and is kept in the browser's database: it does not show the newest entries r
 the chain hashed again from any entry onward by whoever holds the case. The ledger tab lists
 the entries and verifies the chain, says what the check finds and what it does not, and shows
 the head whole, as the report prints it; the triage pass and the executive summary are recorded
-too. It travels in the case bundle. The report prints a section "How AI was used": runs,
+too. It travels in the case bundle. The report prints a section "How AI was used" (the analyst
+can leave it out from the report contents; no proposal of the model can): runs,
 models and where they ran, tool calls, what was proposed and what became of it by kind, the
 notices, the state of the chain with its head (the last entry's SHA-256, printed whole) and a
 sentence saying what the chain shows and what it does not. A later copy of the case whose

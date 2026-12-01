@@ -40,6 +40,7 @@ export function ReportContents({ settings, save }: { settings: ReportSettings; s
         <Toggle on={settings.includeIocs} onChange={(v) => save({ includeIocs: v })} label="indicators" />
         <Toggle on={settings.includeEvidence} onChange={(v) => save({ includeEvidence: v })} label="evidence" />
         <Toggle on={settings.onlyReviewed} onChange={(v) => save({ onlyReviewed: v })} label="only what was reviewed" />
+        <Toggle on={settings.includeAiUsage !== false} onChange={(v) => save({ includeAiUsage: v })} label="how AI was used" />
         <Toggle on={settings.includeStories !== false} onChange={(v) => save({ includeStories: v })} label="stories" />
         <Toggle on={settings.includeReviewed !== false} onChange={(v) => save({ includeReviewed: v })} label="reviewed findings" />
         <Toggle on={settings.includeFp} onChange={(v) => save({ includeFp: v })} label="false positives" />

@@ -616,7 +616,7 @@ export function reportDocumentXml(d: ReportData): string {
     if (d.findings.some((f) => d.ruleAuthors?.[f.ruleId])) body.push(caption(t.finding.authors))
   } else body.push(para(t.finding.none))
 
-  if (d.ai && d.ai.runs) {
+  if (d.ai && d.ai.runs && settings.includeAiUsage !== false) {
     const a = aiTexts(d.ai, t)
     body.push(heading(t.section.ai, 1))
     body.push(para(a.intro))
