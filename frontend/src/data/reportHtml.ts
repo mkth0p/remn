@@ -3,7 +3,8 @@ import type { Chain, ChainStep } from './chains'
 import { groupByIncident, storyCoverageWarnings, storyOwnGaps, type ReportStory, type StoryIncident, type StoryResult } from './stories'
 import type { DecidedStory } from './storyDecisions'
 import { spineBasis, spineSteps } from './storyFlow'
-import type { ChainReview, ClientReport, ReportSettings } from './review'
+import type { ChainReview, ClientReport, CustomSection, ReportSettings } from './review'
+import { KEY_FINDING_RULE } from '../rules/keyFinding'
 import { chainSeverity, effectiveSeverity, stepVisible } from './review'
 import { HOST_FIELDS, USER_FIELDS, type Incident } from '../rules/incidents'
 import { ruleAuthorOf, ruleAuthors } from '../rules/authors'
@@ -1043,7 +1044,9 @@ interface RuleGroup {
 export function groupByRule(findings: Finding[], said: Record<string, string> = {}): RuleGroup[] {
   const groups = new Map<string, RuleGroup>()
   for (const f of findings) {
-    let g = groups.get(f.ruleId)
+    // each key finding is its own line: they share a rule id, not a subject
+    const gk = f.ruleId === KEY_FINDING_RULE ? `${f.ruleId}|${f.id ?? f.key}` : f.ruleId
+    let g = groups.get(gk)
     if (!g) {
       g = {
         ruleId: f.ruleId,
@@ -1060,7 +1063,7 @@ export function groupByRule(findings: Finding[], said: Record<string, string> = 
         escalations: [],
         ids: [],
       }
-      groups.set(f.ruleId, g)
+      groups.set(gk, g)
     }
     if (f.id != null) g.ids.push(f.id)
     g.findings++
@@ -1862,6 +1865,28 @@ interface Section {
   body: string
 }
 
+/** Sections written for the case, each after the section it names (or before the evidence when that one does not print). */
+function placeCustomSections(sections: Section[], custom: CustomSection[], t: ReportText): void {
+  custom.forEach((c, i) => {
+    const body =
+      (c.body.trim() ? `<div class="narr">${md(c.body)}</div>` : '') +
+      (c.columns.length && c.rows.length
+        ? table(
+            c.columns,
+            c.rows.map((r) => r.map(h)),
+          )
+        : '') +
+      (c.by === 'ai' ? `<div class="cap ai">${h(t.summary.byAi)}</div>` : '')
+    const section: Section = { id: `custom-${i}`, title: c.title, count: c.rows.length || undefined, body }
+    // after the anchor and the custom sections already placed after it
+    let at = sections.findIndex((x) => x.id === c.after)
+    if (at < 0) at = sections.findIndex((x) => x.id === 'evidence') - 1
+    if (at < -1) at = sections.length - 1
+    while (sections[at + 1]?.id.startsWith('custom-')) at++
+    sections.splice(at + 1, 0, section)
+  })
+}
+
 /** A string as CSS writes it, quoted: nothing in it can close the string or the style element. */
 const cssString = (s: string) => {
   // a backslash and a quote are escaped as themselves; control characters and the angle brackets by their code
@@ -2099,6 +2124,8 @@ export function buildReportHtml(d: ReportData): string {
       }),
     )}</div>`,
   })
+
+  placeCustomSections(sections, settings.customSections ?? [], t)
 
   const num = (i: number) => String(i + 1).padStart(2, '0')
   const font =

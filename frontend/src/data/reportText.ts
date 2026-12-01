@@ -367,6 +367,7 @@ const en = {
       rule_decision: 'rule decision',
       report_fields: 'report text',
       key_finding: 'key finding',
+      report_section: 'report section',
     } as Record<string, string>,
   },
 
@@ -1228,6 +1229,7 @@ const fr: ReportText = {
       rule_decision: 'décision par règle',
       report_fields: 'texte du rapport',
       key_finding: 'constat clé',
+      report_section: 'section du rapport',
     },
     ledgerScope:
       "La chaîne révèle une entrée modifiée après son écriture, une entrée supprimée parmi des entrées plus récentes et un trou dans la numérotation. Elle ne révèle ni la suppression des entrées les plus récentes, ni une chaîne réécrite, à partir de n'importe quelle entrée, par quiconque détient le dossier : aucune clé ne la protège, et elle est conservée dans la base de données du navigateur et dans l'export du dossier. La tête est imprimée en entier : une copie ultérieure du dossier dont le registre contient encore une entrée portant cette empreinte a toutes ses entrées jusqu'à celle-ci telles qu'elles étaient à l'établissement de ce rapport.",

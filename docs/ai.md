@@ -195,9 +195,17 @@ every alert:
   analyst edits each field in the inbox before accepting; the analyst's own confidence is
   never proposed.
 - `propose_report_settings`: what prints: the severity floor, the chain detail, the
-  sections, false positives, and whether findings decided "reviewed" print
-  (`includeReviewed`; when they do not, the report says so under "How this was produced").
-  `get_case_summary` gives the current settings.
+  sections (stories among them), false positives, and whether findings decided "reviewed"
+  print (`includeReviewed`; when they do not, the report says so under "How this was
+  produced"). With the stories off, nothing about them prints, and the stories the analyst
+  decided still count in the verdict. `get_case_summary` gives the current settings.
+- `propose_report_section`: a section of the report's own for this case, for what the
+  standard sections do not hold (the files a user downloaded or copied, the accounts reached):
+  a title, markdown text and a table of at most 8 columns and 500 rows, placed after the
+  summary, the conclusion, "What happened", the recommendations, the incidents or the case
+  timeline. It cites the rows it was drawn from and is labelled as drafted by the model; one
+  with the title of a section already there replaces it, and waits for a one-by-one look. The
+  report contents on the Review page list these sections, each with a button to remove it.
 
 ## The approval inbox
 

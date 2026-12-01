@@ -113,6 +113,7 @@ const KIND_LABEL: Record<Proposal['kind'], string> = {
   rule_decision: 'rule decision',
   report_fields: 'report text',
   key_finding: 'key finding',
+  report_section: 'report section',
 }
 
 const FIELD_LABEL: Record<string, string> = {
@@ -133,16 +134,23 @@ const FIELD_LABEL: Record<string, string> = {
 }
 
 function ProposalCard({ kase, p, onDone }: { kase: Case; p: Proposal; onDone: () => void }) {
-  const original = p.note?.text ?? p.summary?.text ?? p.keyFinding?.description ?? ''
+  const original = p.note?.text ?? p.summary?.text ?? p.keyFinding?.description ?? p.section?.body ?? ''
   const [text, setText] = useState(original)
   const [fields, setFields] = useState<Record<string, string>>(() => ({ ...(p.fields?.set ?? {}) }) as Record<string, string>)
   const [busy, setBusy] = useState(false)
-  const editable = p.kind === 'note' || p.kind === 'summary' || p.kind === 'key_finding'
+  const editable = p.kind === 'note' || p.kind === 'summary' || p.kind === 'key_finding' || p.kind === 'report_section'
   const accept = async () => {
     setBusy(true)
     let edits: Partial<Proposal> = {}
     if (editable && text !== original)
-      edits = p.kind === 'note' ? { note: { ...p.note!, text } } : p.kind === 'summary' ? { summary: { text } } : { keyFinding: { ...p.keyFinding!, description: text } }
+      edits =
+        p.kind === 'note'
+          ? { note: { ...p.note!, text } }
+          : p.kind === 'summary'
+            ? { summary: { text } }
+            : p.kind === 'report_section'
+              ? { section: { ...p.section!, body: text } }
+              : { keyFinding: { ...p.keyFinding!, description: text } }
     if (p.kind === 'report_fields' && p.fields && Object.entries(fields).some(([k, v]) => v !== (p.fields!.set as Record<string, string>)[k]))
       edits = { fields: { ...p.fields, set: Object.fromEntries(Object.entries(fields).filter(([, v]) => v.trim())) } }
     const r = await acceptProposals(kase, [p.id], Object.keys(edits).length ? { [p.id]: edits } : {})
@@ -185,7 +193,9 @@ function ProposalCard({ kase, p, onDone }: { kase: Case; p: Proposal; onDone: ()
           {p.keyFinding.attack.length ? ` · ${p.keyFinding.attack.join(', ')}` : ''} · printed first in the report
         </div>
       )}
-      {editable && <textarea className="textarea small" rows={p.kind === 'summary' || p.kind === 'key_finding' ? 8 : 3} value={text} onChange={(e) => setText(e.target.value)} />}
+      {editable && (
+        <textarea className="textarea small" rows={p.kind === 'summary' || p.kind === 'key_finding' || p.kind === 'report_section' ? 8 : 3} value={text} onChange={(e) => setText(e.target.value)} />
+      )}
       {p.kind === 'report_fields' &&
         Object.keys(fields).map((k) => (
           <label key={k} className="small" style={{ display: 'block' }}>
@@ -194,6 +204,33 @@ function ProposalCard({ kase, p, onDone }: { kase: Case; p: Proposal; onDone: ()
             <textarea className="textarea small" rows={k.startsWith('period') ? 1 : 3} value={fields[k]} onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
           </label>
         ))}
+      {p.kind === 'report_section' && p.section && p.section.columns.length > 0 && (
+        <details>
+          <summary className="small">
+            table: {p.section.rows.length} row(s) · {p.section.columns.join(', ')}
+          </summary>
+          <div style={{ maxHeight: 220, overflow: 'auto' }}>
+            <table className="small">
+              <thead>
+                <tr>
+                  {p.section.columns.map((c) => (
+                    <th key={c}>{c}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {p.section.rows.slice(0, 50).map((r, i) => (
+                  <tr key={i}>
+                    {r.map((c, j) => (
+                      <td key={j}>{c}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       {p.kind === 'rule_decision' && p.ruleDecision && (
         <div className="small dim">
           rule {p.ruleDecision.ruleId} · {p.ruleDecision.count} finding(s) outside chains

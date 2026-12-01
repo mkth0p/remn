@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSettings, type Case, type Evidence, type Finding } from '../db/schema'
 import { buildIncidents } from '../rules/incidents'
-import { clientReport, DEFAULT_REPORT, EMPTY_BRANDING, EMPTY_CLIENT, reportBranding, type ClientReport, type ReportBranding } from './review'
+import { clientReport, customSections, DEFAULT_REPORT, EMPTY_BRANDING, EMPTY_CLIENT, reportBranding, type ClientReport, type ReportBranding } from './review'
 import {
   buildReportHtml,
   ruleAuthors,
@@ -13,8 +13,10 @@ import {
   computeConfidence,
   spineStartingPoint,
   techniqueTable,
+  groupByRule,
   type ReportData,
 } from './reportHtml'
+import { KEY_FINDING_RULE } from '../rules/keyFinding'
 import { reportDocumentXml, buildReportDocx } from './reportDocx'
 import type { ReportLanguage } from './reportText'
 import { validateRule, type Rule } from '../rules/engine'
@@ -469,5 +471,46 @@ describe('the AI ledger in the report', () => {
     const html = section(buildReportHtml(data({}, { ai: ai(false) })), 'ai')
     expect(html).toContain('chain broken at entry 3')
     expect(html).toContain('It does not show the newest entries removed')
+  })
+})
+
+describe('sections written for the case', () => {
+  const downloads = {
+    id: 's1',
+    title: 'Files downloaded',
+    body: 'Every file the browser saved, from the download events.',
+    columns: ['when (UTC)', 'file'],
+    rows: [
+      ['2026-04-02 09:00', 'C:\\Users\\jdoe\\Downloads\\offer <1>.zip'],
+      ['2026-04-02 09:05', 'C:\\Users\\jdoe\\Downloads\\prices.xlsx'],
+    ],
+    after: 'happened' as const,
+    by: 'ai' as const,
+  }
+
+  it('prints a custom section after the section it names, with its table escaped, in HTML and in Word', () => {
+    const base = data()
+    const html = buildReportHtml({ ...base, settings: { ...base.settings, customSections: [downloads] } })
+    const ids = [...html.matchAll(/<section class="s" id="([^"]+)">/g)].map((m) => m[1])
+    expect(ids.indexOf('custom-0')).toBe(ids.indexOf('happened') + 1)
+    const s = section(html, 'custom-0')
+    expect(s).toContain('Files downloaded')
+    expect(s).toContain('offer &lt;1&gt;.zip')
+    expect(s).toContain('prices.xlsx')
+    const xml = reportDocumentXml({ ...base, settings: { ...base.settings, customSections: [downloads] } })
+    expect(xml).toContain('Files downloaded')
+    expect(xml).toContain('prices.xlsx')
+  })
+
+  it('reads stored sections into their type and limits', () => {
+    expect(customSections([{ title: 'x', columns: ['a'], rows: [['1', '2'], 'bad'], after: 'nowhere' }, { body: 'no title' }, null])).toEqual([
+      { id: expect.any(String), title: 'x', body: '', columns: ['a'], rows: [['1']], after: 'incidents', by: 'analyst' },
+    ])
+  })
+
+  it('prints each key finding on its own line among the findings by rule', () => {
+    const k1 = f({ ruleId: KEY_FINDING_RULE, title: 'Files copied to a USB disk', status: 'escalated' })
+    const k2 = f({ ruleId: KEY_FINDING_RULE, title: 'Libraries saved as archives', status: 'escalated' })
+    expect(groupByRule([k1, k2]).map((g) => g.title)).toEqual(['Files copied to a USB disk', 'Libraries saved as archives'])
   })
 })

@@ -14,7 +14,10 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   "reviewed" can be left out of the report (`includeReviewed`, a toggle in the report contents);
   the report then says so. A proposal that takes anything out of the report, or replaces text
   already written, is never accepted in bulk. `get_case_summary` gives the agent the rules behind
-  the findings and the report's settings.
+  the findings and the report's settings. It can also add a section of the report's own, with
+  markdown text and a table (the files a user downloaded, say), after the section it names
+  (`propose_report_section`), and turn the stories section off (`includeStories`). Key findings
+  print one line each among the findings by rule.
 
 - Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
   the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their

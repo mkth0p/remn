@@ -23,10 +23,10 @@ import type { RowRef } from './evidence'
 import { refKey } from './evidence'
 import type { Case } from '../db/schema'
 import type { Decision, TriageEntry } from '../data/aiReview'
-import { loadReportSettings, saveReportSettings, type ClientReport, type ReportSettings } from '../data/review'
+import { loadReportSettings, saveReportSettings, type ClientReport, type CustomSection, type ReportSettings } from '../data/review'
 import { addKeyFinding, type KeyFindingDraft } from '../data/keyFindings'
 
-export type ProposalKind = 'decision' | 'note' | 'row_mark' | 'rule' | 'summary' | 'report_settings' | 'rule_decision' | 'report_fields' | 'key_finding'
+export type ProposalKind = 'decision' | 'note' | 'row_mark' | 'rule' | 'summary' | 'report_settings' | 'rule_decision' | 'report_fields' | 'key_finding' | 'report_section'
 
 /** The report settings the agent may propose: what prints, not who the report is for or how it looks. */
 export type ProposedReportSettings = Partial<
@@ -44,6 +44,7 @@ export type ProposedReportSettings = Partial<
     | 'includeFp'
     | 'includeReviewed'
     | 'onlyReviewed'
+    | 'includeStories'
   >
 >
 
@@ -106,6 +107,8 @@ export interface Proposal {
   /** report_fields: the client report's text fields to write, and the ones holding text already when proposed */
   fields?: { set: ProposedReportFields; replaces: ReportField[] }
   keyFinding?: KeyFindingDraft
+  /** report_section: the section to add, or to put in place of the custom section of the same title (`replaces`) */
+  section?: CustomSection & { replaces?: boolean }
   createdAt: number
   decidedAt?: number
   by: 'agent' | 'triage' | 'chat'
@@ -126,6 +129,8 @@ export interface Proposal {
     fieldsBefore?: ProposedReportFields
     /** rule_decision: the findings it changed, as they were (under `findings`, so a bundle import renumbers them) */
     findings?: FindingBefore[]
+    /** report_section: the custom sections as they were */
+    sectionsBefore?: CustomSection[]
     previousSummary?: { text: string | null; by: unknown; at: unknown }
     marksBefore?: RowMark[]
     undone?: boolean
@@ -176,7 +181,8 @@ export async function propose(caseId: number, p: Omit<Proposal, 'id' | 'status' 
         (p.kind === 'decision' && it.kind === 'decision' && it.target === p.target) ||
         (p.kind === 'rule_decision' && it.kind === 'rule_decision' && it.target === p.target) ||
         (p.kind === 'summary' && it.kind === 'summary') ||
-        (p.kind === 'report_settings' && it.kind === 'report_settings')
+        (p.kind === 'report_settings' && it.kind === 'report_settings') ||
+        (p.kind === 'report_section' && it.kind === 'report_section' && it.section?.title.toLowerCase() === p.section?.title.toLowerCase())
       if (same) {
         it.status = 'superseded'
         it.decidedAt = Date.now()
@@ -278,6 +284,14 @@ async function applyOne(kase: Case, p: Proposal): Promise<Proposal['applied']> {
       }
       return { findings: changed }
     }
+    case 'report_section': {
+      const cur = await loadReportSettings(caseId)
+      const { replaces: _r, ...section } = p.section!
+      const same = (x: CustomSection) => x.title.trim().toLowerCase() === section.title.trim().toLowerCase()
+      const next = cur.customSections.some(same) ? cur.customSections.map((x) => (same(x) ? section : x)) : [...cur.customSections, section]
+      await saveReportSettings(caseId, { ...cur, customSections: next })
+      return { sectionsBefore: cur.customSections }
+    }
     case 'key_finding': {
       const id = await addKeyFinding(caseId, p.keyFinding!, 'ai', p.reason)
       return { created: { source: 'findings', id } }
@@ -341,6 +355,7 @@ const RANK: Record<Severity, number> = { info: 0, low: 1, medium: 2, high: 3, cr
  */
 export function heldByAction(p: Proposal): string | null {
   if (p.kind === 'report_settings' && p.settings) return settingsHides(p.settings.set, p.settings.from)
+  if (p.kind === 'report_section' && p.section?.replaces) return `it would replace the section "${p.section.title}" already in the report`
   if (p.kind === 'report_fields' && p.fields?.replaces.length) return `it would replace text already written in ${p.fields.replaces.join(', ')}`
   const d = p.kind === 'decision' ? p.decision : p.kind === 'rule_decision' ? p.ruleDecision : undefined
   if (d?.decision === 'false_positive') return 'it would mark the item a false positive'
@@ -351,7 +366,17 @@ export function heldByAction(p: Proposal): string | null {
   return null
 }
 
-const SECTIONS: (keyof ProposedReportSettings)[] = ['includeChains', 'includeGraphs', 'includeTimeline', 'includeTasks', 'includeNotes', 'includeIocs', 'includeEvidence', 'includeReviewed']
+const SECTIONS: (keyof ProposedReportSettings)[] = [
+  'includeChains',
+  'includeGraphs',
+  'includeTimeline',
+  'includeTasks',
+  'includeNotes',
+  'includeIocs',
+  'includeEvidence',
+  'includeReviewed',
+  'includeStories',
+]
 const DETAIL = { linked: 0, weighted: 1, all: 2 } as const
 
 /** What a settings change would take out of the report, or null when it only adds. */
@@ -420,9 +445,14 @@ export async function undoProposal(kase: Case, id: string): Promise<void> {
   if (a.created?.source === 'findings') {
     await db.findings.delete(a.created.id)
   }
-  if (a.settingsBefore || a.fieldsBefore) {
+  if (a.settingsBefore || a.fieldsBefore || a.sectionsBefore) {
     const cur = await loadReportSettings(caseId)
-    await saveReportSettings(caseId, { ...cur, ...(a.settingsBefore ?? {}), client: { ...cur.client, ...(a.fieldsBefore ?? {}) } })
+    await saveReportSettings(caseId, {
+      ...cur,
+      ...(a.settingsBefore ?? {}),
+      client: { ...cur.client, ...(a.fieldsBefore ?? {}) },
+      ...(a.sectionsBefore ? { customSections: a.sectionsBefore } : {}),
+    })
   }
   if (a.findings?.length) {
     for (const f of a.findings) {

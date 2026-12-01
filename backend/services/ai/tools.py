@@ -365,11 +365,31 @@ TOOLS: list[dict[str, Any]] = [
             "include_evidence": {"type": "boolean"},
             "include_false_positives": {"type": "boolean"},
             "include_reviewed": {"type": "boolean"},
+            "include_stories": {"type": "boolean"},
             "only_reviewed": {"type": "boolean"},
             "reason": _STR,
             "cites": _CITES,
         },
         ["reason"],
+    ),
+    _fn(
+        "propose_report_section",
+        "Propose a section of the report written for this case, for the analyst to accept: a title, markdown text (body) and an"
+        " optional table (columns, and rows as lists of cell strings, at most 8 columns and 500 rows), placed after one of the"
+        " report's sections (after: summary|conclusion|happened|recommendations|incidents|timeline). Use it for what the standard"
+        " sections do not hold, such as the files a user downloaded or copied, the accounts reached, the hosts swept. Fill the table"
+        " from rows you retrieved (sql or search tools) and cite them; say in body how the list was drawn and whether it is complete."
+        " A section with the title of one already in the report replaces it.",
+        {
+            "title": _STR,
+            "body": _STR,
+            "columns": {"type": "array", "items": _STR},
+            "rows": {"type": "array", "items": {"type": "array", "items": _STR}},
+            "after": {"type": "string", "enum": ["summary", "conclusion", "happened", "recommendations", "incidents", "timeline"]},
+            "reason": _STR,
+            "cites": _CITES,
+        },
+        ["title", "cites"],
     ),
 ]
 

@@ -129,3 +129,24 @@ describe('proposals that shape the report', () => {
     expect(await db.findings.where('ruleId').equals(KEY_FINDING_RULE).count()).toBe(0)
   })
 })
+
+describe('a section proposed for the report', () => {
+  it('adds the section, holds one that replaces a section of the same title, and undo takes it back out', async () => {
+    const section = { id: 's1', title: 'Files downloaded', body: 'b', columns: ['file'], rows: [['a.zip']], after: 'incidents' as const, by: 'ai' as const }
+    const p = await propose(1, { ...base, kind: 'report_section', title: 's', section })
+    expect(heldForReview(p)).toBeNull()
+    await acceptProposals(kase, [p.id])
+    expect((await loadReportSettings(1)).customSections.map((c) => c.title)).toEqual(['Files downloaded'])
+    const again = await propose(1, { ...base, kind: 'report_section', title: 's2', section: { ...section, id: 's2', rows: [['b.zip']], replaces: true } })
+    expect(heldForReview(again)).toMatch(/replace the section "Files downloaded"/)
+    await acceptProposals(kase, [again.id])
+    expect((await loadReportSettings(1)).customSections.map((c) => c.rows)).toEqual([[['b.zip']]])
+    await undoProposal(kase, again.id)
+    await undoProposal(kase, p.id)
+    expect((await loadReportSettings(1)).customSections).toEqual([])
+  })
+
+  it('holds turning the stories off like any section', () => {
+    expect(settingsHides({ includeStories: false }, { includeStories: true })).toMatch(/turn off stories/)
+  })
+})

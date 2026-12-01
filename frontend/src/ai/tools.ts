@@ -15,7 +15,7 @@ import { loadChains } from '../data/chains'
 import { loadStories, PHASE_LABEL, refRow, storyGaps, type Story } from '../data/stories'
 import { chainMembership } from '../rules/incidents'
 import { normaliseDecision, type Decision } from '../data/aiReview'
-import { chainSeverity, effectiveSeverity, loadChainReviews, loadReportSettings, stepVisible } from '../data/review'
+import { chainSeverity, effectiveSeverity, loadChainReviews, loadReportSettings, MAX_SECTION_COLUMNS, MAX_SECTION_ROWS, SECTION_ANCHORS, stepVisible, type SectionAnchor } from '../data/review'
 import { listNotes } from '../data/caseNotes'
 import { dryRunRule, loadRules, parseRuleYaml } from '../data/rules'
 import { runQuery } from '../data/queryClient'
@@ -109,6 +109,7 @@ export const TOOL_GROUPS = {
     'propose_key_finding',
     'propose_report_fields',
     'propose_report_settings',
+    'propose_report_section',
   ],
 } as const
 
@@ -333,7 +334,9 @@ async function read(name: string, args: Record<string, unknown>, ctx: ToolContex
             includeFp: report.includeFp,
             includeReviewed: report.includeReviewed,
             onlyReviewed: report.onlyReviewed,
+            includeStories: report.includeStories,
           },
+          customSections: report.customSections.map((c) => ({ title: c.title, after: c.after, rows: c.rows.length })),
           clientFieldsWritten: REPORT_FIELDS.filter((k) => report.client[k].trim()),
         },
         openProposals: pendingCount(inbox),
@@ -1044,6 +1047,7 @@ async function agentTool(name: string, args: Record<string, unknown>, ctx: ToolC
         ['include_false_positives', 'includeFp'],
         ['include_reviewed', 'includeReviewed'],
         ['only_reviewed', 'onlyReviewed'],
+        ['include_stories', 'includeStories'],
       ]
       for (const [arg, k] of flags) if (typeof args[arg] === 'boolean') (set as Record<string, unknown>)[k] = args[arg]
       const cur = await loadReportSettings(caseId)
@@ -1100,6 +1104,32 @@ async function agentTool(name: string, args: Record<string, unknown>, ctx: ToolC
         ...base,
       })
       return done({ queued: p.id, replaces: replaces.length ? replaces : undefined, note: 'waiting in the analyst inbox; the analyst edits it before accepting' }, { proposal: p })
+    }
+    case 'propose_report_section': {
+      const title = str(args.title).trim().slice(0, 160)
+      if (!title) return fail('give the section a title')
+      const body = str(args.body).trim().slice(0, 12000)
+      const columns = (Array.isArray(args.columns) ? args.columns : []).map((c) => str(c).trim().slice(0, 60)).filter(Boolean)
+      if (columns.length > MAX_SECTION_COLUMNS) return fail(`at most ${MAX_SECTION_COLUMNS} columns`)
+      const rawRows = Array.isArray(args.rows) ? args.rows : []
+      if (rawRows.length > MAX_SECTION_ROWS) return fail(`at most ${MAX_SECTION_ROWS} rows: group or filter them, and say in body how many there are`)
+      const rows = rawRows.filter(Array.isArray).map((r) => columns.map((_, i) => str((r as unknown[])[i] == null ? '' : String((r as unknown[])[i])).slice(0, 500)))
+      if (rawRows.length && !columns.length) return fail('give columns for the rows')
+      if (!body && !rows.length) return fail('give body text, rows, or both')
+      const after = (SECTION_ANCHORS as readonly string[]).includes(str(args.after)) ? (str(args.after) as SectionAnchor) : 'incidents'
+      const cites = checkCites(args.cites, seen)
+      if (!cites.ok.length) return fail(`cite the rows the section is drawn from (${citeError(cites.unseen, cites.bad) || 'no citation given'})`)
+      const cur = await loadReportSettings(caseId)
+      const replaces = cur.customSections.some((c) => c.title.trim().toLowerCase() === title.toLowerCase())
+      const p = await propose(caseId, {
+        kind: 'report_section',
+        title: `section "${title}"${rows.length ? ` · ${rows.length} row(s)` : ''} · after ${after}`.slice(0, 200),
+        reason: str(args.reason).slice(0, 900),
+        citations: cites.ok,
+        section: { id: `s-${Date.now().toString(36)}`, title, body, columns, rows, after, by: 'ai', replaces: replaces || undefined },
+        ...base,
+      })
+      return done({ queued: p.id, rows: rows.length, replaces: replaces || undefined, note: 'waiting in the analyst inbox' }, { proposal: p })
     }
     case 'propose_key_finding': {
       const title = str(args.title).trim()
