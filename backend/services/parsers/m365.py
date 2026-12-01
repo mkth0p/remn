@@ -68,6 +68,8 @@ from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from services.parsers import mde
+
 log = logging.getLogger(__name__)
 
 # The longest field a CSV export may hold. Python's csv stops at 131,072 characters, which one
@@ -95,6 +97,7 @@ FORMATS = (
     "entra-riskyuser-csv",
     "exo-messagetrace-csv",
     "exo-messagetrace-report-csv",
+    mde.FORMAT,
 )
 
 _WORKLOAD_CATEGORY = {
@@ -220,7 +223,7 @@ def detect_format(name: str, head: bytes) -> str | None:
     if is_signin(columns):
         return "entra-signin-csv"
     kind = entra_kind(columns)
-    return f"entra-{kind}-csv" if kind else trace_kind(columns)
+    return f"entra-{kind}-csv" if kind else trace_kind(columns) or mde.detect(columns)
 
 
 UNRECOGNISED = "not a recognised Microsoft 365 or Entra export"
@@ -2264,6 +2267,22 @@ def _iter_rows(path: str | None, data: bytes | None, fmt: str, stats: Any, inclu
                     whole = json.dumps(sorted(obj.items()), ensure_ascii=False)
                     row["recordKey"] = "entra-audit-row:" + hashlib.sha256(whole.encode()).hexdigest()
                 yield _finish(row, obj, stats, include_raw, row.pop("_marks", ()))
+        elif fmt == mde.FORMAT:
+            # the portal writes its times without a zone, in the zone its user chose: read in the
+            # zone set for the evidence, else as UTC, and counted either way
+            def is_time(k: str) -> bool:
+                return mde.column(k) == "Timestamp"
+
+            when = _csv_dates(path, data, dates, is_time, local=True)
+            for obj in _csv_rows(fh, stats):
+                rec = mde.named(obj)
+                if not rec.get("ActionType"):
+                    _not_read(stats)
+                    continue
+                row = mde.row(rec)
+                row["ts"], row["tsIso"], marks = _csv_when(obj, is_time, when)
+                row["recordKey"] = mde.record_key(rec, row["ts"])
+                yield _finish(row, obj, stats, include_raw, marks)
         else:
             raise ValueError(f"unknown M365 format {fmt}")
     finally:

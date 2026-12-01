@@ -5,6 +5,14 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
+  the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their
+  header and read in the event-log import, alone or in an archive or a package. Process
+  creations, network connections, image loads, process access, remote threads, file and registry
+  changes, named pipes, DNS answers and logons become the Sysmon or Security event they stand
+  for, so the Windows rules, stories and graph run on them; every other action type is kept as a
+  Defender row with its action type as the operation. Times without a zone are read in the
+  evidence's zone, else as UTC, and said so; a record exported twice is in the case once.
 - Server limits hold in more places, and a staged upload belongs to whoever started it. Each read
   of a mail rescore job runs within `FORENSIC_STORE_QUERY_MAX_S`; a read past it ends the job with
   an error that names the limit, and the mail scores are left as they were. A cancelled server
