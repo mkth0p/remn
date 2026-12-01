@@ -53,6 +53,8 @@ const EXEMPT: Record<string, string> = {
 /** Patterns built from something other than a string literal, with how each is covered. */
 const BUILT: Record<string, string> = {
   'components/FilterBar.tsx regex': "the analyst's own filter",
+  'data/anonymize/bundle.ts pattern': 'literal pseudonyms between word edges, timed in data/anonymize/anonymize.test.ts',
+  "data/anonymize/engine.ts parts.join('|')": 'the anonymizer scanner, timed on hostile text in data/anonymize/anonymize.test.ts',
   'data/queryOps.ts re.source': 'a pattern its caller passes, with the global flag added',
   'data/stories.ts REMOTE_SCRIPT': 'imported and timed here',
   'data/stories.ts PRIVATE_ANSWER': 'imported and timed here',
