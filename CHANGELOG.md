@@ -5,6 +5,14 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
+  the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their
+  header and read in the event-log import, alone or in an archive or a package. Process
+  creations, network connections, image loads, process access, remote threads, file and registry
+  changes, named pipes, DNS answers and logons become the Sysmon or Security event they stand
+  for, so the Windows rules, stories and graph run on them; every other action type is kept as a
+  Defender row with its action type as the operation. Times without a zone are read in the
+  evidence's zone, else as UTC, and said so; a record exported twice is in the case once.
 - A case exports as an anonymized bundle, for a machine not cleared for the case (Report, case
   bundle panel). Accounts, computers, the organisation's domains and addresses, private IP
   addresses, domain SIDs, tenant and object ids, MAC addresses, people's names and listed words

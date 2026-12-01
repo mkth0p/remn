@@ -385,3 +385,50 @@ trace as that user's own mail; only the extended report marks it. These eight ru
 not been measured: `rules/measures.json` has no entry for them, and the Rules view shows
 them as unmeasured.
 `samples/synthetic/make_m365.py` writes a complete scenario in all four formats.
+
+## Defender for Endpoint device timeline
+
+A device's timeline exported from the Microsoft Defender portal (Devices, the device, Timeline,
+Export: columns `Event Time`, `Machine Id`, `Computer Name`, `Action Type` ...) is read in the
+event-log import, as a file of its own or inside an archive or a package. So is the CSV an
+Advanced Hunting query over the `Device*Events` tables exports, whose columns carry the tables'
+own names (`Timestamp`, `DeviceId`, `DeviceName`, `ActionType` ...). A file is recognised by a
+time, a device name and an action type in its header.
+
+A record whose action type has a Sysmon or Security equivalent becomes that event, so the
+Windows rules, the stories and the graph read it as they read the host's own logs:
+
+| Action type | Event |
+|---|---|
+| `ProcessCreated` | Sysmon 1, process creation |
+| `ConnectionSuccess`, `ConnectionAttempt`, `InboundConnectionAccepted` | Sysmon 3, network connection |
+| `ImageLoaded` | Sysmon 7 |
+| `CreateRemoteThreadApiCall` | Sysmon 8 |
+| `OpenProcessApiCall` | Sysmon 10, its `DesiredAccess` as `GrantedAccess` |
+| `FileCreated`, `FileDeleted` | Sysmon 11, 23 |
+| `RegistryKeyCreated`, `RegistryKeyDeleted`, `RegistryValueDeleted`, `RegistryValueSet`, `RegistryKeyRenamed` | Sysmon 12, 13, 14, the hive written as Sysmon writes it (`HKLM`, `HKU\<SID>`) |
+| `NamedPipeEvent` | Sysmon 17 |
+| `DnsQueryResponse`, `DnsQuery` with a `DnsQueryString` | Sysmon 22 |
+| `LogonSuccess`, `LogonFailed` | Security 4624, 4625 |
+
+Such a row's provider says where it came from (`Microsoft-Windows-Sysmon via Defender for
+Endpoint`, `Microsoft-Windows-Security-Auditing via Defender for Endpoint`); its channel is the
+channel of the event it stands for, which is what the rules select on. Every other record
+(antivirus detections, scheduled task, service and account changes, USB mounts, exploit guard
+and attack surface reduction events) is a row of provider `Microsoft Defender for Endpoint` and
+channel `Defender for Endpoint timeline`, to search and filter; no Windows rule reads it. Every
+row has the action type as its `operation`, and every column of the record in `data` under its
+Advanced Hunting name (`AccountName`, `ProcessId`, `Protocol` and `LogonType` as
+`MdeAccountName` ... , since those names mean something else in an event log), `AdditionalFields`
+included. A record Defender tied to an alert keeps its `AlertIds`, and its `Severities` and
+`Categories` become the row's `severityName` and `categoryName`.
+
+The timeline's times say no zone. They are read in the zone set for the evidence, else as UTC,
+and the file's entry says which. A record is in the case once: a timeline exported twice, or a
+portal export and a hunting export over the same hours, give each record (its device, report
+id, time and action type) once.
+
+Defender for Endpoint does not record every event the host does, and records none of the
+Security log besides logons, nor any PowerShell script block: a timeline is thinner than the
+device's own logs. A DNS record without its query (`DnsQueryString`) stays a Defender row.
+`samples/synthetic/make_mde.py` writes an invented scenario in both forms.
