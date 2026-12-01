@@ -5,7 +5,7 @@ import { toast, useStore } from '../state/store'
 import { downloadBlob } from '../util/export'
 import { buildReportDocx, DOCX_MIME } from '../data/reportDocx'
 import { buildReportHtml, evidencePeriod, impactInventory, ruleAuthors, spineStartingPoint, type ReportData } from '../data/reportHtml'
-import { draftExecutiveSummary } from '../data/reportSummary'
+import { draftExecutiveSummary, retitleCase } from '../data/reportSummary'
 import { buildCampaignGraph } from '../data/chainGraph'
 import { saveReportIssue, type ReportIssue } from '../data/reportPreflight'
 import { measuredOn } from '../data/ruleMeasures'
@@ -64,6 +64,7 @@ export function ReportView() {
     scope,
   } = useReportData(kase)
   const [rebuilding, setRebuilding] = useState(false)
+  const [retitling, setRetitling] = useState(false)
   // the preview is drawn during render, which must not read the clock: it shows when the page opened
   const [previewAt] = useState(() => Date.now())
   const measureSources = useStore((s) => s.meta?.measures)
@@ -109,6 +110,20 @@ export function ReportView() {
   const updateIssue = (next: ReportIssue) => {
     setIssue(next)
     void saveReportIssue(kase.id!, next)
+  }
+
+  const retitle = async () => {
+    if (useStore.getState().aiStatus.reachable !== true) return toast('err', 'the analyst model is not reachable (see the AI section in Settings)')
+    setRetitling(true)
+    try {
+      const { title, previous } = await retitleCase(kase)
+      useStore.getState().setCurrentCase({ ...kase, name: title })
+      toast('ok', `case renamed to "${title}" (was "${previous}"; Settings renames it back)`, 8000)
+    } catch (e) {
+      toast('err', (e as Error).message)
+    } finally {
+      setRetitling(false)
+    }
   }
 
   const generateSummary = async () => {
@@ -205,8 +220,10 @@ export function ReportView() {
         minSeverity={settings.minSeverity}
         questions={questions}
         busy={busy}
+        retitling={retitling}
         onReview={() => setView('review')}
         onSummary={generateSummary}
+        onRetitle={retitle}
         onHtml={() => downloadBlob(`${fileBase}-report.html`, new Blob([html()], { type: 'text/html' }))}
         onWord={() => downloadBlob(`${fileBase}-report.docx`, new Blob([buildReportDocx(reportData()) as BlobPart], { type: DOCX_MIME }))}
         onTab={() => openReport(html())}

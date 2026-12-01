@@ -18,7 +18,9 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   markdown text and a table (the files a user downloaded, say), after the section it names
   (`propose_report_section`), and turn the stories section off (`includeStories`). Key findings
   print one line each among the findings by rule. The analyst can leave the "How AI was used"
-  section out of the report (`includeAiUsage`, a checkbox in the report contents).
+  section out of the report (`includeAiUsage`, a checkbox in the report contents). "AI case
+  title" on the Report page has the model name the case from what the investigation found (the
+  summary, the conclusion and the confirmed items) and renames it; Settings renames it back.
 
 - Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
   the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their

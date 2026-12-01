@@ -433,6 +433,10 @@ steering the model is on the [security page](security.md).
 
 ![The Report page of the demo case, with its preflight checks](images/report.png)
 
+"AI case title" on the Report page asks the model for a title from what the investigation found
+(the executive summary, the conclusion and the confirmed items) and renames the case with it,
+saying the name it replaced; Settings renames it back. The AI ledger records both names.
+
 The Report page assembles the report from the Review page's decisions and says how many
 items still have no decision. It holds the executive summary (drafted by the model or
 written by hand), the case bundle export and import, and a preview. "Download HTML"

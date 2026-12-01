@@ -57,3 +57,74 @@ export async function draftExecutiveSummary(kase: Case, opts: { signal?: AbortSi
   await appendLedger(caseId, 'answer', 'executive summary drafted', { model: last?.model, chars: text.length, sha256: await sha256Hex(text), kind: 'summary' }).catch(() => undefined)
   return text
 }
+
+/** A case title as the model wrote it, made one plain line: no quotes, markdown or trailing full stop, 100 characters at most. */
+export function cleanTitle(raw: string): string {
+  let text = raw.trim()
+  // a code fence around the answer, taken off without a pattern that backtracks on long whitespace
+  if (text.startsWith('```')) text = text.slice(text.indexOf('\n') + 1)
+  if (text.endsWith('```')) text = text.slice(0, -3).trim()
+  try {
+    const parsed = JSON.parse(text) as { title?: unknown }
+    if (typeof parsed?.title === 'string') text = parsed.title
+  } catch {
+    // a plain line is fine too
+  }
+  const QUOTES = `"'«»“”`
+  let line = (text.split('\n').find((l) => l.trim()) ?? '')
+    .replace(/^#+ */, '')
+    .replace(/^title: */i, '')
+    .replace(/[*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  while (line && QUOTES.includes(line[0])) line = line.slice(1)
+  while (line && QUOTES.includes(line[line.length - 1])) line = line.slice(0, -1)
+  if (line.endsWith('.')) line = line.slice(0, -1)
+  return line.trim().slice(0, 100)
+}
+
+/**
+ * Retitle the case from what it turned out to be: the model reads the executive summary, the
+ * conclusion and the confirmed items the report carries, and answers with a short title that is
+ * written to the case at once (the Report page's button; Settings renames it back). Returns the
+ * title it set and the one it replaced.
+ */
+export async function retitleCase(kase: Case, opts: { signal?: AbortSignal; model?: string } = {}): Promise<{ title: string; previous: string }> {
+  const caseId = kase.id!
+  const db = getDb()
+  const [findings, chainRes, reviews, settings, summary] = await Promise.all([
+    db.findings.where('caseId').equals(caseId).toArray(),
+    loadChains(caseId),
+    loadChainReviews(caseId),
+    loadReportSettings(caseId),
+    db.kv.get(`report-summary-${caseId}`),
+  ])
+  const chains = chainRes?.chains ?? []
+  const selection = selectForReport(findings, chains, reviews, settings)
+  const confirmed = buildIncidents(selection.findings, { chains: selection.chains, severityOf: (c) => chainSeverity(c, reviews[c.id]) })
+    .filter((i) => (i.kind === 'chain' && i.chain ? reviews[i.chain.id]?.verdict === 'confirmed' : i.status === 'escalated'))
+    .slice(0, 15)
+    .map((i) => ({ title: i.title, severity: i.severity, entities: i.entities }))
+  const data = {
+    currentTitle: kase.name,
+    executiveSummary: String(summary?.value ?? '').slice(0, 6000),
+    conclusion: { initialAccess: settings.client.initialAccess, rootCause: settings.client.rootCause, impact: settings.client.impact.slice(0, 2000) },
+    confirmed,
+  }
+  const ask =
+    'Give this forensic case a title from what the investigation found: the kind of incident, who or what it hit, and when, in at most 80 characters ' +
+    '(for example "Insider exfiltration to USB by jdoe on PC-12, Nov 2026" or "Phishing to M365 account takeover, finance team, March 2026"). ' +
+    'If nothing was confirmed, say what was examined instead. Answer with {"title": "..."}.\n```json\n' +
+    JSON.stringify(data).slice(0, 30000) +
+    '\n```'
+  const msgs = await runAgent([{ role: 'user', content: ask }], kase, { mode: 'json', tools: false, think: false, maxIterations: 1, signal: opts.signal, model: opts.model })
+  const last = [...msgs].reverse().find((m) => m.role === 'assistant')
+  const raw = (last?.content ?? '').trim()
+  if (!raw || raw.startsWith('⚠')) throw new Error(raw.replace(/^⚠\s*/, '') || 'the model returned nothing')
+  const title = cleanTitle(raw)
+  if (title.length < 4) throw new Error('the model gave no usable title')
+  const previous = kase.name
+  await db.cases.update(caseId, { name: title, updatedAt: Date.now() })
+  await appendLedger(caseId, 'answer', 'case retitled', { model: last?.model, kind: 'title', previous, title }).catch(() => undefined)
+  return { title, previous }
+}
