@@ -289,6 +289,88 @@ TOOLS: list[dict[str, Any]] = [
         ["yaml", "reason"],
     ),
     _fn("propose_summary", "Propose the report's executive summary (markdown), for the analyst to accept or edit.", {"text": _STR, "cites": _CITES}, ["text"]),
+    _fn(
+        "propose_rule_decision",
+        "Propose one decision for every finding of a rule outside an attack chain (rule_id from findingsByRule in get_case_summary or"
+        " ruleId in list_findings): escalated|reviewed|false_positive, a severity, and whether the report carries them. Use it for a"
+        " rule that fires hundreds of times on the same benign activity instead of one propose_decision per finding. Findings an"
+        " analyst decided stay as they are. The analyst accepts or rejects it.",
+        {
+            "rule_id": _STR,
+            "decision": {"type": "string", "enum": ["escalated", "reviewed", "false_positive"]},
+            "severity": {"type": "string", "enum": ["critical", "high", "medium", "low", "info"]},
+            "include": {"type": "boolean"},
+            "reason": _STR,
+            "cites": _CITES,
+        },
+        ["rule_id", "reason", "cites"],
+    ),
+    _fn(
+        "propose_key_finding",
+        "Propose a key finding: something the investigation established that no rule raised (data copied to a USB disk, a mailbox"
+        " exported, ordinary actions that together are the attack), from the events or mails it rests on. Accepted by the analyst, it"
+        " becomes a confirmed finding that the report prints first. entities: the account, host or address it is about, by field"
+        ' name as in the rows (e.g. {"targetUser": "jdoe", "computer": "PC-12"}); attack: ATT&CK ids.',
+        {
+            "title": _STR,
+            "description": {"type": "string", "description": "what happened, when and with what, in 2 to 6 factual sentences"},
+            "severity": {"type": "string", "enum": ["critical", "high", "medium", "low", "info"]},
+            "cites": _CITES,
+            "entities": {"type": "object"},
+            "attack": {"type": "array", "items": _STR},
+            "reason": _STR,
+        },
+        ["title", "description", "severity", "cites"],
+    ),
+    _fn(
+        "propose_report_fields",
+        "Propose the text of the report's client sections, for the analyst to edit and accept: the conclusion (initial_access,"
+        " root_cause, confidence_basis), the impact, the scope (objectives, period_from and period_to as yyyy-mm-dd, systems and"
+        " accounts in and out of scope, one a line) and the recommendations (short, medium and long term, one a line). Give only"
+        " the fields you have grounds for; cite the rows the conclusion and the impact rest on.",
+        {
+            "objectives": _STR,
+            "period_from": _STR,
+            "period_to": _STR,
+            "systems_in_scope": _STR,
+            "systems_out_of_scope": _STR,
+            "accounts_in_scope": _STR,
+            "accounts_out_of_scope": _STR,
+            "initial_access": _STR,
+            "root_cause": _STR,
+            "confidence_basis": _STR,
+            "impact": _STR,
+            "recommendations_short": _STR,
+            "recommendations_medium": _STR,
+            "recommendations_long": _STR,
+            "reason": _STR,
+            "cites": _CITES,
+        },
+        [],
+    ),
+    _fn(
+        "propose_report_settings",
+        "Propose what the report prints, for the analyst to accept: the severity floor, the chain detail (linked|weighted|all), the"
+        " sections, whether findings decided reviewed (looked at, nothing to do) print, whether false positives print. The current"
+        " settings are under report in get_case_summary. Say in reason why the report reads better that way.",
+        {
+            "min_severity": {"type": "string", "enum": ["critical", "high", "medium", "low", "info"]},
+            "chain_detail": {"type": "string", "enum": ["linked", "weighted", "all"]},
+            "include_chains": {"type": "boolean"},
+            "include_graphs": {"type": "boolean"},
+            "include_timeline": {"type": "boolean"},
+            "include_tasks": {"type": "boolean"},
+            "include_notes": {"type": "boolean"},
+            "include_iocs": {"type": "boolean"},
+            "include_evidence": {"type": "boolean"},
+            "include_false_positives": {"type": "boolean"},
+            "include_reviewed": {"type": "boolean"},
+            "only_reviewed": {"type": "boolean"},
+            "reason": _STR,
+            "cites": _CITES,
+        },
+        ["reason"],
+    ),
 ]
 
 TOOL_NAMES = [t["function"]["name"] for t in TOOLS]

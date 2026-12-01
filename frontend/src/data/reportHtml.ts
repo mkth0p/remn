@@ -1509,6 +1509,7 @@ export function producedLines(d: ReportData, v: Verdict, t: ReportText = EN): st
       : []),
     ...(readings.length ? [w.measures(detects, leads, d.measuredOn ?? '')] : []),
     w.floor(d.settings.minSeverity, d.settings.onlyReviewed, d.settings.includeFp, d.storiesDismissed ?? 0),
+    ...(d.settings.includeReviewed === false ? [w.reviewedOut] : []),
     w.decisions(v.confirmed, v.reviewed, v.falsePositives, d.undecided),
     w.aiTexts(aiTexts),
   ]

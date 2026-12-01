@@ -5,6 +5,7 @@ import { reportText } from '../../data/reportText'
 import { chainSeverity, effectiveSeverity, unprintedConfirmed, type ChainReview, type ReportSettings } from '../../data/review'
 import type { CaseNote, Evidence, Finding } from '../../db/schema'
 import { buildIncidents } from '../../rules/incidents'
+import { KEY_FINDING_RULE } from '../../rules/keyFinding'
 
 /** The severities from the worst, the order the report lists findings in. */
 export const ORDER = ['critical', 'high', 'medium', 'low', 'info']
@@ -43,7 +44,8 @@ export function reportFigures({
   const shown = selection.findings
   // findings linked to a printed chain are printed with it, not as incidents
   const grouped = buildIncidents(shown, { chains: selection.chains, severityOf: (c) => chainSeverity(c, reviews[c.id]) })
-  const incidents = grouped.filter((i) => i.kind !== 'chain')
+  // key findings first: what the investigation established, ahead of what the rules raised
+  const incidents = grouped.filter((i) => i.kind !== 'chain').sort((a, b) => Number(b.lead.ruleId === KEY_FINDING_RULE) - Number(a.lead.ruleId === KEY_FINDING_RULE))
   const membersOf = new Map(grouped.filter((i) => i.kind === 'chain' && i.chain).map((i) => [i.chain!.id, i.findings.filter((f) => f.ruleId !== 'chain')]))
   const bySev = shown.reduce((acc, f) => ((acc[effectiveSeverity(f)] = (acc[effectiveSeverity(f)] ?? 0) + 1), acc), {} as Record<string, number>)
   const curated = notes.filter((n) => n.kind === 'timeline').sort((a, b) => a.ts - b.ts)

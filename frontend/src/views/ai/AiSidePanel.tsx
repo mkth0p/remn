@@ -103,15 +103,48 @@ function PlanTab({ run, plan, seenCount, busy }: { run: AgentRun | null; plan: P
   )
 }
 
-const KIND_LABEL: Record<Proposal['kind'], string> = { decision: 'decision', note: 'note', row_mark: 'row marks', rule: 'rule', summary: 'summary' }
+const KIND_LABEL: Record<Proposal['kind'], string> = {
+  decision: 'decision',
+  note: 'note',
+  row_mark: 'row marks',
+  rule: 'rule',
+  summary: 'summary',
+  report_settings: 'report contents',
+  rule_decision: 'rule decision',
+  report_fields: 'report text',
+  key_finding: 'key finding',
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  objectives: 'objectives',
+  periodFrom: 'period from',
+  periodTo: 'period to',
+  systemsIn: 'systems in scope',
+  systemsOut: 'systems out of scope',
+  accountsIn: 'accounts in scope',
+  accountsOut: 'accounts out of scope',
+  initialAccess: 'initial access',
+  rootCause: 'root cause',
+  confidenceBasis: 'basis of the confidence',
+  impact: 'impact',
+  recShort: 'recommendations, short term',
+  recMedium: 'recommendations, medium term',
+  recLong: 'recommendations, long term',
+}
 
 function ProposalCard({ kase, p, onDone }: { kase: Case; p: Proposal; onDone: () => void }) {
-  const [text, setText] = useState(p.note?.text ?? p.summary?.text ?? '')
+  const original = p.note?.text ?? p.summary?.text ?? p.keyFinding?.description ?? ''
+  const [text, setText] = useState(original)
+  const [fields, setFields] = useState<Record<string, string>>(() => ({ ...(p.fields?.set ?? {}) }) as Record<string, string>)
   const [busy, setBusy] = useState(false)
-  const editable = p.kind === 'note' || p.kind === 'summary'
+  const editable = p.kind === 'note' || p.kind === 'summary' || p.kind === 'key_finding'
   const accept = async () => {
     setBusy(true)
-    const edits: Partial<Proposal> = editable && text !== (p.note?.text ?? p.summary?.text ?? '') ? (p.kind === 'note' ? { note: { ...p.note!, text } } : { summary: { text } }) : {}
+    let edits: Partial<Proposal> = {}
+    if (editable && text !== original)
+      edits = p.kind === 'note' ? { note: { ...p.note!, text } } : p.kind === 'summary' ? { summary: { text } } : { keyFinding: { ...p.keyFinding!, description: text } }
+    if (p.kind === 'report_fields' && p.fields && Object.entries(fields).some(([k, v]) => v !== (p.fields!.set as Record<string, string>)[k]))
+      edits = { fields: { ...p.fields, set: Object.fromEntries(Object.entries(fields).filter(([, v]) => v.trim())) } }
     const r = await acceptProposals(kase, [p.id], Object.keys(edits).length ? { [p.id]: edits } : {})
     setBusy(false)
     if (r.failed.length) toast('err', `not applied: ${r.failed[0].error}`, 0)
@@ -141,7 +174,32 @@ function ProposalCard({ kase, p, onDone }: { kase: Case; p: Proposal; onDone: ()
       <div className="ai-card-title">{p.title}</div>
       {heldByAction(p) && <div className="small warn-inline">not part of accept all: {heldByAction(p)}</div>}
       {p.reason && <div className="small">{p.reason}</div>}
-      {editable && <textarea className="textarea small" rows={p.kind === 'summary' ? 8 : 3} value={text} onChange={(e) => setText(e.target.value)} />}
+      {p.kind === 'key_finding' && p.keyFinding && (
+        <div className="small dim">
+          {p.keyFinding.severity} · {p.keyFinding.refs.length} {p.keyFinding.source === 'mails' ? 'mail' : 'event'}(s)
+          {Object.keys(p.keyFinding.entities).length
+            ? ` · ${Object.entries(p.keyFinding.entities)
+                .map(([k, v]) => `${k} ${v}`)
+                .join(', ')}`
+            : ''}
+          {p.keyFinding.attack.length ? ` · ${p.keyFinding.attack.join(', ')}` : ''} · printed first in the report
+        </div>
+      )}
+      {editable && <textarea className="textarea small" rows={p.kind === 'summary' || p.kind === 'key_finding' ? 8 : 3} value={text} onChange={(e) => setText(e.target.value)} />}
+      {p.kind === 'report_fields' &&
+        Object.keys(fields).map((k) => (
+          <label key={k} className="small" style={{ display: 'block' }}>
+            {FIELD_LABEL[k] ?? k}
+            {p.fields?.replaces.includes(k as never) ? <span className="warn-inline"> · replaces what is written</span> : null}
+            <textarea className="textarea small" rows={k.startsWith('period') ? 1 : 3} value={fields[k]} onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
+          </label>
+        ))}
+      {p.kind === 'rule_decision' && p.ruleDecision && (
+        <div className="small dim">
+          rule {p.ruleDecision.ruleId} · {p.ruleDecision.count} finding(s) outside chains
+          {p.ruleDecision.analyst ? ` · ${p.ruleDecision.analyst} decided by an analyst stay as they are` : ''}
+        </div>
+      )}
       {p.kind === 'rule' && p.rule && (
         <details>
           <summary className="small">

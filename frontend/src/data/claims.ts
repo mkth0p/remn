@@ -25,6 +25,7 @@ import { getPath, type SettingsLike } from '../rules/filter'
 import type { DataSource } from './source'
 import { recordRef, type RecordRef } from './recordKeys'
 import { EN } from './reportText'
+import { KEY_FINDING_RULE } from '../rules/keyFinding'
 import { citationsIn, SeenSet } from '../ai/evidence'
 
 export type ClaimStatus = 'verified' | 'unsupported' | 'contradicted'
@@ -154,7 +155,7 @@ export function checkFinding({ finding: f, rows, rule, settings, evidence }: Fin
       matching = read.filter(main)
       if (off.length) contradicted.push({ kind: 'no-match', records: off.slice(0, 2).map(refOf), more: Math.max(0, off.length - 2) })
     }
-  } else if (!rule && !['chain'].includes(f.ruleId) && !f.ruleId.startsWith('engine:')) partial = 'its rule is no longer loaded: the rows were not checked against it'
+  } else if (!rule && !['chain', KEY_FINDING_RULE].includes(f.ruleId) && !f.ruleId.startsWith('engine:')) partial = 'its rule is no longer loaded: the rows were not checked against it'
   // the values it names: from its first row, or listed from all its rows for a distinct count
   // (with rows missing, a value may be in one of them: that is unsupported, said above). When
   // it cites more rows than were read back, only a group's own key is the same in every row.

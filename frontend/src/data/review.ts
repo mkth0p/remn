@@ -33,6 +33,11 @@ export interface ReportSettings {
   includeIocs: boolean
   includeEvidence: boolean
   includeFp: boolean
+  /**
+   * findings decided "reviewed" (looked at, nothing to do: benign context, admin work, vendor noise);
+   * off leaves them out of the report as false positives are, and the report says so
+   */
+  includeReviewed: boolean
   /** only findings an analyst has looked at (status not new) */
   onlyReviewed: boolean
   /** what the analyst writes for a client: the engagement, the scope, the conclusion, the recommendations and the handling */
@@ -155,6 +160,7 @@ export const DEFAULT_REPORT: ReportSettings = {
   includeIocs: true,
   includeEvidence: true,
   includeFp: false,
+  includeReviewed: true,
   onlyReviewed: false,
   client: EMPTY_CLIENT,
   language: 'en',
@@ -236,6 +242,7 @@ export function stepVisible(s: ChainStep, detail: ChainDetail): boolean {
 export function findingInReport(f: Finding, s: ReportSettings): boolean {
   if (f.reportExclude) return false
   if (f.status === 'false_positive' && !s.includeFp) return false
+  if (f.status === 'reviewed' && s.includeReviewed === false) return false
   if (s.onlyReviewed && f.status === 'new') return false
   return rank(effectiveSeverity(f)) <= rank(s.minSeverity)
 }

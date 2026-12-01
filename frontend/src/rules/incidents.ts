@@ -1,4 +1,5 @@
 import { resolveUsers } from './identity'
+import { KEY_FINDING_RULE } from './keyFinding'
 import type { Finding, Severity } from '../db/schema'
 import type { Chain } from '../data/chains'
 import { EN } from '../data/reportText'
@@ -208,6 +209,11 @@ export function buildIncidents(findings: Finding[], opts: IncidentOptions = {}):
       const arr = byChain.get(chainId) ?? []
       arr.push(f)
       byChain.set(chainId, arr)
+      continue
+    }
+    // a key finding stands on its own: it is the conclusion, not one more alert on its user or host
+    if (f.ruleId === KEY_FINDING_RULE) {
+      groups.push([f])
       continue
     }
     if (f.source === 'mails' && f.refs.length === 1) {

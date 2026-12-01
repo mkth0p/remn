@@ -177,6 +177,28 @@ time), `propose_row_mark` (rows marked relevant, noise or pivot, with tags),
 refused) and `propose_summary` (the executive summary). `suggest_review` from earlier
 sessions is still understood as `propose_decision`.
 
+The report is shaped through four more, so that it tells what happened instead of listing
+every alert:
+
+- `propose_rule_decision`: one decision, severity and report inclusion for every finding of
+  a rule outside an attack chain, for a rule that fires hundreds of times on the same benign
+  activity. Findings an analyst decided are left as they are. `get_case_summary` lists the
+  rules behind the findings with their counts and decisions (`findingsByRule`).
+- `propose_key_finding`: what the investigation established that no rule raised (files
+  copied to a USB disk, a mailbox exported), with the events or mails it rests on, a
+  severity, the accounts or hosts it is about and ATT&CK ids. Accepted, it becomes a
+  confirmed finding under the rule id `analyst:key-finding` that stands as an incident of its
+  own, is printed first among the incidents, and is checked against its rows like any other
+  (`frontend/src/data/keyFindings.ts`).
+- `propose_report_fields`: the client report's text: the conclusion (initial access, root
+  cause, the basis of the confidence), the impact, the scope and the recommendations. The
+  analyst edits each field in the inbox before accepting; the analyst's own confidence is
+  never proposed.
+- `propose_report_settings`: what prints: the severity floor, the chain detail, the
+  sections, false positives, and whether findings decided "reviewed" print
+  (`includeReviewed`; when they do not, the report says so under "How this was produced").
+  `get_case_summary` gives the current settings.
+
 ## The approval inbox
 
 The model has no tool that changes the case. Everything it proposes waits in the inbox on
@@ -191,7 +213,10 @@ on their items on the Review page, and accepting one there settles it in the inb
 decision word from the other kind of item is read for its meaning: "confirmed" on an
 incident is applied as escalated, "benign" as reviewed. A decision that would lower an
 item's severity, leave the item out of the report, or mark it a false positive (a chain
-benign) is never accepted in bulk, whatever the check below found: it is what a lure in
+benign), whether on one item or on every finding of a rule, is never accepted in bulk. Neither is a
+change of the report's contents that takes something out (a higher floor, a section turned off,
+reviewed findings or false positives left out, fewer chain steps), nor report text that would
+replace what is written already, whatever the check below found: it is what a lure in
 the evidence would ask for, and the check misses most lures. Each proposal records the
 severity it would replace, so one that lowers it is known; one whose severity it replaces
 was not recorded waits too. Nor is any proposal accepted in bulk when the run that made it

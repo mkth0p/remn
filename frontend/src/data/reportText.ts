@@ -357,7 +357,17 @@ const en = {
     ledgerScope:
       "The chain shows an entry changed after it was written, an entry removed from among later ones, and a gap in the numbering. It does not show the newest entries removed, nor the chain written again, from any entry onward, by whoever holds the case: no key protects it, and it is kept in the browser's database and in the exported case. The head is printed whole: a later copy of the case whose ledger still holds an entry with this hash has every entry up to it as it was when this report was made.",
     /** what a proposal was about (ai/inbox.ts ProposalKind) */
-    kind: { decision: 'decision', note: 'note', row_mark: 'row mark', rule: 'rule', summary: 'summary' } as Record<string, string>,
+    kind: {
+      decision: 'decision',
+      note: 'note',
+      row_mark: 'row mark',
+      rule: 'rule',
+      summary: 'summary',
+      report_settings: 'report contents',
+      rule_decision: 'rule decision',
+      report_fields: 'report text',
+      key_finding: 'key finding',
+    } as Record<string, string>,
   },
 
   chain: {
@@ -517,6 +527,7 @@ const en = {
       `; ${fmtNum(k)} text${s(k)} (chain narratives, incident and story notes, the summary) read for the addresses, accounts and hashes ${k === 1 ? 'it names' : 'they name'}: ${fmtNum(verified)} whose rows hold every value named, ${fmtNum(nothing)} naming none (nothing to check), ${fmtNum(unsupported)} naming a value no row holds`,
     measures: (detects: number, leads: number, on: string) =>
       `of those rules, ${fmtNum(detects)} fire${detects === 1 ? 's' : ''} on recorded attacks of what ${detects === 1 ? 'it looks' : 'they look'} for and ${fmtNum(leads)} ${leads === 1 ? 'was' : 'were'} never seen to (their findings are marked lead)${on ? `. ${on}` : ''}`,
+    reviewedOut: 'findings decided reviewed (looked at, nothing to do) are not printed; the decision counts include them',
     floor: (sev: string, onlyReviewed: boolean, fp: boolean, dismissed: number) =>
       `findings below ${sev} severity are not printed${onlyReviewed ? '; only reviewed items are printed' : ''}${fp ? '; false positives are printed' : '; false positives are not printed'}${dismissed ? `; ${fmtNum(dismissed)} ${dismissed === 1 ? 'story' : 'stories'} decided benign or false positive ${dismissed === 1 ? 'is' : 'are'} not printed` : ''}`,
     decisions: (c: number, r: number, f: number, u: number) => `${c} confirmed, ${r} reviewed or unsure, ${f} false positive${s(f)}, ${u} undecided`,
@@ -1207,7 +1218,17 @@ const fr: ReportText = {
     ledgerIntact: (entries: number) => `registre : ${frNum(entries)} ${p(entries, 'entrée', 'entrées')}, chaîne intacte, tête`,
     ledgerBroken: (entries: number, at: number) => `registre : ${frNum(entries)} ${p(entries, 'entrée', 'entrées')}, chaîne rompue à l'entrée ${frNum(at)}`,
     ledgerBrokenWhy: ' : une entrée a été modifiée ou supprimée après son écriture',
-    kind: { decision: 'décision', note: 'note', row_mark: 'marque de ligne', rule: 'règle', summary: 'synthèse' },
+    kind: {
+      decision: 'décision',
+      note: 'note',
+      row_mark: 'marque de ligne',
+      rule: 'règle',
+      summary: 'synthèse',
+      report_settings: 'contenu du rapport',
+      rule_decision: 'décision par règle',
+      report_fields: 'texte du rapport',
+      key_finding: 'constat clé',
+    },
     ledgerScope:
       "La chaîne révèle une entrée modifiée après son écriture, une entrée supprimée parmi des entrées plus récentes et un trou dans la numérotation. Elle ne révèle ni la suppression des entrées les plus récentes, ni une chaîne réécrite, à partir de n'importe quelle entrée, par quiconque détient le dossier : aucune clé ne la protège, et elle est conservée dans la base de données du navigateur et dans l'export du dossier. La tête est imprimée en entier : une copie ultérieure du dossier dont le registre contient encore une entrée portant cette empreinte a toutes ses entrées jusqu'à celle-ci telles qu'elles étaient à l'établissement de ce rapport.",
   },
@@ -1374,6 +1395,7 @@ const fr: ReportText = {
       ` ; ${frNum(k)} ${p(k, 'texte', 'textes')} (récits des chaînes, notes des incidents et des récits, synthèse) ${p(k, 'relu', 'relus')} pour les adresses, comptes et empreintes ${p(k, "qu'il cite", "qu'ils citent")} : ${frNum(verified)} dont les lignes contiennent chaque valeur citée, ${frNum(nothing)} n'en citant aucune (rien à vérifier), ${frNum(unsupported)} citant une valeur absente des lignes`,
     measures: (detects: number, leads: number, on: string) =>
       `parmi ces règles, ${frNum(detects)} se ${p(detects, 'déclenche', 'déclenchent')} sur des attaques enregistrées de ce qu'${p(detects, 'elle cherche', 'elles cherchent')} et ${frNum(leads)} ne ${p(leads, "l'a", "l'ont")} jamais fait (leurs détections sont marquées piste)${on ? `. ${on}` : ''}`,
+    reviewedOut: 'les détections jugées examinées (sans suite) ne sont pas imprimées ; elles restent comptées dans les décisions',
     floor: (sev: string, onlyReviewed: boolean, fp: boolean, dismissed: number) =>
       `les détections de gravité inférieure à ${frSev(sev)} ne sont pas imprimées${onlyReviewed ? ' ; seuls les éléments examinés sont imprimés' : ''}${fp ? ' ; les faux positifs sont imprimés' : ' ; les faux positifs ne sont pas imprimés'}${dismissed ? ` ; ${frNum(dismissed)} ${p(dismissed, 'récit jugé bénin ou faux positif', 'récits jugés bénins ou faux positifs')} ${p(dismissed, "n'est pas imprimé", 'ne sont pas imprimés')}` : ''}`,
     decisions: (c: number, r: number, f: number, u: number) =>

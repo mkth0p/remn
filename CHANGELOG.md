@@ -5,6 +5,17 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- The AI analyst shapes the report, through the approval inbox. Four proposals join the others:
+  one decision for every finding of a noisy rule (`propose_rule_decision`), a key finding for what
+  the investigation established that no rule raised, printed first among the incidents
+  (`propose_key_finding`), the client sections' text: conclusion, impact, scope and
+  recommendations, edited before acceptance (`propose_report_fields`), and what prints: floor,
+  sections, chain detail, false positives (`propose_report_settings`). Findings decided
+  "reviewed" can be left out of the report (`includeReviewed`, a toggle in the report contents);
+  the report then says so. A proposal that takes anything out of the report, or replaces text
+  already written, is never accepted in bulk. `get_case_summary` gives the agent the rules behind
+  the findings and the report's settings.
+
 - Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
   the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their
   header and read in the event-log import, alone or in an archive or a package. Process
