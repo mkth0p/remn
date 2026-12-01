@@ -173,7 +173,10 @@ def test_without_an_interval_timer_each_pattern_is_timed_in_a_child_that_is_stop
     RUNAWAY_S. There each pattern is timed in a child instead, and a child still running at its
     limit is stopped and the pattern fails."""
     monkeypatch.setattr(sys.modules[__name__], "interruptible", lambda: False)
-    assert _failure(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", 0, "search") not in (None, RUNAWAY)
+    # the pattern fails either way: timed past the budget, or, where the child cannot interrupt its
+    # own decisive try (Windows), still running that quadratic try when the child is stopped. How
+    # long the try takes there is the runner's speed, so both answers are the pattern failing.
+    assert _failure(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", 0, "search") is not None
     assert _failure(r"^[a-z]+$", 0, "match") is None
     # a child that cannot interrupt the call either, on a pattern that backtracks exponentially
     assert in_child("(setattr(h, 'interruptible', lambda: False), h.first_failure(re.compile(r'^(?:a|a)*$'), 'match'))[1]", 3) == RUNAWAY
