@@ -70,7 +70,7 @@ export async function writeCaseBundle(kase: Case, sink: Sink, progress?: (messag
 }
 
 /** Read bounded chunks. A damaged or truncated line is an error, never silently skipped. */
-async function* lines(file: Blob): AsyncGenerator<string> {
+export async function* lines(file: Blob): AsyncGenerator<string> {
   const reader = file.stream().getReader()
   const decoder = new TextDecoder('utf-8', { fatal: true })
   let rest = ''

@@ -2,6 +2,7 @@ import { createSHA1, createSHA256 } from 'hash-wasm'
 import { uuid4 } from './uuid'
 import { type Case, type Ioc } from '../db/schema'
 import { restoreCaseBundle, writeCaseBundle } from '../data/caseBundle'
+import { anonymizeCaseBundle, type AnonymizeBundleOptions, type AnonymizeResult } from '../data/anonymize/bundle'
 
 export function downloadBlob(name: string, blob: Blob): void {
   const url = URL.createObjectURL(blob)
@@ -128,15 +129,20 @@ export async function sha256Hex(text: string): Promise<string> {
   return h.digest('hex')
 }
 
-/** Stream to a selected file, or a temporary browser file, without collecting the case in RAM. */
-export async function exportCaseBundle(kase: Case, onProgress?: (msg: string) => void): Promise<void> {
-  const name = `${kase.name.replace(/[^a-z0-9_-]+/gi, '_')}-${new Date().toISOString().slice(0, 10)}.remn.ndjson`
-  const picker = (window as unknown as { showSaveFilePicker?: (opts: { suggestedName: string }) => Promise<FileSystemFileHandle> }).showSaveFilePicker
+type Writable = { write: (text: string) => Promise<unknown>; close: () => Promise<void>; abort: () => Promise<void> }
+type SavePicker = (opts: { suggestedName: string }) => Promise<FileSystemFileHandle>
+
+/**
+ * Stream to a selected file, or a temporary browser file then downloaded, without collecting the case
+ * in RAM. The file picker opens first, while the click that asked for it still counts.
+ */
+async function streamToFile(name: string, fill: (sink: Writable) => Promise<void>): Promise<void> {
+  const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker
   if (picker) {
     const handle = await picker({ suggestedName: name })
     const sink = await handle.createWritable()
     try {
-      await writeCaseBundle(kase, sink, onProgress)
+      await fill(sink)
       await sink.close()
     } catch (error) {
       await sink.abort()
@@ -149,7 +155,7 @@ export async function exportCaseBundle(kase: Case, onProgress?: (msg: string) =>
     const handle = await root.getFileHandle(temp, { create: true })
     const sink = await handle.createWritable()
     try {
-      await writeCaseBundle(kase, sink, onProgress)
+      await fill(sink)
       await sink.close()
       downloadBlob(name, await handle.getFile())
       // Keep the backing file while the browser starts the download.
@@ -162,7 +168,46 @@ export async function exportCaseBundle(kase: Case, onProgress?: (msg: string) =>
       throw error
     }
   }
+}
+
+export async function exportCaseBundle(kase: Case, onProgress?: (msg: string) => void): Promise<void> {
+  const name = `${kase.name.replace(/[^a-z0-9_-]+/gi, '_')}-${new Date().toISOString().slice(0, 10)}.remn.ndjson`
+  await streamToFile(name, (sink) => writeCaseBundle(kase, sink, onProgress))
   onProgress?.('done')
+}
+
+/**
+ * The case as an anonymized bundle (data/anonymize), and beside it the map of what each pseudonym
+ * stands for. The plain bundle is written to this browser's private storage first, read twice and
+ * removed; only the anonymized one goes to the chosen file. Neither file name holds the case's name.
+ */
+export async function exportAnonymizedCaseBundle(kase: Case, options: AnonymizeBundleOptions, onProgress?: (msg: string) => void): Promise<AnonymizeResult> {
+  if (!navigator.storage?.getDirectory) throw new Error('Anonymized exports need a browser with file-system storage support.')
+  const date = new Date().toISOString().slice(0, 10)
+  const root = await navigator.storage.getDirectory()
+  const temp = `remn-plain-${uuid4()}`
+  let result: AnonymizeResult | undefined
+  let base = ''
+  try {
+    await streamToFile(`case-${date}.anonymized.remn.ndjson`, async (out) => {
+      const handle = await root.getFileHandle(temp, { create: true })
+      const plain = await handle.createWritable()
+      try {
+        await writeCaseBundle(kase, plain, onProgress)
+        await plain.close()
+      } catch (error) {
+        await plain.abort().catch(() => undefined)
+        throw error
+      }
+      result = await anonymizeCaseBundle(await handle.getFile(), out, options, onProgress)
+      base = `case-${result.map.keyId.slice(0, 6)}-${date}`
+    })
+  } finally {
+    await root.removeEntry(temp).catch(() => undefined)
+  }
+  downloadBlob(`${base}.anonymization-map.json`, new Blob([JSON.stringify(result!.map, null, 1)], { type: 'application/json' }))
+  onProgress?.(`done: ${result!.replaced.toLocaleString('en-US')} names replaced in ${result!.records.toLocaleString('en-US')} records`)
+  return result!
 }
 
 export const importCaseBundle = restoreCaseBundle
