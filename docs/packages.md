@@ -366,7 +366,8 @@ occupy at most 256 MiB of staging per request rather than per archive; an event 
 after that is parsed but not scanned by Hayabusa, and its member and the engine summary say so. Text exports keep their first 100,000 lines and are marked
 truncated rather than discarded; registry traversal caps at 100,000 keys and depth
 128. No evidence command or executable is run. Native decoder dependencies
-include AGPL-licensed Dissect and LGPL-licensed cabarchive; see `THIRD_PARTY_NOTICES.md`.
+include AGPL-licensed Dissect; cabinets are read by REMN's own streaming reader (cabarchive, LGPL,
+stays installed for the tests that build them); see `THIRD_PARTY_NOTICES.md`.
 
 Generate a synthetic package with mail, EVTX, host exports, native Prefetch, a REGF
 hive, a Defender CAB, a matching attachment digest and unsupported placeholders:
