@@ -23,8 +23,10 @@ MAX_SECONDS = 30.0
 # A CAB decodes to an archive, not to records, so it is not bounded by the record-output ceiling.
 # A Windows Defender support cab is routinely a couple of hundred megabytes expanded and carries
 # the Defender operational event log, which is exactly the evidence an unwanted-software case
-# needs. Judging it by the record ceiling rejected the whole thing.
-MAX_CAB_OUTPUT = 512 * 1024**2
+# needs. Judging it by the record ceiling rejected the whole thing. The worker streams it to disk
+# (native_worker.cabinet), so this ceiling is disk, which the package reader charges against the
+# staging area; one support cab seen in the field expands to 770 MB.
+MAX_CAB_OUTPUT = 2 * 1024**3
 # Batch limits. Output is held in memory while it is grouped, so it is capped well below the
 # single-artifact ceiling; a group that would exceed it is cut short and its remainder decoded
 # one artifact at a time.

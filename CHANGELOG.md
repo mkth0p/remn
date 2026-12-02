@@ -7,8 +7,11 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 - A Windows Defender support cab (`MPSupportFiles.cab`) larger than 64 MiB is opened: its size
   was checked against the ceiling of a record decoder's output before it was read, so a 98 MB cab
-  was refused with "native artifact exceeds 64 MiB limit". A cab is bounded by the 512 MiB it may
-  expand to, as its decoding already was.
+  was refused with "native artifact exceeds 64 MiB limit". The cab is now also read one data block
+  at a time, each member written to disk as it expands, instead of expanding every member in
+  memory: that cab (770 MB expanded, mostly its system and application event logs) went past the
+  worker's 512 MiB memory limit, and is now read in about 20 MB. A cab may expand to 2 GiB, charged
+  against the staging area like any other member; overlapping or repeated members are refused.
 - A server case opened after another no longer shows the other case's event, mail and indicator
   counts, and a server case with no evidence yet reads as empty instead of "unknown case store".
   The counts were kept from the case before when the new case's store could not answer, and a
