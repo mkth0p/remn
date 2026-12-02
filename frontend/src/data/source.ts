@@ -4,7 +4,7 @@
  *  - ServerSource: rows live in a DuckDB case store on the local server (GB-scale).
  * Analyst state (cases, evidence list, findings, notes, AI sessions) always stays in IndexedDB.
  */
-import { apiGet, apiPost, API_HEADERS } from '../api/client'
+import { ApiError, apiGet, apiPost, API_HEADERS } from '../api/client'
 import { getDb, type Case, type EventRow, type Ioc, type MailBody, type MailRow } from '../db/schema'
 import type { Filter, SettingsLike } from '../rules/filter'
 import type { Rule, RuleDiag } from '../rules/engine'
@@ -183,6 +183,19 @@ class BrowserSource implements DataSource {
 }
 
 // ---------------------------------------------------------------------------
+/** The server has no store under this key yet: a server case before its first evidence. */
+const noStore = (e: unknown) => e instanceof ApiError && e.status === 404 && /unknown case store/.test(e.message)
+
+/** A read of a store that may not exist yet: an empty case answers empty, not with an error. */
+async function orEmpty<T>(read: Promise<T>, empty: T): Promise<T> {
+  try {
+    return await read
+  } catch (e) {
+    if (noStore(e)) return empty
+    throw e
+  }
+}
+
 class ServerSource implements DataSource {
   readonly kind = 'server' as const
   constructor(private kase: Case) {}
@@ -196,20 +209,20 @@ class ServerSource implements DataSource {
     return apiPost<T>(`/api/store/${this.key}/${path}`, body, signal)
   }
   private async search<T>(source: 'events' | 'mails', filter: Filter, limit: number, signal?: AbortSignal): Promise<SearchResult<T>> {
-    const r = await this.post<{ rows: T[]; truncated: boolean }>('search', { source, filter, limit, sort: filter.sort, settings: this.settings }, signal)
+    const r = await orEmpty(this.post<{ rows: T[]; truncated: boolean }>('search', { source, filter, limit, sort: filter.sort, settings: this.settings }, signal), { rows: [], truncated: false })
     return { rows: r.rows, truncated: r.truncated }
   }
   searchEvents(filter: Filter, limit: number, signal?: AbortSignal) {
     return this.search<EventRow>('events', filter, limit, signal)
   }
   async countEvents(filter: Filter, signal?: AbortSignal) {
-    return (await this.post<{ count: number }>('count', { source: 'events', filter, settings: this.settings }, signal)).count
+    return (await orEmpty(this.post<{ count: number }>('count', { source: 'events', filter, settings: this.settings }, signal), { count: 0 })).count
   }
   aggregateEvents(filter: Filter, field: string, limit: number, signal?: AbortSignal) {
     return this.post<Aggregation>('aggregate', { source: 'events', filter, field, limit, settings: this.settings }, signal)
   }
   timelineEvents(filter: Filter, bucket: local.Bucket, signal?: AbortSignal) {
-    return this.post<{ t: number; count: number }[]>('timeline', { source: 'events', filter, bucket, settings: this.settings }, signal)
+    return orEmpty(this.post<{ t: number; count: number }[]>('timeline', { source: 'events', filter, bucket, settings: this.settings }, signal), [])
   }
   stackEvents(filter: Filter, field: string, order: 'rare' | 'common', limit: number, signal?: AbortSignal) {
     return this.post<local.Stack>('stack', { filter, field, order, limit, settings: this.settings }, signal)
@@ -218,16 +231,16 @@ class ServerSource implements DataSource {
     return this.search<MailRow>('mails', filter, limit, signal)
   }
   async countMails(filter: Filter, signal?: AbortSignal) {
-    return (await this.post<{ count: number }>('count', { source: 'mails', filter, settings: this.settings }, signal)).count
+    return (await orEmpty(this.post<{ count: number }>('count', { source: 'mails', filter, settings: this.settings }, signal), { count: 0 })).count
   }
   aggregateMails(filter: Filter, field: string, limit: number, signal?: AbortSignal) {
     return this.post<Aggregation>('aggregate', { source: 'mails', filter, field, limit, settings: this.settings }, signal)
   }
   timelineMails(filter: Filter, bucket: local.Bucket, signal?: AbortSignal) {
-    return this.post<{ t: number; count: number }[]>('timeline', { source: 'mails', filter, bucket, settings: this.settings }, signal)
+    return orEmpty(this.post<{ t: number; count: number }[]>('timeline', { source: 'mails', filter, bucket, settings: this.settings }, signal), [])
   }
   facets(source: 'events' | 'mails', field: string, limit: number) {
-    return apiGet<FacetItem[]>(`/api/store/${this.key}/facets?source=${source}&field=${encodeURIComponent(field)}&limit=${limit}`)
+    return orEmpty(apiGet<FacetItem[]>(`/api/store/${this.key}/facets?source=${source}&field=${encodeURIComponent(field)}&limit=${limit}`), [])
   }
   async getEvent(id: number) {
     try {
@@ -249,7 +262,7 @@ class ServerSource implements DataSource {
     return this.post<local.PivotResult>('pivot', { value }, signal)
   }
   summary() {
-    return apiGet<Record<string, unknown>>(`/api/store/${this.key}`)
+    return orEmpty(apiGet<Record<string, unknown>>(`/api/store/${this.key}`), { counts: { events: 0, mails: 0, iocs: 0 }, evidence: [] })
   }
   async listIocs(opts: IocListOptions) {
     const params = new URLSearchParams()
@@ -260,7 +273,7 @@ class ServerSource implements DataSource {
     params.set('limit', String(opts.limit ?? 500))
     params.set('offset', String(opts.offset ?? 0))
     if (opts.sort) params.set('sort', opts.sort)
-    const r = await apiGet<{ rows: Record<string, unknown>[]; total: number; kinds: Record<string, number> }>(`/api/store/${this.key}/iocs?${params}`)
+    const r = await orEmpty(apiGet<{ rows: Record<string, unknown>[]; total: number; kinds: Record<string, number> }>(`/api/store/${this.key}/iocs?${params}`), { rows: [], total: 0, kinds: {} })
     const rows: Ioc[] = r.rows.map((x, i) => ({
       id: (opts.offset ?? 0) + i + 1,
       caseId: this.kase.id!,

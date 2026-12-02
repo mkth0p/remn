@@ -5,6 +5,10 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- A server case opened after another no longer shows the other case's event, mail and indicator
+  counts, and a server case with no evidence yet reads as empty instead of "unknown case store".
+  The counts were kept from the case before when the new case's store could not answer, and a
+  slow answer for the case left could land on the one opened since.
 - The AI analyst shapes the report, through the approval inbox. Four proposals join the others:
   one decision for every finding of a noisy rule (`propose_rule_decision`), a key finding for what
   the investigation established that no rule raised, printed first among the incidents
