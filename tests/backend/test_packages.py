@@ -7,6 +7,7 @@ import json
 import tarfile
 import uuid
 import zipfile
+from pathlib import Path
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -705,3 +706,25 @@ def test_event_records_exported_as_xml_are_read_as_event_logs(tmp_path):
     source = EvtxSource("logs.zip", None, blob, str(tmp_path))
     assert sorted(r["recordId"] for r in source) == [1, 2]
     assert {f["name"]: f["status"] for f in source.files} == {"logs/Security.xml": "parsed", "logs/readme.txt": "skipped"}
+
+
+def test_a_defender_cab_larger_than_the_record_ceiling_is_opened(tmp_path, monkeypatch):
+    """A support cab is bounded by what it expands to, not by the 64 MiB a record decoder may write:
+    a 98 MB MPSupportFiles.cab was refused with "native artifact exceeds 64 MiB limit"."""
+    from cabarchive import CabArchive, CabFile
+
+    from services.parsers import native
+
+    cab = CabArchive()
+    cab["MPLog.txt"] = CabFile(b"threat detected: synthetic test\n")
+    path = tmp_path / "MPSupportFiles.cab"
+    path.write_bytes(cab.save())
+    monkeypatch.setattr(native, "MAX_OUTPUT", path.stat().st_size - 1)
+    assert native.input_limit("cab") == native.MAX_CAB_OUTPUT
+    output = native.decode("cab", str(path), str(tmp_path))
+    assert Path(output).stat().st_size > 0
+    # a record file of the same size is still held to the record ceiling
+    pf = tmp_path / "large.pf"
+    pf.write_bytes(b"x" * path.stat().st_size)
+    with pytest.raises(ValueError, match="exceeds"):
+        native.decode("prefetch", str(pf), str(tmp_path))

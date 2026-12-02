@@ -15,14 +15,14 @@ import { loadChains } from '../data/chains'
 import { loadStories, PHASE_LABEL, refRow, storyGaps, type Story } from '../data/stories'
 import { chainMembership } from '../rules/incidents'
 import { normaliseDecision, type Decision } from '../data/aiReview'
-import { chainSeverity, effectiveSeverity, loadChainReviews, stepVisible } from '../data/review'
+import { chainSeverity, effectiveSeverity, loadChainReviews, loadReportSettings, MAX_SECTION_COLUMNS, MAX_SECTION_ROWS, SECTION_ANCHORS, stepVisible, type SectionAnchor } from '../data/review'
 import { listNotes } from '../data/caseNotes'
 import { dryRunRule, loadRules, parseRuleYaml } from '../data/rules'
 import { runQuery } from '../data/queryClient'
 import { useStore } from '../state/store'
 import { evRef, mailRef, parseRef, parseRefs, refKey, scanEvidence, wrapEvidence, type RowRef, type SeenSet, type Suspect } from './evidence'
 import { recordHypothesis, type HypothesisStatus } from './hypotheses'
-import { loadInbox, pendingCount, propose, type Proposal } from './inbox'
+import { loadInbox, pendingCount, propose, REPORT_FIELDS, ruleDecisionTargets, type ProposedReportFields, type ProposedReportSettings, type Proposal, type ReportField } from './inbox'
 import { loadBoard } from './hypotheses'
 
 const EVENT_COLS = [
@@ -99,7 +99,18 @@ export const TOOL_GROUPS = {
   network: ['lookup_ioc'],
   server: ['sql'],
   agent: ['update_plan', 'record_hypothesis', 'finish'],
-  propose: ['propose_decision', 'propose_note', 'propose_row_mark', 'propose_rule', 'propose_summary'],
+  propose: [
+    'propose_decision',
+    'propose_rule_decision',
+    'propose_note',
+    'propose_row_mark',
+    'propose_rule',
+    'propose_summary',
+    'propose_key_finding',
+    'propose_report_fields',
+    'propose_report_settings',
+    'propose_report_section',
+  ],
 } as const
 
 export interface CaseShape {
@@ -287,7 +298,18 @@ async function read(name: string, args: Record<string, unknown>, ctx: ToolContex
       const findings = await db.findings.where('caseId').equals(caseId).toArray()
       const bySeverity: Record<string, number> = {}
       for (const f of findings) bySeverity[f.severity] = (bySeverity[f.severity] ?? 0) + 1
-      const [inbox, board, notes] = await Promise.all([loadInbox(caseId), loadBoard(caseId), db.caseNotes.where('caseId').equals(caseId).count()])
+      const [inbox, board, notes, report] = await Promise.all([loadInbox(caseId), loadBoard(caseId), db.caseNotes.where('caseId').equals(caseId).count(), loadReportSettings(caseId)])
+      // the rules behind the findings, most findings first, with their decisions: what propose_rule_decision acts on
+      const byRule = new Map<string, { ruleId: string; title: string; findings: number; worst: string; status: Record<string, number>; leftOut: number }>()
+      for (const f of findings) {
+        const r = byRule.get(f.ruleId) ?? { ruleId: f.ruleId, title: f.title, findings: 0, worst: 'info', status: {}, leftOut: 0 }
+        r.findings++
+        r.status[f.status] = (r.status[f.status] ?? 0) + 1
+        if (f.reportExclude) r.leftOut++
+        const sev = effectiveSeverity(f)
+        if (SEVERITY_ORDER.indexOf(sev) < SEVERITY_ORDER.indexOf(r.worst)) r.worst = sev
+        byRule.set(f.ruleId, r)
+      }
       return {
         storage: ds.kind,
         ...sum,
@@ -296,7 +318,27 @@ async function read(name: string, args: Record<string, unknown>, ctx: ToolContex
           .sort((a, b) => SEVERITY_ORDER.indexOf(a.severityOverride ?? a.severity) - SEVERITY_ORDER.indexOf(b.severityOverride ?? b.severity))
           .slice(0, 15)
           .map(findingOut),
+        findingsByRule: [...byRule.values()].sort((a, b) => b.findings - a.findings).slice(0, 30),
         caseNotes: notes,
+        report: {
+          settings: {
+            minSeverity: report.minSeverity,
+            chainDetail: report.chainDetail,
+            includeChains: report.includeChains,
+            includeGraphs: report.includeGraphs,
+            includeTimeline: report.includeTimeline,
+            includeTasks: report.includeTasks,
+            includeNotes: report.includeNotes,
+            includeIocs: report.includeIocs,
+            includeEvidence: report.includeEvidence,
+            includeFp: report.includeFp,
+            includeReviewed: report.includeReviewed,
+            onlyReviewed: report.onlyReviewed,
+            includeStories: report.includeStories,
+          },
+          customSections: report.customSections.map((c) => ({ title: c.title, after: c.after, rows: c.rows.length })),
+          clientFieldsWritten: REPORT_FIELDS.filter((k) => report.client[k].trim()),
+        },
         openProposals: pendingCount(inbox),
         hypotheses: board.map((h) => ({ id: h.id, status: h.status, statement: h.statement.slice(0, 160) })),
       }
@@ -946,6 +988,197 @@ async function agentTool(name: string, args: Record<string, unknown>, ctx: ToolC
         { queued: p.id, target, note: 'waiting in the analyst inbox; it changes nothing until accepted', ...(cites.unseen.length ? { droppedCitations: citeError(cites.unseen, []) } : {}) },
         { proposal: p },
       )
+    }
+    case 'propose_rule_decision': {
+      const reason = str(args.reason)
+      if (!reason) return fail('reason is required')
+      const ruleId = str(args.rule_id)
+      if (!ruleId) return fail('give rule_id (findingsByRule in get_case_summary, or ruleId in list_findings)')
+      const targets = await ruleDecisionTargets(caseId, ruleId)
+      if (!targets.length) return fail(`no finding of rule ${ruleId} outside an attack chain in this case`)
+      const decision = args.decision != null ? (normaliseDecision(args.decision, 'incident') ?? undefined) : undefined
+      if (args.decision != null && !decision) return fail('decision: escalated, reviewed or false_positive')
+      const sevRaw = str(args.severity).toLowerCase()
+      const severity = SEVERITY_ORDER.includes(sevRaw) ? (sevRaw as Finding['severity']) : undefined
+      const include = typeof args.include === 'boolean' ? args.include : undefined
+      if (!decision && !severity && include == null) return fail('give a decision, a severity or include')
+      const cites = checkCites(args.cites, seen)
+      if (!cites.ok.length) return fail(`cite at least one finding or row of this rule you retrieved (${citeError(cites.unseen, cites.bad) || 'no citation given'})`)
+      const worst = targets.reduce((w, f) => (SEVERITY_ORDER.indexOf(effectiveSeverity(f)) < SEVERITY_ORDER.indexOf(w) ? effectiveSeverity(f) : w), 'info' as Finding['severity'])
+      const analyst = targets.filter((f) => f.decidedBy === 'analyst').length
+      const title = targets[0].title
+      const p = await propose(caseId, {
+        kind: 'rule_decision',
+        title:
+          `${decision ?? 'assess'}${severity ? ` · ${severity}` : ''}${include === false ? ' · out of the report' : include ? ' · in the report' : ''} · all ${targets.length} finding(s) of ${title}`.slice(
+            0,
+            200,
+          ),
+        reason: reason.slice(0, 900),
+        citations: cites.ok,
+        target: `rule:${ruleId}`,
+        ruleDecision: { ruleId, ruleTitle: title, decision: decision as Decision | undefined, severity, from: worst, include, count: targets.length, analyst },
+        ...base,
+      })
+      return done({ queued: p.id, findings: targets.length, keptAsTheAnalystDecided: analyst || undefined, note: 'waiting in the analyst inbox; it changes nothing until accepted' }, { proposal: p })
+    }
+    case 'propose_report_settings': {
+      const reason = str(args.reason)
+      if (!reason) return fail('reason is required')
+      const set: ProposedReportSettings = {}
+      const sev = str(args.min_severity).toLowerCase()
+      if (sev) {
+        if (!SEVERITY_ORDER.includes(sev)) return fail('min_severity: critical, high, medium, low or info')
+        set.minSeverity = sev as Finding['severity']
+      }
+      const detail = str(args.chain_detail)
+      if (detail) {
+        if (!['linked', 'weighted', 'all'].includes(detail)) return fail('chain_detail: linked, weighted or all')
+        set.chainDetail = detail as ProposedReportSettings['chainDetail']
+      }
+      const flags: [string, keyof ProposedReportSettings][] = [
+        ['include_chains', 'includeChains'],
+        ['include_graphs', 'includeGraphs'],
+        ['include_timeline', 'includeTimeline'],
+        ['include_tasks', 'includeTasks'],
+        ['include_notes', 'includeNotes'],
+        ['include_iocs', 'includeIocs'],
+        ['include_evidence', 'includeEvidence'],
+        ['include_false_positives', 'includeFp'],
+        ['include_reviewed', 'includeReviewed'],
+        ['only_reviewed', 'onlyReviewed'],
+        ['include_stories', 'includeStories'],
+      ]
+      for (const [arg, k] of flags) if (typeof args[arg] === 'boolean') (set as Record<string, unknown>)[k] = args[arg]
+      const cur = await loadReportSettings(caseId)
+      for (const k of Object.keys(set) as (keyof ProposedReportSettings)[]) if (set[k] === cur[k]) delete set[k]
+      if (!Object.keys(set).length) return fail('nothing to change: the report is set that way already')
+      const from = Object.fromEntries(Object.keys(set).map((k) => [k, cur[k as keyof ProposedReportSettings]])) as ProposedReportSettings
+      const p = await propose(caseId, {
+        kind: 'report_settings',
+        title: `report: ${Object.entries(set)
+          .map(([k, v]) => `${k} ${String(from[k as keyof ProposedReportSettings])} → ${String(v)}`)
+          .join(', ')}`.slice(0, 200),
+        reason: reason.slice(0, 900),
+        citations: checkCites(args.cites, seen).ok,
+        settings: { set, from },
+        ...base,
+      })
+      return done({ queued: p.id, note: 'waiting in the analyst inbox' }, { proposal: p })
+    }
+    case 'propose_report_fields': {
+      const ARG: Record<string, ReportField> = {
+        objectives: 'objectives',
+        period_from: 'periodFrom',
+        period_to: 'periodTo',
+        systems_in_scope: 'systemsIn',
+        systems_out_of_scope: 'systemsOut',
+        accounts_in_scope: 'accountsIn',
+        accounts_out_of_scope: 'accountsOut',
+        initial_access: 'initialAccess',
+        root_cause: 'rootCause',
+        confidence_basis: 'confidenceBasis',
+        impact: 'impact',
+        recommendations_short: 'recShort',
+        recommendations_medium: 'recMedium',
+        recommendations_long: 'recLong',
+      }
+      const set: ProposedReportFields = {}
+      for (const [arg, k] of Object.entries(ARG)) {
+        const v = str(args[arg]).trim()
+        if (!v) continue
+        if ((k === 'periodFrom' || k === 'periodTo') && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return fail(`${arg} must be a date, yyyy-mm-dd`)
+        set[k] = v.slice(0, 4000)
+      }
+      if (!Object.keys(set).length) return fail(`give at least one of ${Object.keys(ARG).join(', ')}`)
+      const cites = checkCites(args.cites, seen)
+      if (!cites.ok.length && (set.initialAccess || set.rootCause || set.impact)) return fail(`cite the rows the conclusion rests on (${citeError(cites.unseen, cites.bad) || 'no citation given'})`)
+      const cur = await loadReportSettings(caseId)
+      const replaces = (Object.keys(set) as ReportField[]).filter((k) => cur.client[k].trim() && cur.client[k].trim() !== set[k])
+      const p = await propose(caseId, {
+        kind: 'report_fields',
+        title: `report text: ${Object.keys(set).join(', ')}`.slice(0, 200),
+        reason: str(args.reason).slice(0, 900),
+        citations: cites.ok,
+        fields: { set, replaces },
+        ...base,
+      })
+      return done({ queued: p.id, replaces: replaces.length ? replaces : undefined, note: 'waiting in the analyst inbox; the analyst edits it before accepting' }, { proposal: p })
+    }
+    case 'propose_report_section': {
+      const title = str(args.title).trim().slice(0, 160)
+      if (!title) return fail('give the section a title')
+      const body = str(args.body).trim().slice(0, 12000)
+      const columns = (Array.isArray(args.columns) ? args.columns : []).map((c) => str(c).trim().slice(0, 60)).filter(Boolean)
+      if (columns.length > MAX_SECTION_COLUMNS) return fail(`at most ${MAX_SECTION_COLUMNS} columns`)
+      const rawRows = Array.isArray(args.rows) ? args.rows : []
+      if (rawRows.length > MAX_SECTION_ROWS) return fail(`at most ${MAX_SECTION_ROWS} rows: group or filter them, and say in body how many there are`)
+      const rows = rawRows.filter(Array.isArray).map((r) => columns.map((_, i) => str((r as unknown[])[i] == null ? '' : String((r as unknown[])[i])).slice(0, 500)))
+      if (rawRows.length && !columns.length) return fail('give columns for the rows')
+      if (!body && !rows.length) return fail('give body text, rows, or both')
+      const after = (SECTION_ANCHORS as readonly string[]).includes(str(args.after)) ? (str(args.after) as SectionAnchor) : 'incidents'
+      const cites = checkCites(args.cites, seen)
+      if (!cites.ok.length) return fail(`cite the rows the section is drawn from (${citeError(cites.unseen, cites.bad) || 'no citation given'})`)
+      const cur = await loadReportSettings(caseId)
+      const replaces = cur.customSections.some((c) => c.title.trim().toLowerCase() === title.toLowerCase())
+      const p = await propose(caseId, {
+        kind: 'report_section',
+        title: `section "${title}"${rows.length ? ` · ${rows.length} row(s)` : ''} · after ${after}`.slice(0, 200),
+        reason: str(args.reason).slice(0, 900),
+        citations: cites.ok,
+        section: { id: `s-${Date.now().toString(36)}`, title, body, columns, rows, after, by: 'ai', replaces: replaces || undefined },
+        ...base,
+      })
+      return done({ queued: p.id, rows: rows.length, replaces: replaces || undefined, note: 'waiting in the analyst inbox' }, { proposal: p })
+    }
+    case 'propose_key_finding': {
+      const title = str(args.title).trim()
+      const description = str(args.description).trim()
+      if (!title || !description) return fail('give a title and a description')
+      const sevRaw = str(args.severity).toLowerCase()
+      if (!SEVERITY_ORDER.includes(sevRaw)) return fail('severity: critical, high, medium, low or info')
+      const cites = checkCites(args.cites, seen, 'ev')
+      const rows = cites.ok.filter((r) => r.source === 'events' || r.source === 'mails')
+      if (!rows.length) return fail(`cite the events or mails it rests on, as retrieved (${citeError(cites.unseen, cites.bad) || 'none given'})`)
+      const source = rows[0].source as 'events' | 'mails'
+      const refs = rows
+        .filter((r) => r.source === source)
+        .map((r) => Number(r.id))
+        .slice(0, 200)
+      const ds = getSource(kase)
+      const times: number[] = []
+      for (const id of refs.slice(0, 50)) {
+        const row = source === 'events' ? await ds.getEvent(id) : (await ds.getMail(id))?.row
+        const t = (row as Record<string, unknown> | null)?.[source === 'events' ? 'ts' : 'date']
+        if (typeof t === 'number') times.push(t)
+      }
+      const entities: Record<string, string> = {}
+      if (args.entities && typeof args.entities === 'object' && !Array.isArray(args.entities))
+        for (const [k, v] of Object.entries(args.entities as Record<string, unknown>).slice(0, 8)) if (/^[A-Za-z][A-Za-z0-9]{0,40}$/.test(k) && str(v)) entities[k] = str(v).slice(0, 200)
+      const attack = (Array.isArray(args.attack) ? args.attack : [])
+        .map(str)
+        .filter((x) => /^T\d{4}(\.\d{3})?$/i.test(x))
+        .map((x) => x.toUpperCase())
+        .slice(0, 10)
+      const p = await propose(caseId, {
+        kind: 'key_finding',
+        title: `key finding · ${sevRaw} · ${title}`.slice(0, 200),
+        reason: str(args.reason).slice(0, 900),
+        citations: rows,
+        keyFinding: {
+          title: title.slice(0, 200),
+          description: description.slice(0, 4000),
+          severity: sevRaw as Finding['severity'],
+          source,
+          refs,
+          ts: times.length ? Math.min(...times) : null,
+          tsEnd: times.length > 1 ? Math.max(...times) : null,
+          entities,
+          attack,
+        },
+        ...base,
+      })
+      return done({ queued: p.id, rows: refs.length, note: 'waiting in the analyst inbox; accepted, it prints first among the incidents' }, { proposal: p })
     }
     case 'propose_note': {
       const kindRaw = str(args.kind)

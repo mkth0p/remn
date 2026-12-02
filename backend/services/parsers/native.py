@@ -23,8 +23,10 @@ MAX_SECONDS = 30.0
 # A CAB decodes to an archive, not to records, so it is not bounded by the record-output ceiling.
 # A Windows Defender support cab is routinely a couple of hundred megabytes expanded and carries
 # the Defender operational event log, which is exactly the evidence an unwanted-software case
-# needs. Judging it by the record ceiling rejected the whole thing.
-MAX_CAB_OUTPUT = 512 * 1024**2
+# needs. Judging it by the record ceiling rejected the whole thing. The worker streams it to disk
+# (native_worker.cabinet), so this ceiling is disk, which the package reader charges against the
+# staging area; one support cab seen in the field expands to 770 MB.
+MAX_CAB_OUTPUT = 2 * 1024**3
 # Batch limits. Output is held in memory while it is grouped, so it is capped well below the
 # single-artifact ceiling; a group that would exceed it is cut short and its remainder decoded
 # one artifact at a time.
@@ -62,9 +64,15 @@ def _keep_partial(output: str, reason: str, at_most: int) -> None:
         fh.write((json.dumps(marker) + "\n").encode("utf-8"))
 
 
+def input_limit(kind: str) -> int:
+    """The largest file a decoder takes: a hive is read in place, a cabinet is an archive bounded by what it expands to, a record file by its output."""
+    return MAX_HIVE_INPUT if kind == "registry" else MAX_CAB_OUTPUT if kind == "cab" else MAX_OUTPUT
+
+
 def decode(kind: str, path: str, tmp_dir: str) -> str:
-    if os.path.getsize(path) > (MAX_HIVE_INPUT if kind == "registry" else MAX_OUTPUT):
-        raise ValueError(f"native artifact exceeds {(MAX_HIVE_INPUT if kind == 'registry' else MAX_OUTPUT) // 1024**2:,} MiB limit")
+    # a Defender support cab of 98 MB was refused by the record ceiling of 64 MiB before it was opened
+    if os.path.getsize(path) > input_limit(kind):
+        raise ValueError(f"native artifact exceeds {input_limit(kind) // 1024**2:,} MiB limit")
     ceiling = MAX_CAB_OUTPUT if kind == "cab" else MAX_OUTPUT
     fd, output = tempfile.mkstemp(dir=tmp_dir, suffix=".decoded")
     os.close(fd)

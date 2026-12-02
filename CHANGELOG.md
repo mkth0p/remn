@@ -5,6 +5,34 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- A Windows Defender support cab (`MPSupportFiles.cab`) larger than 64 MiB is opened: its size
+  was checked against the ceiling of a record decoder's output before it was read, so a 98 MB cab
+  was refused with "native artifact exceeds 64 MiB limit". The cab is now also read one data block
+  at a time, each member written to disk as it expands, instead of expanding every member in
+  memory: that cab (770 MB expanded, mostly its system and application event logs) went past the
+  worker's 512 MiB memory limit, and is now read in about 20 MB. A cab may expand to 2 GiB, charged
+  against the staging area like any other member; overlapping or repeated members are refused.
+- A server case opened after another no longer shows the other case's event, mail and indicator
+  counts, and a server case with no evidence yet reads as empty instead of "unknown case store".
+  The counts were kept from the case before when the new case's store could not answer, and a
+  slow answer for the case left could land on the one opened since.
+- The AI analyst shapes the report, through the approval inbox. Four proposals join the others:
+  one decision for every finding of a noisy rule (`propose_rule_decision`), a key finding for what
+  the investigation established that no rule raised, printed first among the incidents
+  (`propose_key_finding`), the client sections' text: conclusion, impact, scope and
+  recommendations, edited before acceptance (`propose_report_fields`), and what prints: floor,
+  sections, chain detail, false positives (`propose_report_settings`). Findings decided
+  "reviewed" can be left out of the report (`includeReviewed`, a toggle in the report contents);
+  the report then says so. A proposal that takes anything out of the report, or replaces text
+  already written, is never accepted in bulk. `get_case_summary` gives the agent the rules behind
+  the findings and the report's settings. It can also add a section of the report's own, with
+  markdown text and a table (the files a user downloaded, say), after the section it names
+  (`propose_report_section`), and turn the stories section off (`includeStories`). Key findings
+  print one line each among the findings by rule. The analyst can leave the "How AI was used"
+  section out of the report (`includeAiUsage`, a checkbox in the report contents). "AI case
+  title" on the Report page has the model name the case from what the investigation found (the
+  summary, the conclusion and the confirmed items) and renames it; Settings renames it back.
+
 - Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
   the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their
   header and read in the event-log import, alone or in an archive or a package. Process

@@ -533,3 +533,57 @@ def test_a_package_parse_of_the_server_sets_its_room_aside_until_it_ends(small_s
     b"".join(response.streaming_content)
     assert len(seen) == 1 and seen[0][0] > 0 and seen[0][1] == seen[0][0]
     assert staging.claimed_bytes() == 0
+
+
+def test_a_cabinet_is_expanded_block_by_block_into_the_same_members(tmp_path):
+    """The worker used to expand every member in memory while it parsed the cabinet, so a 98 MB
+    Defender support cab (770 MB expanded) went past its memory limit. It now streams each block to
+    its member; the members must come out exactly as the archive library reads them."""
+    import hashlib
+
+    from services.parsers.native_worker import cabinet
+
+    cab = pytest.importorskip("cabarchive")
+    archive = cab.CabArchive()
+    # members across many 32 KiB data blocks, compressible and not, empty ones and UTF-8 names
+    archive["system.evtx"] = cab.CabFile(b"ElfFile\0" + bytes(300 * 1024) + os.urandom(90 * 1024))
+    archive["MPLog-20261116.log"] = cab.CabFile(("threat détecté\r\n" * 9000).encode("utf-8"))
+    archive["empty.txt"] = cab.CabFile(b"")
+    archive["C_\\ProgramData\\WdatpInfo.txt"] = cab.CabFile(os.urandom(70 * 1024))
+    src = tmp_path / "MPSupportFiles.cab"
+    src.write_bytes(archive.save(compress=True))
+
+    out = tmp_path / "out.zip"
+    cabinet(str(src), str(out))
+    expected = {name: hashlib.sha256(f.buf).hexdigest() for name, f in cab.CabArchive(src.read_bytes()).items()}
+    with zipfile.ZipFile(out) as z:
+        assert z.testzip() is None
+        assert {i.filename: hashlib.sha256(z.read(i)).hexdigest() for i in z.infolist()} == expected
+
+
+def test_a_cabinet_whose_members_overlap_or_repeat_is_refused(tmp_path):
+    """Members are written in folder order as their bytes stream past, so two members claiming the
+    same bytes (the way a bomb multiplies what it holds) or the same name are refused."""
+    import struct
+
+    from services.parsers.native_worker import cabinet
+
+    cab = pytest.importorskip("cabarchive")
+    archive = cab.CabArchive()
+    archive["a.txt"] = cab.CabFile(b"a" * 1000)
+    archive["b.txt"] = cab.CabFile(b"b" * 1000)
+    blob = bytearray(archive.save(compress=False))
+    coff_files = struct.unpack_from("<I", blob, 16)[0]
+    second = coff_files + 16 + len(b"a.txt") + 1
+    # point the second member at the first one's bytes
+    overlapping = bytearray(blob)
+    struct.pack_into("<I", overlapping, second + 4, 0)
+    (tmp_path / "overlap.cab").write_bytes(overlapping)
+    with pytest.raises(ValueError, match="overlap"):
+        cabinet(str(tmp_path / "overlap.cab"), str(tmp_path / "o.zip"))
+    # give the second member the first one's name
+    renamed = bytearray(blob)
+    renamed[second + 16 : second + 16 + 5] = b"a.txt"
+    (tmp_path / "dup.cab").write_bytes(renamed)
+    with pytest.raises(ValueError, match="duplicate"):
+        cabinet(str(tmp_path / "dup.cab"), str(tmp_path / "d.zip"))

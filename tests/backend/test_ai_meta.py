@@ -21,7 +21,7 @@ def test_ai_meta_endpoint():
     assert set(body["prompts"]) == {"analyst", "query", "explain", "rule", "report", "triage", "narrative", "json", "free"}
     assert body["prompts"]["free"] == "" and len(body["prompts"]["analyst"]) > 3000
     names = [t["function"]["name"] for t in body["tools"]]
-    assert "timeline_mails" in names and "sql" in names and "propose_decision" in names and len(names) == len(set(names)) == 35
+    assert "timeline_mails" in names and "sql" in names and "propose_decision" in names and len(names) == len(set(names)) == 40
     assert body["querySchema"]["properties"]["source"]["enum"] == ["events", "mails"]
     assert "events(" in body["schemaDoc"]
     assert body["numCtx"] > 0 and body["limits"]["maxMessages"] == 200
@@ -78,6 +78,11 @@ def test_tool_names_cover_frontend_handlers():
         "propose_row_mark",
         "propose_rule",
         "propose_summary",
+        "propose_rule_decision",
+        "propose_key_finding",
+        "propose_report_fields",
+        "propose_report_settings",
+        "propose_report_section",
     }
     assert set(TOOL_NAMES) == expected
 

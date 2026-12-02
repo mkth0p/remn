@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import struct
 import sys
 import zipfile
+import zlib
 
 
 def prefetch(path):
@@ -69,37 +71,140 @@ def registry(path):
                 stack.append((subkey, name + "\\" + subkey.name, depth + 1))
 
 
-# cabarchive expands every member while it parses the archive, so a ceiling checked afterwards
-# never guarded memory: it only threw away work already done. The guard that does hold is the
-# parent process watching this one resident size and killing it. This ceiling therefore says what
-# is worth keeping, and is sized for a genuine Defender support cab, which runs to a couple of
-# hundred megabytes and carries the Defender, system and application event logs.
-MAX_CAB_EXPANDED = 256 * 1024**2
+# A cabinet is read one data block at a time and each member is written out as it is expanded, so
+# what it costs in memory is a block and the deflate window, whatever the cabinet expands to. The
+# library this replaced expanded every member in memory while it parsed the archive: a Windows
+# Defender support cab of 98 MB, whose system and application event logs alone come to 600 MB,
+# went past the worker's memory limit before anything was kept. The expanded ceiling now says how
+# much disk one cabinet may take; the package reader then charges it against the staging area.
+MAX_CAB_EXPANDED = 2 * 1024**3
 MAX_CAB_MEMBERS = 20000
 # Several CFFILE entries may point at the same folder data, so the expanded total is bytes written
 # rather than bytes allocated, and the ceiling alone puts no limit on the ratio. A real support cab
 # runs about ten to one; a cabinet claiming hundreds of times its own size is a bomb, not evidence.
 MAX_CAB_RATIO = 200
+CAB_HEADER = "<4sIIIIIBBHHHHH"
+CAB_FOLDER = "<IHH"
+CAB_FILE = "<IIHHHH"
+CAB_DATA = "<IHH"
+
+
+def _cab_layout(fh, size):
+    """The header, folders and file table of a cabinet: where each folder's data starts and which members it holds."""
+    head = fh.read(struct.calcsize(CAB_HEADER))
+    if len(head) < struct.calcsize(CAB_HEADER):
+        raise ValueError("CAB header truncated")
+    sig, _r1, _cb, _r2, coff_files, _r3, _minor, _major, n_folders, n_files, flags, _set, _icab = struct.unpack(CAB_HEADER, head)
+    if sig != b"MSCF":
+        raise ValueError("not a cabinet")
+    if flags & 0x3:
+        raise ValueError("CAB spans several cabinets; only a whole cabinet is read")
+    res_folder = res_data = 0
+    if flags & 0x4:
+        res_header, res_folder, res_data = struct.unpack("<HBB", fh.read(4))
+        fh.seek(res_header, os.SEEK_CUR)
+    folders = []
+    for _ in range(n_folders):
+        start, n_blocks, compression = struct.unpack(CAB_FOLDER, fh.read(struct.calcsize(CAB_FOLDER)))
+        fh.seek(res_folder, os.SEEK_CUR)
+        if compression & 0xF not in (0, 1):
+            raise ValueError(f"CAB compression {compression & 0xF} is not supported (only none and MSZIP)")
+        folders.append({"start": start, "blocks": n_blocks, "mszip": compression & 0xF == 1, "files": []})
+    if n_files > MAX_CAB_MEMBERS:
+        raise ValueError(f"CAB holds {n_files} members, past the {MAX_CAB_MEMBERS} limit")
+    fh.seek(coff_files)
+    table = fh.read(min(size - coff_files, n_files * (struct.calcsize(CAB_FILE) + 256)))
+    at, names, expanded = 0, set(), 0
+    for _ in range(n_files):
+        usize, uoffset, ifolder, _date, _time, attrs = struct.unpack_from(CAB_FILE, table, at)
+        at += struct.calcsize(CAB_FILE)
+        end = table.index(b"\0", at)
+        raw = table[at:end]
+        at = end + 1
+        name = raw.decode("utf-8" if attrs & 0x80 else "latin-1")
+        if ifolder >= len(folders):
+            raise ValueError("CAB member continues in another cabinet")
+        if name in names:
+            raise ValueError("CAB member count mismatch (possibly duplicate member names)")
+        names.add(name)
+        folders[ifolder]["files"].append((uoffset, usize, name))
+        expanded += usize
+    if expanded > MAX_CAB_EXPANDED:
+        raise ValueError(f"CAB expands to {expanded // 1024**2} MiB, past the {MAX_CAB_EXPANDED // 1024**2} MiB limit")
+    if expanded > size * MAX_CAB_RATIO:
+        raise ValueError(f"CAB expands {expanded // max(1, size)}:1, past the {MAX_CAB_RATIO}:1 limit")
+    for folder in folders:
+        folder["files"].sort()
+        reach = 0
+        for uoffset, usize, _name in folder["files"]:
+            if uoffset < reach:
+                raise ValueError("CAB members overlap in their folder")
+            reach = uoffset + usize
+    return folders, res_data
+
+
+def _cab_blocks(fh, folder, res_data):
+    """A folder's expanded bytes, one data block at a time."""
+    fh.seek(folder["start"])
+    history = b""
+    for _ in range(folder["blocks"]):
+        _csum, cb_data, cb_uncomp = struct.unpack(CAB_DATA, fh.read(struct.calcsize(CAB_DATA)))
+        fh.seek(res_data, os.SEEK_CUR)
+        data = fh.read(cb_data)
+        if len(data) != cb_data:
+            raise ValueError("CAB data truncated")
+        if folder["mszip"]:
+            if data[:2] != b"CK":
+                raise ValueError("CAB block is not MSZIP")
+            # each block is a deflate stream whose dictionary is the block before it
+            inflate = zlib.decompressobj(-zlib.MAX_WBITS, zdict=history) if history else zlib.decompressobj(-zlib.MAX_WBITS)
+            block = inflate.decompress(data[2:], cb_uncomp + 1) + inflate.flush()
+        else:
+            block = data
+        if len(block) != cb_uncomp:
+            raise ValueError("CAB block expands to another size than it declares")
+        history = block
+        yield block
 
 
 def cabinet(path, output):
-    from cabarchive import CabArchive
-
-    with open(path, "rb") as fh:
-        data = fh.read()
-        cab = CabArchive(data)
-    if len(data) < 30 or len(cab) != struct.unpack_from("<H", data, 28)[0]:
-        raise ValueError("CAB member count mismatch (possibly duplicate member names)")
-    if len(cab) > MAX_CAB_MEMBERS:
-        raise ValueError(f"CAB holds {len(cab)} members, past the {MAX_CAB_MEMBERS} limit")
-    expanded = sum(len(f.buf) for f in cab.values())
-    if expanded > MAX_CAB_EXPANDED:
-        raise ValueError(f"CAB expands to {expanded // 1024**2} MiB, past the {MAX_CAB_EXPANDED // 1024**2} MiB limit")
-    if expanded > len(data) * MAX_CAB_RATIO:
-        raise ValueError(f"CAB expands {expanded // max(1, len(data))}:1, past the {MAX_CAB_RATIO}:1 limit")
-    with zipfile.ZipFile(output, "w", zipfile.ZIP_STORED) as z:
-        for name, file in cab.items():
-            z.writestr(name, file.buf)
+    size = os.path.getsize(path)
+    with open(path, "rb") as fh, zipfile.ZipFile(output, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+        folders, res_data = _cab_layout(fh, size)
+        for folder in folders:
+            if not folder["files"]:
+                continue
+            files = iter(folder["files"])
+            current = next(files, None)
+            sink, written, position = None, 0, 0
+            for block in _cab_blocks(fh, folder, res_data):
+                view = memoryview(block)
+                while view and current is not None:
+                    uoffset, usize, name = current
+                    if position < uoffset:
+                        skip = min(len(view), uoffset - position)
+                        view, position = view[skip:], position + skip
+                        continue
+                    if sink is None:
+                        sink, written = z.open(name, "w", force_zip64=True), 0
+                    take = min(len(view), usize - written)
+                    sink.write(view[:take])
+                    view, position, written = view[take:], position + take, written + take
+                    if written == usize:
+                        sink.close()
+                        sink = None
+                        current = next(files, None)
+                if current is None:
+                    break
+            if sink is not None:
+                sink.close()
+                raise ValueError(f"CAB folder ends inside {current[2]}")
+            # empty members at the end of the folder have nothing left to wait for
+            while current is not None and current[1] == 0 and current[0] <= position:
+                z.writestr(current[2], b"")
+                current = next(files, None)
+            if current is not None:
+                raise ValueError(f"CAB folder ends before {current[2]}")
 
 
 def batch(manifest_path, output):

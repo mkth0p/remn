@@ -13,7 +13,7 @@
  * {source, id}, row ids under `refs`, review targets under `target`).
  */
 import { create } from 'zustand'
-import { getDb, type CaseNote, type RowMark, type RowMarkVerdict, type Severity } from '../db/schema'
+import { getDb, type CaseNote, type Finding, type RowMark, type RowMarkVerdict, type Severity } from '../db/schema'
 import { addNote, deleteNote } from '../data/caseNotes'
 import { loadRowMarks, markRows, clearRowMarks } from '../data/rowMarks'
 import { getSource } from '../data/source'
@@ -23,8 +23,61 @@ import type { RowRef } from './evidence'
 import { refKey } from './evidence'
 import type { Case } from '../db/schema'
 import type { Decision, TriageEntry } from '../data/aiReview'
+import { loadReportSettings, saveReportSettings, type ClientReport, type CustomSection, type ReportSettings } from '../data/review'
+import { addKeyFinding, type KeyFindingDraft } from '../data/keyFindings'
 
-export type ProposalKind = 'decision' | 'note' | 'row_mark' | 'rule' | 'summary'
+export type ProposalKind = 'decision' | 'note' | 'row_mark' | 'rule' | 'summary' | 'report_settings' | 'rule_decision' | 'report_fields' | 'key_finding' | 'report_section'
+
+/** The report settings the agent may propose: what prints, not who the report is for or how it looks. */
+export type ProposedReportSettings = Partial<
+  Pick<
+    ReportSettings,
+    | 'minSeverity'
+    | 'includeChains'
+    | 'includeGraphs'
+    | 'chainDetail'
+    | 'includeTimeline'
+    | 'includeTasks'
+    | 'includeNotes'
+    | 'includeIocs'
+    | 'includeEvidence'
+    | 'includeFp'
+    | 'includeReviewed'
+    | 'onlyReviewed'
+    | 'includeStories'
+  >
+>
+
+/** The parts of the client report the agent may draft: the conclusion, the scope and the advice, all text. */
+export const REPORT_FIELDS = [
+  'objectives',
+  'periodFrom',
+  'periodTo',
+  'systemsIn',
+  'systemsOut',
+  'accountsIn',
+  'accountsOut',
+  'initialAccess',
+  'rootCause',
+  'confidenceBasis',
+  'impact',
+  'recShort',
+  'recMedium',
+  'recLong',
+] as const satisfies readonly (keyof ClientReport)[]
+export type ReportField = (typeof REPORT_FIELDS)[number]
+export type ProposedReportFields = Partial<Record<ReportField, string>>
+
+/** A finding's decision as it was before a rule-wide decision, for undo. */
+export interface FindingBefore {
+  id: number
+  status: Finding['status']
+  severityOverride?: Severity
+  reportExclude?: boolean
+  decidedBy?: 'analyst' | 'ai'
+  decidedAt?: number
+  aiReason?: string
+}
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected' | 'superseded'
 
 export interface Proposal {
@@ -43,6 +96,19 @@ export interface Proposal {
   mark?: { source: 'events' | 'mails'; refs: number[]; verdict: RowMarkVerdict; tags: string[] }
   rule?: { yaml: string; ruleId: string; test: { findings: number; errors: string[]; sample: string[] } }
   summary?: { text: string }
+  /** report_settings: the settings to change, and what each was when proposed (`from`) */
+  settings?: { set: ProposedReportSettings; from: ProposedReportSettings }
+  /**
+   * rule_decision: one decision on every finding of a rule outside an attack chain. `from` is the
+   * worst severity among them when proposed, `count` how many there were, `analyst` how many of
+   * those an analyst had decided (left as they are when it is accepted)
+   */
+  ruleDecision?: { ruleId: string; ruleTitle: string; decision?: Decision; severity?: Severity; from?: Severity; include?: boolean; count: number; analyst: number }
+  /** report_fields: the client report's text fields to write, and the ones holding text already when proposed */
+  fields?: { set: ProposedReportFields; replaces: ReportField[] }
+  keyFinding?: KeyFindingDraft
+  /** report_section: the section to add, or to put in place of the custom section of the same title (`replaces`) */
+  section?: CustomSection & { replaces?: boolean }
   createdAt: number
   decidedAt?: number
   by: 'agent' | 'triage' | 'chat'
@@ -57,7 +123,14 @@ export interface Proposal {
   applied?: {
     entry?: TriageEntry
     /** the note or custom rule it added ({source, id}: the case bundle renumbers both on import) */
-    created?: { source: 'caseNotes' | 'customRules'; id: number }
+    created?: { source: 'caseNotes' | 'customRules' | 'findings'; id: number }
+    /** report_settings and report_fields: the settings as they were */
+    settingsBefore?: ProposedReportSettings
+    fieldsBefore?: ProposedReportFields
+    /** rule_decision: the findings it changed, as they were (under `findings`, so a bundle import renumbers them) */
+    findings?: FindingBefore[]
+    /** report_section: the custom sections as they were */
+    sectionsBefore?: CustomSection[]
     previousSummary?: { text: string | null; by: unknown; at: unknown }
     marksBefore?: RowMark[]
     undone?: boolean
@@ -104,7 +177,12 @@ export async function propose(caseId: number, p: Omit<Proposal, 'id' | 'status' 
   await updateInbox(caseId, (items) => {
     for (const it of items) {
       if (it.status !== 'pending') continue
-      const same = (p.kind === 'decision' && it.kind === 'decision' && it.target === p.target) || (p.kind === 'summary' && it.kind === 'summary')
+      const same =
+        (p.kind === 'decision' && it.kind === 'decision' && it.target === p.target) ||
+        (p.kind === 'rule_decision' && it.kind === 'rule_decision' && it.target === p.target) ||
+        (p.kind === 'summary' && it.kind === 'summary') ||
+        (p.kind === 'report_settings' && it.kind === 'report_settings') ||
+        (p.kind === 'report_section' && it.kind === 'report_section' && it.section?.title.toLowerCase() === p.section?.title.toLowerCase())
       if (same) {
         it.status = 'superseded'
         it.decidedAt = Date.now()
@@ -172,7 +250,70 @@ async function applyOne(kase: Case, p: Proposal): Promise<Proposal['applied']> {
       ])
       return { previousSummary: { text: (text?.value as string | undefined) ?? null, by: by?.value ?? null, at: at?.value ?? null } }
     }
+    case 'report_settings': {
+      const cur = await loadReportSettings(caseId)
+      const set = p.settings!.set
+      const before = Object.fromEntries(Object.keys(set).map((k) => [k, cur[k as keyof ReportSettings]])) as ProposedReportSettings
+      await saveReportSettings(caseId, { ...cur, ...set })
+      return { settingsBefore: before }
+    }
+    case 'report_fields': {
+      const cur = await loadReportSettings(caseId)
+      const set = p.fields!.set
+      const before = Object.fromEntries(Object.keys(set).map((k) => [k, cur.client[k as ReportField]])) as ProposedReportFields
+      await saveReportSettings(caseId, { ...cur, client: { ...cur.client, ...set } })
+      return { fieldsBefore: before }
+    }
+    case 'rule_decision': {
+      const r = p.ruleDecision!
+      const targets = await ruleDecisionTargets(caseId, r.ruleId)
+      const now = Date.now()
+      const status: Finding['status'] | undefined = r.decision === 'escalated' || r.decision === 'reviewed' || r.decision === 'false_positive' ? r.decision : undefined
+      const changed: FindingBefore[] = []
+      for (const f of targets) {
+        if (f.decidedBy === 'analyst') continue
+        changed.push({ id: f.id!, status: f.status, severityOverride: f.severityOverride, reportExclude: f.reportExclude, decidedBy: f.decidedBy, decidedAt: f.decidedAt, aiReason: f.aiReason })
+        await db.findings.update(f.id!, {
+          ...(status ? { status } : {}),
+          ...(r.severity ? { severityOverride: r.severity === f.severity ? undefined : r.severity } : {}),
+          ...(r.include != null ? { reportExclude: r.include ? undefined : true } : {}),
+          decidedBy: 'ai',
+          decidedAt: now,
+          aiReason: p.reason || undefined,
+        })
+      }
+      return { findings: changed }
+    }
+    case 'report_section': {
+      const cur = await loadReportSettings(caseId)
+      const { replaces: _r, ...section } = p.section!
+      const same = (x: CustomSection) => x.title.trim().toLowerCase() === section.title.trim().toLowerCase()
+      const next = cur.customSections.some(same) ? cur.customSections.map((x) => (same(x) ? section : x)) : [...cur.customSections, section]
+      await saveReportSettings(caseId, { ...cur, customSections: next })
+      return { sectionsBefore: cur.customSections }
+    }
+    case 'key_finding': {
+      const id = await addKeyFinding(caseId, p.keyFinding!, 'ai', p.reason)
+      return { created: { source: 'findings', id } }
+    }
   }
+}
+
+/**
+ * The findings a rule-wide decision reaches: every finding of the rule in the case but those linked
+ * to an attack chain, which are decided with their chain.
+ */
+export async function ruleDecisionTargets(caseId: number, ruleId: string): Promise<Finding[]> {
+  const db = getDb()
+  const all = await db.findings.where('[caseId+ruleId]').equals([caseId, ruleId]).toArray()
+  const chains = (await db.kv.get(`chains-${caseId}`))?.value as { chains?: { id: string }[] } | undefined
+  if (!chains?.chains?.length) return all
+  const [{ loadChains }, { chainMembership }] = await Promise.all([import('../data/chains'), import('../rules/incidents')])
+  const res = await loadChains(caseId)
+  if (!res?.chains.length) return all
+  const everything = await db.findings.where('caseId').equals(caseId).toArray()
+  const membership = chainMembership(everything, res.chains)
+  return all.filter((f) => f.id == null || !membership.has(f.id))
 }
 
 /** Accept proposals (the analyst's click): each is written, logged, and kept with what it replaced. */
@@ -213,13 +354,42 @@ const RANK: Record<Severity, number> = { info: 0, low: 1, medium: 2, high: 3, cr
  * of the report or dismisses it as a false positive (a benign chain).
  */
 export function heldByAction(p: Proposal): string | null {
-  const d = p.kind === 'decision' ? p.decision : undefined
+  if (p.kind === 'report_settings' && p.settings) return settingsHides(p.settings.set, p.settings.from)
+  if (p.kind === 'report_section' && p.section?.replaces) return `it would replace the section "${p.section.title}" already in the report`
+  if (p.kind === 'report_fields' && p.fields?.replaces.length) return `it would replace text already written in ${p.fields.replaces.join(', ')}`
+  const d = p.kind === 'decision' ? p.decision : p.kind === 'rule_decision' ? p.ruleDecision : undefined
   if (d?.decision === 'false_positive') return 'it would mark the item a false positive'
   if (d?.decision === 'benign') return 'it would mark the chain benign'
   if (d?.include === false) return 'it would leave the item out of the report'
   if (d?.severity && !d.from) return `it would set the severity to ${d.severity}, and the severity it replaces was not recorded`
   if (d?.severity && d.from && RANK[d.severity] < RANK[d.from]) return `it would lower the severity from ${d.from} to ${d.severity}`
   return null
+}
+
+const SECTIONS: (keyof ProposedReportSettings)[] = [
+  'includeChains',
+  'includeGraphs',
+  'includeTimeline',
+  'includeTasks',
+  'includeNotes',
+  'includeIocs',
+  'includeEvidence',
+  'includeReviewed',
+  'includeStories',
+]
+const DETAIL = { linked: 0, weighted: 1, all: 2 } as const
+
+/** What a settings change would take out of the report, or null when it only adds. */
+export function settingsHides(set: ProposedReportSettings, from: ProposedReportSettings): string | null {
+  const out: string[] = []
+  if (set.minSeverity && from.minSeverity && RANK[set.minSeverity] > RANK[from.minSeverity]) out.push(`raise the floor from ${from.minSeverity} to ${set.minSeverity}`)
+  if (set.minSeverity && !from.minSeverity) out.push(`set the floor to ${set.minSeverity}`)
+  const off = SECTIONS.filter((k) => set[k] === false && from[k] !== false)
+  if (off.length) out.push(`turn off ${off.map((k) => k.replace(/^include/, '').toLowerCase()).join(', ')}`)
+  if (set.onlyReviewed === true && from.onlyReviewed !== true) out.push('print reviewed items only')
+  if (set.includeFp === false && from.includeFp !== false) out.push('leave the false positives out')
+  if (set.chainDetail && from.chainDetail && DETAIL[set.chainDetail] < DETAIL[from.chainDetail]) out.push(`print fewer chain steps (${set.chainDetail})`)
+  return out.length ? `it would ${out.join(', ')}` : null
 }
 
 /**
@@ -272,6 +442,24 @@ export async function undoProposal(kase: Case, id: string): Promise<void> {
     await undoEntry(caseId, a.entry)
   }
   if (a.created?.source === 'caseNotes') await deleteNote(a.created.id)
+  if (a.created?.source === 'findings') {
+    await db.findings.delete(a.created.id)
+  }
+  if (a.settingsBefore || a.fieldsBefore || a.sectionsBefore) {
+    const cur = await loadReportSettings(caseId)
+    await saveReportSettings(caseId, {
+      ...cur,
+      ...(a.settingsBefore ?? {}),
+      client: { ...cur.client, ...(a.fieldsBefore ?? {}) },
+      ...(a.sectionsBefore ? { customSections: a.sectionsBefore } : {}),
+    })
+  }
+  if (a.findings?.length) {
+    for (const f of a.findings) {
+      const { id, ...was } = f
+      await db.findings.update(id, { ...was, severityOverride: was.severityOverride, reportExclude: was.reportExclude, decidedBy: was.decidedBy, decidedAt: was.decidedAt, aiReason: was.aiReason })
+    }
+  }
   if (a.created?.source === 'customRules') {
     await db.customRules.delete(a.created.id)
     useStore.getState().bumpRules()

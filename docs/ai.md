@@ -177,6 +177,36 @@ time), `propose_row_mark` (rows marked relevant, noise or pivot, with tags),
 refused) and `propose_summary` (the executive summary). `suggest_review` from earlier
 sessions is still understood as `propose_decision`.
 
+The report is shaped through four more, so that it tells what happened instead of listing
+every alert:
+
+- `propose_rule_decision`: one decision, severity and report inclusion for every finding of
+  a rule outside an attack chain, for a rule that fires hundreds of times on the same benign
+  activity. Findings an analyst decided are left as they are. `get_case_summary` lists the
+  rules behind the findings with their counts and decisions (`findingsByRule`).
+- `propose_key_finding`: what the investigation established that no rule raised (files
+  copied to a USB disk, a mailbox exported), with the events or mails it rests on, a
+  severity, the accounts or hosts it is about and ATT&CK ids. Accepted, it becomes a
+  confirmed finding under the rule id `analyst:key-finding` that stands as an incident of its
+  own, is printed first among the incidents, and is checked against its rows like any other
+  (`frontend/src/data/keyFindings.ts`).
+- `propose_report_fields`: the client report's text: the conclusion (initial access, root
+  cause, the basis of the confidence), the impact, the scope and the recommendations. The
+  analyst edits each field in the inbox before accepting; the analyst's own confidence is
+  never proposed.
+- `propose_report_settings`: what prints: the severity floor, the chain detail, the
+  sections (stories among them), false positives, and whether findings decided "reviewed"
+  print (`includeReviewed`; when they do not, the report says so under "How this was
+  produced"). With the stories off, nothing about them prints, and the stories the analyst
+  decided still count in the verdict. `get_case_summary` gives the current settings.
+- `propose_report_section`: a section of the report's own for this case, for what the
+  standard sections do not hold (the files a user downloaded or copied, the accounts reached):
+  a title, markdown text and a table of at most 8 columns and 500 rows, placed after the
+  summary, the conclusion, "What happened", the recommendations, the incidents or the case
+  timeline. It cites the rows it was drawn from and is labelled as drafted by the model; one
+  with the title of a section already there replaces it, and waits for a one-by-one look. The
+  report contents on the Review page list these sections, each with a button to remove it.
+
 ## The approval inbox
 
 The model has no tool that changes the case. Everything it proposes waits in the inbox on
@@ -191,7 +221,10 @@ on their items on the Review page, and accepting one there settles it in the inb
 decision word from the other kind of item is read for its meaning: "confirmed" on an
 incident is applied as escalated, "benign" as reviewed. A decision that would lower an
 item's severity, leave the item out of the report, or mark it a false positive (a chain
-benign) is never accepted in bulk, whatever the check below found: it is what a lure in
+benign), whether on one item or on every finding of a rule, is never accepted in bulk. Neither is a
+change of the report's contents that takes something out (a higher floor, a section turned off,
+reviewed findings or false positives left out, fewer chain steps), nor report text that would
+replace what is written already, whatever the check below found: it is what a lure in
 the evidence would ask for, and the check misses most lures. Each proposal records the
 severity it would replace, so one that lowers it is known; one whose severity it replaces
 was not recorded waits too. Nor is any proposal accepted in bulk when the run that made it
@@ -212,7 +245,8 @@ key and is kept in the browser's database: it does not show the newest entries r
 the chain hashed again from any entry onward by whoever holds the case. The ledger tab lists
 the entries and verifies the chain, says what the check finds and what it does not, and shows
 the head whole, as the report prints it; the triage pass and the executive summary are recorded
-too. It travels in the case bundle. The report prints a section "How AI was used": runs,
+too. It travels in the case bundle. The report prints a section "How AI was used" (the analyst
+can leave it out from the report contents; no proposal of the model can): runs,
 models and where they ran, tool calls, what was proposed and what became of it by kind, the
 notices, the state of the chain with its head (the last entry's SHA-256, printed whole) and a
 sentence saying what the chain shows and what it does not. A later copy of the case whose

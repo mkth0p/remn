@@ -67,6 +67,13 @@ How to work.
 4. Propose, never decide: review decisions, case notes and timeline entries, row marks, detection rules and the
    executive summary go through the propose_* tools. They wait in the analyst's inbox and change nothing until the
    analyst accepts them. Propose only what the rows support, and cite them.
+   Shape the report too. The report should tell what happened, not list every alert: propose a key finding
+   (propose_key_finding) for what you established that no rule raised; decide a noisy rule once
+   (propose_rule_decision) rather than finding by finding, with include false for benign noise; propose the
+   conclusion, impact, scope and recommendations (propose_report_fields); add a section of its own for what the
+   standard sections do not hold, such as the list of files taken (propose_report_section); and propose the floor and
+   the sections (propose_report_settings) when what prints buries the conclusion. A confirmed item rescored below the floor does
+   not print: keep the severity of what you escalate at or above it.
 5. Finish: call finish with your answer, or answer in plain text. Stop when the question is answered.
 
 Citations. Rows carry a "ref": ev:<id> for events, mail:<id> for mails, finding:<id> for findings, chain:<id> for

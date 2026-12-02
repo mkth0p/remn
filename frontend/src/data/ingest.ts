@@ -676,16 +676,23 @@ export async function refreshCounts(kase: Case | number): Promise<void> {
   const k = typeof kase === 'number' ? await db.cases.get(kase) : kase
   if (!k?.id) return
   const caseId = k.id
+  // the counts are the open case's: an answer for a case left meanwhile (a large store answers
+  // slowly) must not land on the one opened since
+  const apply = (counts: Partial<ReturnType<typeof useStore.getState>['counts']>) => {
+    const open = useStore.getState().currentCase
+    if (!open || open.id === caseId) useStore.getState().setCounts(counts)
+  }
   const [findings, evidence] = await Promise.all([db.findings.where('caseId').equals(caseId).count(), db.evidence.where('caseId').equals(caseId).count()])
   if (k.storage === 'server' && k.serverKey) {
     try {
       const sum = (await getSource(k).summary()) as { counts?: { events?: number; mails?: number; iocs?: number } }
-      useStore.getState().setCounts({ events: sum.counts?.events ?? 0, mails: sum.counts?.mails ?? 0, iocs: sum.counts?.iocs ?? 0, findings, evidence })
+      apply({ events: sum.counts?.events ?? 0, mails: sum.counts?.mails ?? 0, iocs: sum.counts?.iocs ?? 0, findings, evidence })
     } catch {
-      useStore.getState().setCounts({ findings, evidence })
+      // unknown is not the previous case's numbers
+      apply({ events: 0, mails: 0, iocs: 0, findings, evidence })
     }
     return
   }
   const [events, mails, iocs] = await Promise.all([db.events.where('caseId').equals(caseId).count(), db.mails.where('caseId').equals(caseId).count(), db.iocs.where('caseId').equals(caseId).count()])
-  useStore.getState().setCounts({ events, mails, findings, iocs, evidence })
+  apply({ events, mails, findings, iocs, evidence })
 }

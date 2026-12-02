@@ -8,8 +8,10 @@ export function ReportHeader({
   minSeverity,
   questions,
   busy,
+  retitling,
   onReview,
   onSummary,
+  onRetitle,
   onHtml,
   onWord,
   onTab,
@@ -20,8 +22,11 @@ export function ReportHeader({
   questions: { counts: { open: number; answered: number; cannot: number } } | undefined
   /** the model is drafting the summary */
   busy: boolean
+  /** the model is writing the case title */
+  retitling: boolean
   onReview: () => void
   onSummary: () => void
+  onRetitle: () => void
   onHtml: () => void
   onWord: () => void
   onTab: () => void
@@ -44,6 +49,9 @@ export function ReportHeader({
       </button>
       <button className="btn sm" onClick={onSummary} disabled={busy}>
         {busy ? <Spinner /> : <IconAi />} AI executive summary
+      </button>
+      <button className="btn sm" onClick={onRetitle} disabled={retitling} title="the model names the case from what the investigation found; Settings renames it back">
+        {retitling ? <Spinner /> : <IconAi />} AI case title
       </button>
       <button className="btn sm primary" onClick={onHtml}>
         <IconDownload /> download HTML

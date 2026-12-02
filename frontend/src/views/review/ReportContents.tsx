@@ -10,6 +10,7 @@ export function ReportContents({ settings, save }: { settings: ReportSettings; s
         report contents · from {settings.minSeverity} up · chain steps {settings.chainDetail}
         {settings.onlyReviewed ? ' · reviewed items only' : ''}
         {settings.includeFp ? ' · false positives included' : ''}
+        {settings.includeReviewed === false ? ' · reviewed findings left out' : ''}
       </summary>
       <div className="row wrap" style={{ gap: 12, padding: '8px 0' }}>
         <label className="pill active">
@@ -39,8 +40,32 @@ export function ReportContents({ settings, save }: { settings: ReportSettings; s
         <Toggle on={settings.includeIocs} onChange={(v) => save({ includeIocs: v })} label="indicators" />
         <Toggle on={settings.includeEvidence} onChange={(v) => save({ includeEvidence: v })} label="evidence" />
         <Toggle on={settings.onlyReviewed} onChange={(v) => save({ onlyReviewed: v })} label="only what was reviewed" />
+        <Toggle on={settings.includeAiUsage !== false} onChange={(v) => save({ includeAiUsage: v })} label="how AI was used" />
+        <Toggle on={settings.includeStories !== false} onChange={(v) => save({ includeStories: v })} label="stories" />
+        <Toggle on={settings.includeReviewed !== false} onChange={(v) => save({ includeReviewed: v })} label="reviewed findings" />
         <Toggle on={settings.includeFp} onChange={(v) => save({ includeFp: v })} label="false positives" />
       </div>
+      {settings.customSections.length > 0 && (
+        <div className="col" style={{ gap: 4, paddingBottom: 8 }}>
+          <div className="small dim">sections written for this case</div>
+          {settings.customSections.map((c) => (
+            <div key={c.id} className="row small" style={{ gap: 8 }}>
+              <span>
+                {c.title}
+                <span className="dim">
+                  {' '}
+                  · after {c.after}
+                  {c.rows.length ? ` · ${c.rows.length} row(s)` : ''}
+                  {c.by === 'ai' ? ' · drafted by the model' : ''}
+                </span>
+              </span>
+              <button className="btn xs ghost" title="take this section out of the report" onClick={() => save({ customSections: settings.customSections.filter((x) => x.id !== c.id) })}>
+                remove
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </details>
   )
 }

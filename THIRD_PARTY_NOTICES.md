@@ -36,7 +36,7 @@ counts is the text the package itself distributes. The bill of materials of a re
 | `pcodedmp` | GPL-3.0 | `backend/requirements.txt`, for oletools | installed, not run: oletools calls it to disassemble macro P-code only for a document it reads from disk, and REMN hands oletools the document in memory |
 | `oletools`, its `thirdparty/xxxswf` folder | GPL-3.0 (the rest of oletools is BSD-2-Clause) | `backend/requirements.txt` | not imported by REMN |
 | `dissect.target`, `dissect.regf`, `dissect.eventlog`, `dissect.evidence`, `dissect.hypervisor`, `dissect.ntfs`, `dissect.volume`, `flow.record` | AGPL-3.0-or-later | `backend/requirements.txt` | imported only by `backend/services/parsers/native_worker.py`, a separate process the server starts to read registry hives, prefetch files and collections laid out like a drive |
-| `cabarchive` | LGPL-2.1-or-later | `backend/requirements.txt` | imported by the same worker process to expand `.cab` files |
+| `cabarchive` | LGPL-2.1-or-later | `backend/requirements.txt` | installed with the backend; the tests build `.cab` fixtures with it (the worker now reads cabinets itself) |
 | `certifi` | MPL-2.0 | `backend/requirements.txt`, for httpx and requests | its certificate bundle verifies outbound HTTPS connections |
 | `libpff-python` | LGPL-3.0-or-later | `backend/requirements-optional.txt` | reads PST and OST mailboxes, when installed |
 | `py7zr`, `pybcj`, `pyppmd`, `inflate64`, `multivolumefile` | LGPL-2.1-or-later | `backend/requirements-optional.txt` | read 7z archives, when installed |

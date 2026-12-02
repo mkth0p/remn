@@ -1,5 +1,5 @@
 import type { Severity } from '../db/schema'
-import { chainSeverity, effectiveSeverity, stepVisible } from './review'
+import { chainSeverity, effectiveSeverity, stepVisible, type SectionAnchor } from './review'
 import { packageCoverageIssues } from './packageCoverage'
 import {
   aiTexts,
@@ -265,6 +265,17 @@ export function reportDocumentXml(d: ReportData): string {
     }
   }
 
+  /** the sections written for the case that stand after `anchor` */
+  const custom = (anchor: SectionAnchor) => {
+    for (const c of settings.customSections ?? []) {
+      if (c.after !== anchor) continue
+      body.push(heading(c.title, 1))
+      if (c.body.trim()) body.push(markdown(c.body))
+      if (c.columns.length && c.rows.length) body.push(table(c.columns, c.rows))
+      if (c.by === 'ai') body.push(caption(t.summary.byAiDocx))
+    }
+  }
+
   if (d.summary) {
     body.push(heading(t.section.summary, 1))
     body.push(markdown(d.summary))
@@ -272,6 +283,7 @@ export function reportDocumentXml(d: ReportData): string {
     checkOf('summary')
     if (d.summaryAt && d.findings.some((f) => f.createdAt > d.summaryAt!)) body.push(caption(t.summary.staleDocx))
   }
+  custom('summary')
 
   body.push(heading(t.section.scope, 1))
   if (client.objectives.trim()) body.push(markdown(client.objectives))
@@ -288,6 +300,7 @@ export function reportDocumentXml(d: ReportData): string {
       body.push(markdown(conclusion.rootCause))
     }
   }
+  custom('conclusion')
 
   const happened = moments(d, t)
   body.push(heading(t.section.happened, 1))
@@ -310,6 +323,7 @@ export function reportDocumentXml(d: ReportData): string {
       ),
     )
   } else body.push(para(happened.decided ? t.happened.noDated : t.happened.noDecision))
+  custom('happened')
 
   const impact = impactInventory(d, t)
   if (impact.accounts.length || impact.hosts.length || client.impact.trim()) {
@@ -338,6 +352,7 @@ export function reportDocumentXml(d: ReportData): string {
       body.push(markdown(text))
     }
   }
+  custom('recommendations')
 
   if (d.questions) {
     const q = d.questions
@@ -497,6 +512,7 @@ export function reportDocumentXml(d: ReportData): string {
       body.push(ruleTable(i.findings, i.entities))
     }
   } else body.push(para(t.incident.none))
+  custom('incidents')
 
   if (settings.includeEvidence) {
     body.push(heading(t.section.evidence, 1))
@@ -580,6 +596,7 @@ export function reportDocumentXml(d: ReportData): string {
       ),
     )
   }
+  custom('timeline')
   if (settings.includeTasks && d.tasks.length) {
     body.push(heading(t.section.tasks, 1))
     for (const e of d.tasks) body.push(bullet([`${e.text} `, { text: `· ${t.ts(e.updatedAt)}`, color: '8A95A3' }], e.done ? '☑' : '☐'))
@@ -599,7 +616,7 @@ export function reportDocumentXml(d: ReportData): string {
     if (d.findings.some((f) => d.ruleAuthors?.[f.ruleId])) body.push(caption(t.finding.authors))
   } else body.push(para(t.finding.none))
 
-  if (d.ai && d.ai.runs) {
+  if (d.ai && d.ai.runs && settings.includeAiUsage !== false) {
     const a = aiTexts(d.ai, t)
     body.push(heading(t.section.ai, 1))
     body.push(para(a.intro))

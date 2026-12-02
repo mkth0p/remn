@@ -33,14 +33,69 @@ export interface ReportSettings {
   includeIocs: boolean
   includeEvidence: boolean
   includeFp: boolean
+  /**
+   * findings decided "reviewed" (looked at, nothing to do: benign context, admin work, vendor noise);
+   * off leaves them out of the report as false positives are, and the report says so
+   */
+  includeReviewed: boolean
   /** only findings an analyst has looked at (status not new) */
   onlyReviewed: boolean
+  /** the "How AI was used" section (the analyst's choice: no proposal sets it) */
+  includeAiUsage: boolean
+  /** the stories section (the decided stories still count in the verdict when it is off) */
+  includeStories: boolean
+  /** sections written for this case (by the analyst, or the model's proposal the analyst accepted) */
+  customSections: CustomSection[]
   /** what the analyst writes for a client: the engagement, the scope, the conclusion, the recommendations and the handling */
   client: ClientReport
   /** the language the report is written in; the interface stays English */
   language: ReportLanguage
   /** the firm the report goes out under; REMN's own look when nothing is set */
   branding: ReportBranding
+}
+
+/** Where a custom section stands: after this section of the report. */
+export const SECTION_ANCHORS = ['summary', 'conclusion', 'happened', 'recommendations', 'incidents', 'timeline'] as const
+export type SectionAnchor = (typeof SECTION_ANCHORS)[number]
+export const MAX_SECTION_ROWS = 500
+export const MAX_SECTION_COLUMNS = 8
+
+/**
+ * A section written for this case: a title, markdown text and an optional table (a list of the
+ * files a user downloaded, the accounts reached, the hosts swept), printed after `after`.
+ */
+export interface CustomSection {
+  id: string
+  title: string
+  body: string
+  columns: string[]
+  rows: string[][]
+  after: SectionAnchor
+  by: 'analyst' | 'ai'
+}
+
+/** Stored custom sections, every field of its type and the table within its limits. */
+export function customSections(v: unknown): CustomSection[] {
+  if (!Array.isArray(v)) return []
+  return v
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map((x) => {
+      const columns = (Array.isArray(x.columns) ? x.columns : []).map(str).slice(0, MAX_SECTION_COLUMNS)
+      const rows = (Array.isArray(x.rows) ? x.rows : [])
+        .filter(Array.isArray)
+        .slice(0, MAX_SECTION_ROWS)
+        .map((r) => columns.map((_, i) => str((r as unknown[])[i])))
+      return {
+        id: str(x.id) || `s-${Math.random().toString(36).slice(2, 10)}`,
+        title: str(x.title).slice(0, 160),
+        body: str(x.body),
+        columns,
+        rows: columns.length ? rows : [],
+        after: (SECTION_ANCHORS as readonly string[]).includes(str(x.after)) ? (str(x.after) as SectionAnchor) : 'incidents',
+        by: x.by === 'ai' ? 'ai' : 'analyst',
+      } as CustomSection
+    })
+    .filter((x) => x.title)
 }
 
 /** The firm's name, a line for the cover, and its logo as a PNG or JPEG data URL (reportText.ts LOGO_MAX_BYTES at most). */
@@ -155,7 +210,11 @@ export const DEFAULT_REPORT: ReportSettings = {
   includeIocs: true,
   includeEvidence: true,
   includeFp: false,
+  includeReviewed: true,
   onlyReviewed: false,
+  includeStories: true,
+  includeAiUsage: true,
+  customSections: [],
   client: EMPTY_CLIENT,
   language: 'en',
   branding: EMPTY_BRANDING,
@@ -207,7 +266,14 @@ export const verdictStatus = (v: Verdict): Status => (v === 'confirmed' ? 'escal
 
 export async function loadReportSettings(caseId: number): Promise<ReportSettings> {
   const v = (await getDb().kv.get(`report-settings-${caseId}`))?.value as Partial<ReportSettings> | undefined
-  return { ...DEFAULT_REPORT, ...(v ?? {}), client: clientReport(v?.client), language: v?.language === 'fr' ? 'fr' : 'en', branding: reportBranding(v?.branding) }
+  return {
+    ...DEFAULT_REPORT,
+    ...(v ?? {}),
+    client: clientReport(v?.client),
+    language: v?.language === 'fr' ? 'fr' : 'en',
+    branding: reportBranding(v?.branding),
+    customSections: customSections(v?.customSections),
+  }
 }
 export async function saveReportSettings(caseId: number, s: ReportSettings): Promise<void> {
   await getDb().kv.put({ key: `report-settings-${caseId}`, value: s })
@@ -236,6 +302,7 @@ export function stepVisible(s: ChainStep, detail: ChainDetail): boolean {
 export function findingInReport(f: Finding, s: ReportSettings): boolean {
   if (f.reportExclude) return false
   if (f.status === 'false_positive' && !s.includeFp) return false
+  if (f.status === 'reviewed' && s.includeReviewed === false) return false
   if (s.onlyReviewed && f.status === 'new') return false
   return rank(effectiveSeverity(f)) <= rank(s.minSeverity)
 }

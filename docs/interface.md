@@ -390,8 +390,9 @@ rescore (members above the target take an override, the rule severity stays visi
 inclusion switch and a note printed with the incident. The same bar sets what the report
 contains: the severity floor, the chain detail level (steps tied to the mail or carrying
 a finding, plus weighted steps, or every step), the chain graphs, and the sections
-(chains, case timeline, tasks, notes, indicators, evidence, false positives, reviewed
-items only). Decisions live on the findings and in the case's key-value store and travel
+(chains, case timeline, tasks, notes, indicators, evidence, reviewed findings, false
+positives, reviewed items only). The agent can propose all of these from the AI page, with a
+key finding for what no rule raised and the client sections' text ([AI analyst](ai.md#tools)). Decisions live on the findings and in the case's key-value store and travel
 with the case bundle. The verdict bar counts the stories decided on the Stories page as the
 report does: a confirmed story as a confirmed incident, a reviewed one as reviewed, a benign or
 false positive one with the false positives.
@@ -431,6 +432,10 @@ steering the model is on the [security page](security.md).
 ## Report
 
 ![The Report page of the demo case, with its preflight checks](images/report.png)
+
+"AI case title" on the Report page asks the model for a title from what the investigation found
+(the executive summary, the conclusion and the confirmed items) and renames the case with it,
+saying the name it replaced; Settings renames it back. The AI ledger records both names.
 
 The Report page assembles the report from the Review page's decisions and says how many
 items still have no decision. It holds the executive summary (drafted by the model or
