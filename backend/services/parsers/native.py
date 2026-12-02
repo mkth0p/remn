@@ -62,9 +62,15 @@ def _keep_partial(output: str, reason: str, at_most: int) -> None:
         fh.write((json.dumps(marker) + "\n").encode("utf-8"))
 
 
+def input_limit(kind: str) -> int:
+    """The largest file a decoder takes: a hive is read in place, a cabinet is an archive bounded by what it expands to, a record file by its output."""
+    return MAX_HIVE_INPUT if kind == "registry" else MAX_CAB_OUTPUT if kind == "cab" else MAX_OUTPUT
+
+
 def decode(kind: str, path: str, tmp_dir: str) -> str:
-    if os.path.getsize(path) > (MAX_HIVE_INPUT if kind == "registry" else MAX_OUTPUT):
-        raise ValueError(f"native artifact exceeds {(MAX_HIVE_INPUT if kind == 'registry' else MAX_OUTPUT) // 1024**2:,} MiB limit")
+    # a Defender support cab of 98 MB was refused by the record ceiling of 64 MiB before it was opened
+    if os.path.getsize(path) > input_limit(kind):
+        raise ValueError(f"native artifact exceeds {input_limit(kind) // 1024**2:,} MiB limit")
     ceiling = MAX_CAB_OUTPUT if kind == "cab" else MAX_OUTPUT
     fd, output = tempfile.mkstemp(dir=tmp_dir, suffix=".decoded")
     os.close(fd)
