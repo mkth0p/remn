@@ -364,6 +364,10 @@ export class Anonymizer {
   private nameParts = new Set<string>()
   private siblings = new Map<string, Set<string>>()
   private emailCandidates = new Set<string>()
+  /** LABEL\\user met before LABEL was known as the organisation's */
+  private accountCandidates: [string, string][] = []
+  /** a listed name of several words, written joined: acme-industries, acmeindustries for Acme Industries */
+  private forms = new Map<string, string>()
   private domainCandidates = new Set<string>()
   private checked = new Set<string>()
   private senderNames: [string, string][] = []
@@ -380,10 +384,7 @@ export class Anonymizer {
     readonly p: Pseudonymizer,
     readonly options: AnonymizeOptions = {},
   ) {
-    for (const t of options.terms ?? []) {
-      this.addWord(t, 'term')
-      this.listed.add(norm(t))
-    }
+    for (const t of options.terms ?? []) this.addTerm(t)
   }
 
   // -------------------------------------------------------------------------------------------
@@ -452,10 +453,31 @@ export class Anonymizer {
   /** Words of the analyst's that must not leave in any form, added after the first ones. */
   addTerms(terms: string[]): void {
     for (const t of terms) {
-      if (this.listed.has(norm(t))) continue
-      this.addWord(t, 'term')
-      this.listed.add(norm(t))
+      if (this.listed.has(norm(t)) || this.internalDomains.has(norm(t))) continue
+      this.addTerm(t)
       this.dirty()
+    }
+  }
+
+  /**
+   * One listed word. A domain is one of the organisation's, with all that follows from it. A name
+   * of several words is also the same name written joined (acme-industries, acmeindustries,
+   * acme_industries), which is how a domain, a tenant or an account carries it.
+   */
+  private addTerm(raw: string): void {
+    const n = norm(raw)
+    if (!n) return
+    if (DOMAIN_RE.test(n) && !/\s/.test(n)) return this.addDomain(n, true)
+    this.addWord(raw, 'term')
+    this.listed.add(n)
+    const parts = n.split(/[\s._-]+/).filter(Boolean)
+    if (parts.length < 2 || parts.length > 5) return
+    for (const joint of ['-', '', '_', '.']) {
+      const form = parts.join(joint)
+      if (form === n || this.listed.has(form) || form.length < 4) continue
+      this.addWord(form, 'term')
+      this.listed.add(form)
+      this.forms.set(form, n)
     }
   }
 
@@ -573,7 +595,10 @@ export class Anonymizer {
     }
     // ACME\\jdupont in a sentence, where ACME is known as the organisation's
     if (s.includes('\\'))
-      for (const m of s.matchAll(/(?<![\p{L}\p{N}_\\.-])([\p{L}\p{N}-]{2,15})\\([\p{L}\p{N}._-]{2,64}\$?)(?![\p{L}\p{N}\\])/gu)) if (this.words.get(norm(m[1])) === 'label') this.addAccount(m[2])
+      for (const m of s.matchAll(/(?<![\p{L}\p{N}_\\.-])([\p{L}\p{N}-]{2,15})\\([\p{L}\p{N}._-]{2,64}\$?)(?![\p{L}\p{N}\\])/gu)) {
+        if (this.words.get(norm(m[1])) === 'label') this.addAccount(m[2])
+        else if (this.accountCandidates.length < MAX_CANDIDATES) this.accountCandidates.push([norm(m[1]), m[2]])
+      }
     if (s.includes('@')) for (const m of s.matchAll(/(?<![\p{L}\p{N}._%+'-])[\p{L}\p{N}._%+'-]+@((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})/gu)) this.emailCandidates.add(m[0])
     // every name written as a domain: one of them may imitate the organisation's (read in finish)
     if (s.includes('.') && this.domainCandidates.size < MAX_CANDIDATES)
@@ -709,6 +734,12 @@ export class Anonymizer {
   /** After the first pass: e-mail addresses at the organisation's domains, internal senders' names, and the names that imitate the organisation's. */
   finish(): void {
     const before = this.words.size + this.internalDomains.size + this.lookalikeDomains.size
+    this.findSisters()
+    this.accountCandidates = this.accountCandidates.filter(([label, user]) => {
+      if (this.words.get(label) !== 'label') return true
+      this.addAccount(user)
+      return false
+    })
     for (const e of this.emailCandidates) {
       const at = e.lastIndexOf('@')
       const d = norm(e.slice(at + 1))
@@ -722,6 +753,41 @@ export class Anonymizer {
     for (const d of this.internalDomains) this.externalDomains.delete(d)
     this.findLookalikes()
     if (this.words.size + this.internalDomains.size + this.lookalikeDomains.size !== before) this.dirty()
+  }
+
+  /**
+   * Among the domains the case names, those registered under one of the organisation's own names:
+   * acme-corp.fr and acmegroup.com when acme is known. Another company of the same group, or a name
+   * registered to pass for it: either way its accounts and its machines are named as the
+   * organisation's are, and the name shows what it shares.
+   */
+  private findSisters(): void {
+    for (const d of this.domainCandidates) {
+      if (this.isInternal(d) || POPULAR.has(registrable(d))) continue
+      const labels = d.split('.')
+      const own = labels[labels.length - kept(d) - 1]
+      if (own && this.holdsName(own)) this.addDomain(registrable(d))
+    }
+  }
+
+  /**
+   * acme, acme-corp, corp-acme, acmecorp, groupacme: a label made of the organisation's names and of
+   * what is written against a name, and of nothing else. acme-c0rp and acme-payments are not: what
+   * they add may imitate a name, or be someone else's.
+   */
+  private holdsName(label: string): boolean {
+    const org = (w: string) => w.length >= 4 && (this.words.get(w) === 'label' || this.words.get(w) === 'term')
+    const filler = (w: string) => GENERIC_PARTS.has(w) || GENERIC_LABELS.has(w) || /^\d+$/.test(w)
+    if (org(label)) return true
+    let found = false
+    for (const part of label.split('-')) {
+      if (filler(part)) continue
+      let named = org(part)
+      for (let i = 2; !named && i <= part.length - 2; i++) named = (org(part.slice(0, i)) && filler(part.slice(i))) || (filler(part.slice(0, i)) && org(part.slice(i)))
+      if (!named) return false
+      found = true
+    }
+    return found
   }
 
   /** Among the domains the case names, those with a label that imitates one of the organisation's names. */
@@ -807,6 +873,13 @@ export class Anonymizer {
 
   /** one word as its token, written as the original was */
   private atom(type: WordType, original: string, prefix?: string): string {
+    const whole = type === 'term' ? this.forms.get(norm(original)) : undefined
+    if (whole) {
+      // the listed name written joined: its token says whose form it is
+      const form = likeCase(original, this.p.lookalike(this.p.token('term', whole), norm(original), 'form')!)
+      this.p.record('form', original, form)
+      return form
+    }
     const p = likeCase(original, this.p.token(type, norm(original), prefix))
     this.p.record(type, original, p)
     return p
@@ -979,10 +1052,11 @@ export class Anonymizer {
     const ours = mappedDomain !== domain
     // an outside domain may still hold one of the organisation's names (acme.partner-portal.com)
     if (!ours) mappedDomain = this.inner(domain)
+    const carries = ours || mappedDomain !== domain
     const n = norm(local)
     let mappedLocal: string
     if (this.typeOf(n)) mappedLocal = this.word(local) ?? local
-    else if ((ours || this.options.external) && !WELL_KNOWN.has(n) && !FUNCTIONAL_MAILBOX.test(n)) mappedLocal = this.account(local)
+    else if ((carries || this.options.external) && !WELL_KNOWN.has(n) && !FUNCTIONAL_MAILBOX.test(n)) mappedLocal = this.account(local)
     // someone's own address elsewhere (jean.dupont@gmail.com): the parts that are known names
     else mappedLocal = this.account(local, false)
     return mappedLocal + sep + mappedDomain

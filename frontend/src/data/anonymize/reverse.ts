@@ -1,7 +1,7 @@
 import { base64Text, textBase64, trieRegex } from './engine'
 import { caseForm, inForm, type MappingEntry, type Pseudonymizer } from './pseudonyms'
 
-const WORD_TYPES = new Set(['user', 'host', 'label', 'person', 'term', 'id', 'lookalike'])
+const WORD_TYPES = new Set(['user', 'host', 'label', 'person', 'term', 'id', 'lookalike', 'form'])
 const BASE64 = /(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/]{24,}={0,2}(?![A-Za-z0-9+/=])/g
 const alnum = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch)
 

@@ -125,7 +125,7 @@ mail subjects, bodies and headers, notes, AI conversations, report text, keys of
 | MAC addresses | anywhere | the vendor prefix kept |
 | Telephone numbers | `+33 1 23 45 67 89`, `0033 1 …`, `01 23 45 67 89` | the last eight digits replaced, the same eight in each way of writing the number |
 | IBANs | anywhere, when the check digits hold | the country kept, the rest replaced |
-| Listed words | the export's own list (client name, projects, sites), OU names, a case name of several words | `term-…`, wherever written, inside longer words too |
+| Listed words | the export's own list (client name, projects, sites), OU names, a case name of several words | `term-…`, wherever written, inside longer words too; a name of several words written joined (`acme-industries`, `acmeindustries`) is `term-…-form-…`, and a listed domain is one of the organisation's |
 
 **What names share is kept.** A pseudonym is a prefix that says what the name is and a tail that
 belongs to the word alone, and a name is replaced part by part, with what joins the parts left in
@@ -152,6 +152,11 @@ place. So the forms of one thing still read as one thing:
   letters when it is six letters or more, at a capital (`AcmeVpn`), or when what is written against
   it is a role or a country (`acmefr`). A short name inside a common word is left ("total" in
   "subtotal") unless the export is told to replace it everywhere, or the word is listed.
+- A domain registered under one of the organisation's names and nothing else but a role, a legal
+  form or a country (`acmegroup.com` and `acme-corp.de` when `acme` is known) is taken for a sister
+  company: its accounts and computers are replaced as the organisation's are, and its name shows the
+  shared token. A domain that adds anything else (`acme-payments.com`) keeps that part, the name in
+  it is replaced, and so is who writes from it.
 - A name imitates one of the organisation's when it reads the same once look-alike characters are
   resolved (`rn` for `m`, `0` for `o`, Cyrillic and Greek letters, an `xn--` label read as shown),
   or is one typing slip away for a name of five letters or more (two from ten). Each imitation is

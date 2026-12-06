@@ -128,15 +128,19 @@ review's narratives, triage and summary.
   vault is not part of a case bundle and is deleted with the case. Another browser, or the same
   case imported again, has another key.
 - **What the model is told.** One paragraph with the system message says how to read the
-  notation (what each prefix is, that a tail is one name wherever it appears, what `--` and
-  `-lookalike-` mean) and to use the pseudonyms as written. It names nothing of the case.
+  notation (what each prefix is, that a tail is one name wherever it appears, what `--`,
+  `-lookalike-` and `-form-` mean) and to use the pseudonyms as written. It names nothing of the case.
 - **Options.** Internet addresses and outside domains are kept by default, since the model's
   knowledge of them is part of its use; they can be replaced too (the model then cannot tell a
   known service from an unknown host). The organisation's names can be replaced inside any longer
   word. Each case has a list of words that must never leave (the client's name as people write
-  it, projects, sites, people no field names).
+  it, its domains, projects, sites, people no field names). A domain in the list is one of the
+  organisation's; a name of several words is also known written joined (`acme-industries`,
+  `acmeindustries`), so a case with no evidence yet knows the client from the list alone.
 - **By hand.** Settings → AI → "a text for an assistant outside REMN" does the same translation
-  on a pasted text with the case's key, and reads the pasted answer back. Nothing is sent.
+  on a pasted text with the case's key, and reads the pasted answer back. Nothing is sent. It
+  says so when neither the case nor the list names a domain of the organisation, since it then
+  cannot tell the organisation's accounts and computers from anyone else's.
 
 Limits. The replacement works from the names the case holds: a person named only in free text,
 whom no field, mailbox or setting names, is not known to be a name until it is listed. The

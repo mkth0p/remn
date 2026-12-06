@@ -384,6 +384,47 @@ describe('what names share is kept', () => {
     expect(a.text('BETA\\hmartin')).toBe(`${beta.toUpperCase()}\\${a.text('hmartin')}`)
   })
 
+  it('takes a domain registered under the organisation name for a sister company, and its people for the organisation', async () => {
+    const { a, p } = await learnt()
+    const text = 'p.lefebvre@fr.acmegroup.com wrote from WS9.fr.acmegroup.com to bob.stone@acmeville.org'
+    a.learnFreeText(text)
+    a.finish()
+    const org = a.text('ACME').toLowerCase()
+    const out = a.text(text)
+    expect(out).toContain(`@fr.${org}--group.com`)
+    expect(out).toMatch(new RegExp(`WS-[0-9A-F]{6}\\.fr\\.${org}--group\\.com`))
+    expect(out).not.toMatch(/lefebvre|ws9/i)
+    // the same surname as the person the case settings name
+    expect(tail(out.split('@')[0])).toBe(tail(a.text('Lefebvre')))
+    // a word that only begins like the name is no sister company
+    expect(out).toContain('bob.stone@acmeville.org')
+    expect(new Reidentifier(p.used.values(), p).text(out)).toBe(text)
+  })
+
+  it('knows a client from the listed words alone: its domains, its name written joined, the accounts under it', async () => {
+    const p = await Pseudonymizer.create(new Uint8Array(32).fill(5))
+    const a = new Anonymizer(p, { keepRuleIds: false, terms: ['Nord Logistique', 'nordlog.eu'] })
+    const text =
+      'Chez Nord Logistique, NORDLOG\\mbernard (marc.bernard@nord-logistique.fr) a ouvert srv-file02.corp.nord-logistique.fr, ' +
+      'puis a.petit@nordlogistique-group.com et it@nord-1ogistique.fr ont suivi. LOGISTIQUE\\zoe.roux aussi, plus tard sur paris.nordlog.eu.'
+    a.learnFreeText(text)
+    a.finish()
+    const out = a.text(text)
+    for (const secret of ['nord', 'logistique', 'bernard', 'petit', 'file02', 'roux']) expect(out.toLowerCase(), secret).not.toContain(secret)
+    const phrase = a.text('Nord Logistique').toLowerCase()
+    expect(phrase).toMatch(/^term-[0-9a-f]{6}$/)
+    // the joined forms say whose forms they are, and each is its own
+    const hyphen = new RegExp(`@(${phrase}-form-[0-9a-f]{2})\\.fr`).exec(out)![1]
+    const joined = new RegExp(`@(${phrase}-form-[0-9a-f]{2})-group\\.com`).exec(out)![1]
+    expect(hyphen).not.toBe(joined)
+    expect(out).toContain(`.corp.${hyphen}.fr`)
+    expect(out).toMatch(/it@org-[0-9a-f]{6}-org-[0-9a-f]{6}-lookalike-[0-9a-f]{2}\.fr/)
+    // an account met under a name not yet known as the organisation's is learnt once the name is
+    expect(tail(/\\(m--user-[0-9a-f]{6})/.exec(out)![1])).toBe(tail(/\((\S+?)@/.exec(out)![1]))
+    expect(out).toMatch(/ORG-[0-9A-F]{6}\\user-[0-9a-f]{6}\.user-[0-9a-f]{6} aussi/)
+    expect(new Reidentifier(p.used.values(), p).text(out)).toBe(text)
+  })
+
   it('leaves a short name inside a common word, counts it, and replaces it when asked', async () => {
     const p = await Pseudonymizer.create(new Uint8Array(32).fill(5))
     const make = (options: ConstructorParameters<typeof Anonymizer>[1]) => {

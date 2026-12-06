@@ -120,6 +120,7 @@ function Pseudonyms({ aiCfg, saveAi }: { aiCfg: AiConfig; saveAi: SaveAi }) {
   const [masked, setMasked] = useState('')
   const [answer, setAnswer] = useState('')
   const [read, setRead] = useState('')
+  const [bare, setBare] = useState(false)
   useEffect(() => {
     let dead = false
     if (kase?.id)
@@ -149,6 +150,7 @@ function Pseudonyms({ aiCfg, saveAi }: { aiCfg: AiConfig; saveAi: SaveAi }) {
       shield.a.finish()
       const [out] = shield.verify([{ text: shield.out(plain) }])
       setMasked(out)
+      setBare(shield.a.internalDomains.size === 0)
       await shield.save()
     } catch (e) {
       toast('err', (e as Error).message, 0)
@@ -190,7 +192,7 @@ function Pseudonyms({ aiCfg, saveAi }: { aiCfg: AiConfig; saveAi: SaveAi }) {
       </label>
       {kase && (
         <label className="col small" style={{ gap: 2 }}>
-          words of this case that must never leave, one per line (the client's name as people write it, projects, sites, people no field names)
+          words of this case that must never leave, one per line (the client's name as people write it, its domains, projects, sites, people no field names)
           <textarea className="input small" rows={3} value={terms} onChange={(e) => setTerms(e.target.value)} />
           {terms !== saved && (
             <button className="btn xs" style={{ alignSelf: 'flex-start' }} onClick={saveTerms}>
@@ -223,6 +225,12 @@ function Pseudonyms({ aiCfg, saveAi }: { aiCfg: AiConfig; saveAi: SaveAi }) {
           rewrite with pseudonyms
         </button>
         {masked && <textarea className="input small mono" rows={4} readOnly value={masked} aria-label="text with pseudonyms" />}
+        {masked && bare && (
+          <div className="hint" role="alert">
+            Neither this case nor the list above names a domain of the organisation, so its accounts and computers cannot be told from anyone else's: only what a shape gives away was replaced. Import
+            the evidence, or list the client's name and its domains above, then rewrite again.
+          </div>
+        )}
         <textarea className="input small mono" rows={4} placeholder="the assistant's answer, with pseudonyms" value={answer} onChange={(e) => setAnswer(e.target.value)} />
         <button className="btn xs" style={{ alignSelf: 'flex-start' }} disabled={!answer.trim()} onClick={unmask}>
           read back in real names

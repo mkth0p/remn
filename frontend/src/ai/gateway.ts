@@ -39,6 +39,7 @@ export function notation(external: boolean): string {
     "user-… is an account; host-…, or a role before the same kind of tail (DC-…, SRV-FILE-…, WS-…), a computer; org-… a company or one of its domain names; name-… one part of a person's name; " +
     'term-… a confidential word; id-… an identifier. The tail belongs to the word, whatever it names: name-4be2c1 in a display name, user-4be2c1 in an account and in a mailbox are one and the same name, ' +
     'and two domains that share org-3fa9c2 share that name. "--" joins a pseudonym to what was written against it without a separator (j--user-4be2c1 is an initial then that name; org-3fa9c2--fr is that name then "fr"). ' +
+    'term-…-form-… is the name term-… written another way (joined, with a hyphen), as a domain or an account carries it: the same company. ' +
     'org-…-lookalike-… is another name that imitates org-… (a typo, look-alike characters): treat it as impersonation of that organisation, never as the organisation. ' +
     'Private addresses are remapped inside their range with subnets kept, domain SIDs keep their RID, MAC addresses their vendor prefix, telephone numbers their prefix. ' +
     (external

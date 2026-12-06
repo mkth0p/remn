@@ -13,7 +13,7 @@ import { createHMAC, createSHA256, pbkdf2 } from 'hash-wasm'
  * mailbox (user-9a01f3.user-4be2c1@...) show the same tail, so what the names share is still read.
  */
 export type WordType = 'user' | 'host' | 'label' | 'person' | 'term' | 'id' | 'lookalike'
-export type EntityType = WordType | 'guid' | 'ip' | 'sid' | 'mac' | 'phone' | 'iban'
+export type EntityType = WordType | 'form' | 'guid' | 'ip' | 'sid' | 'mac' | 'phone' | 'iban'
 
 export interface MappingEntry {
   type: EntityType
@@ -126,7 +126,7 @@ export class Pseudonymizer {
    * A name that imitates one of the organisation's: org-3fa9c2-lookalike-7c says which (`base` is
    * that name's own pseudonym) and is its own name.
    */
-  lookalike(base: string | undefined, word: string): string | null {
+  lookalike(base: string | undefined, word: string, mark = 'lookalike'): string | null {
     const key = fold(word)
     const k = `lk\u0000${key}`
     const known = this.forward.get(k)
@@ -134,7 +134,7 @@ export class Pseudonymizer {
     if (!base) return null
     const h = this.hex(k)
     for (let n = 2; ; n += 2) {
-      const p = `${base}-lookalike-${h.slice(0, n)}`
+      const p = `${base}-${mark}-${h.slice(0, n)}`
       const owner = this.taken.get(`lk\u0000${p}`)
       if (!owner || owner === key) {
         this.taken.set(`lk\u0000${p}`, key)
@@ -151,7 +151,7 @@ export class Pseudonymizer {
       this.used.set(`${e.type}\u0000${e.original}`, e)
       const p = e.pseudonym.toLowerCase()
       const key = fold(e.original)
-      if (e.type === 'lookalike') {
+      if (e.type === 'lookalike' || e.type === 'form') {
         this.forward.set(`lk\u0000${key}`, p)
         this.taken.set(`lk\u0000${p}`, key)
       } else if (e.type === 'ip') this.taken.set(`ip\u0000${e.pseudonym}`, e.original)

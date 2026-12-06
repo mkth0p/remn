@@ -24,6 +24,9 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   Telephone numbers, IBANs and the organisation's own internet ranges are replaced, and text in
   base64 is decoded, rewritten and encoded again. Anonymized bundles are written with scheme
   `remn-pseudonyms-2`: a passphrase gives other pseudonyms than it did with the first scheme.
+  A domain registered under the organisation's name (`acmegroup.com`) is read as a sister
+  company's, a listed domain is the organisation's, and a listed name of several words is known
+  written joined too.
 - Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
   the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their
   header and read in the event-log import, alone or in an archive or a package. Process
