@@ -530,7 +530,11 @@ export class Anonymizer {
 
   private addUser(raw: string): void {
     this.addWord(raw, 'user')
-    this.addParts(norm(raw).split(/[._+-]+/))
+    const parts = norm(raw).split(/[._+-]+/)
+    this.addParts(parts)
+    // jean.dupont is a person's two names, in one order or the other: the accounts they usually give are known too
+    const dotted = norm(raw).split('.')
+    if (dotted.length === 2 && dotted.every((x) => x.length >= 2 && /^\p{L}+$/u.test(x) && !GENERIC_PARTS.has(x) && !WELL_KNOWN.has(x))) this.people.push([dotted[0], dotted[1]])
   }
 
   /** The parts of one name, and for each the first letters of the others: what tells jdupont is Jean Dupont's. */
@@ -567,6 +571,9 @@ export class Anonymizer {
       if (d.includes('.')) this.addDomain(d)
       else if (!GENERIC_PARTS.has(norm(d))) this.addWord(d, 'label')
     }
+    // ACME\\jdupont in a sentence, where ACME is known as the organisation's
+    if (s.includes('\\'))
+      for (const m of s.matchAll(/(?<![\p{L}\p{N}_\\.-])([\p{L}\p{N}-]{2,15})\\([\p{L}\p{N}._-]{2,64}\$?)(?![\p{L}\p{N}\\])/gu)) if (this.words.get(norm(m[1])) === 'label') this.addAccount(m[2])
     if (s.includes('@')) for (const m of s.matchAll(/(?<![\p{L}\p{N}._%+'-])[\p{L}\p{N}._%+'-]+@((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})/gu)) this.emailCandidates.add(m[0])
     // every name written as a domain: one of them may imitate the organisation's (read in finish)
     if (s.includes('.') && this.domainCandidates.size < MAX_CANDIDATES)
