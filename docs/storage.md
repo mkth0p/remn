@@ -112,16 +112,50 @@ mail subjects, bodies and headers, notes, AI conversations, report text, keys of
 
 | Name | Learnt from | Becomes |
 |---|---|---|
-| Accounts | user fields (`TargetUserName`, `SubjectUserName`, UPNs, `UserId`, `DOMAIN\user`), profile paths, `CN=` | `user-3fa9c2` |
-| Computers | `Computer`, `WorkstationName`, device and host name fields, UNC paths, machine accounts (`WS01$`) | `HOST-8B1D04`, and `HOST-8B1D04$` |
-| The organisation's domains | case settings, AD domain fields, UPNs, recipients, `DC=` | label by label: `ws01.corp.acme.fr` is `HOST-….org-….org-….fr`; NetBIOS `ACME` is the same `ORG-…` token as the `acme` label, also inside a lookalike such as `acme-secure.com` |
-| E-mail addresses | at an internal domain, or whose local part is a known account | `user-…@org-….fr` |
-| People | display names, recipients, VIP and organisation names, internal senders, analyst | `Person 1CA27F`; given and family names alone when written with a capital |
+| Accounts | user fields (`TargetUserName`, `SubjectUserName`, UPNs, `UserId`, `DOMAIN\user`), profile paths, `CN=` | `user-3fa9c2`, part by part (see below) |
+| Computers | `Computer`, `WorkstationName`, device and host name fields, UNC paths, machine accounts (`WS01$`) | `HOST-8B1D04`; what the name says of the machine's job stays in front of the tail (`DC-8B1D04` for `PAR-DC01`, `FILE-SRV-…` for `FILESRV01`, `LAPTOP-…`), its site, owner and number do not |
+| The organisation's domains | case settings, AD domain fields, UPNs, recipients, `DC=` | label by label: `ws01.corp.acme-corp.fr` is `ws-….corp.org-…-corp.fr`; NetBIOS `ACME` is the same `ORG-…` token as the `acme` of the domain |
+| E-mail addresses | at an internal domain, or whose local part holds a known name | `user-….user-…@org-….fr` |
+| People | display names, recipients, VIP and organisation names, internal senders, analyst, the parts of mailbox names | `Name-9a01f3 Name-4be2c1`, each part its own token; a part alone when written with a capital |
+| Names that imitate the organisation's | every name written as a domain | `org-3fa9c2-lookalike-7c` |
 | Private IPv4 and IPv6 | anywhere | the same range, with subnets kept (each octet is permuted under a key that depends on the octets before it: two hosts of one /24 stay in one /24; `.0` and `.255` stay); a CIDR in the settings maps to the right CIDR |
+| The organisation's own internet ranges | "internal networks" of the case settings | an address in 198.18.0.0/15 |
 | Domain SIDs | anywhere | `S-1-5-21-` with a new domain part and the same RID (500, 512 and 1107 still read as they did); Entra SIDs `S-1-12-1-` replaced whole |
 | Tenant, organisation, object, device ids | GUID and id fields | another GUID of the same shape; the same GUID in free text too |
 | MAC addresses | anywhere | the vendor prefix kept |
-| Listed words | the export's own list (client name, projects, sites) and OU names | `term-…` |
+| Telephone numbers | `+33 1 23 45 67 89`, `0033 1 …`, `01 23 45 67 89` | the last eight digits replaced, the same eight in each way of writing the number |
+| IBANs | anywhere, when the check digits hold | the country kept, the rest replaced |
+| Listed words | the export's own list (client name, projects, sites), OU names, a case name of several words | `term-…`, wherever written, inside longer words too |
+
+**What names share is kept.** A pseudonym is a prefix that says what the name is and a tail that
+belongs to the word alone, and a name is replaced part by part, with what joins the parts left in
+place. So the forms of one thing still read as one thing:
+
+| In the evidence | In the bundle |
+|---|---|
+| `Jean Dupont`, `DUPONT Jean`, `Dupont, Jean` | `Name-9a01f3 Name-4be2c1`, `NAME-4BE2C1 Name-9a01f3`, `Name-4be2c1, Name-9a01f3` |
+| `jean.dupont@acme-corp.fr` | `user-9a01f3.user-4be2c1@org-3fa9c2-corp.fr` |
+| `ACME\jdupont`, `adm_jdupont`, `jdupont2` | `ORG-3FA9C2\j--user-4be2c1`, `adm_j--user-4be2c1`, `j--user-4be2c1--2` |
+| `Hélène Martin`, `helene.martin` | one token for `Hélène` and `helene` |
+| `acme-corp.fr`, `acmefr.onmicrosoft.com`, `acme.sharepoint.com`, `AcmeVPN`, `svc_acme` | `org-3fa9c2-corp.fr`, `org-3fa9c2--fr.onmicrosoft.com`, `org-3fa9c2.sharepoint.com`, `Org-3fa9c2--VPN`, `svc_org-3fa9c2` |
+| `acrne-corp.fr`, `аcme-corp.fr` (a Cyrillic а), `xn--cme-corp-06g.fr` | `org-3fa9c2-lookalike-c0-corp.fr`, `org-3fa9c2-lookalike-00-corp.fr`, `org-3fa9c2-lookalike-…fr` |
+
+- The tail is the word's, whatever it names: the surname in a display name (`Name-4be2c1`), in the
+  account (`user-4be2c1`) and in the mailbox is one tail. Accents do not change it.
+- A role, a function, a legal form or a country written against a name stays (`adm_`, `svc-`,
+  `-corp`, `fr`, a trailing number), and `--` marks what was written without a separator.
+- An initial against a surname is read as that only when the case shows the two together (a
+  display name, a mailbox `jean.dupont`): `jdupont` beside `Jean Dupont` is `j--user-4be2c1`,
+  and alone it is one token. The usual account names of a known person (`jdupont`, `j.dupont`,
+  `jean.dupont`) are found in free text though no field holds them.
+- The organisation's name is found without word edges: between underscores or digits always; against
+  letters when it is six letters or more, at a capital (`AcmeVpn`), or when what is written against
+  it is a role or a country (`acmefr`). A short name inside a common word is left ("total" in
+  "subtotal") unless the export is told to replace it everywhere, or the word is listed.
+- A name imitates one of the organisation's when it reads the same once look-alike characters are
+  resolved (`rn` for `m`, `0` for `o`, Cyrillic and Greek letters, an `xn--` label read as shown),
+  or is one typing slip away for a name of five letters or more (two from ten). Each imitation is
+  its own name and says which it imitates. A domain among the 10,000 most visited is never one.
 
 Kept as they are: times, event ids, rule ids and finding keys, hashes, Windows' own accounts
 and groups (`SYSTEM`, `Administrator`, `krbtgt`, `Domain Admins`), system paths and process
@@ -131,8 +165,10 @@ the export is asked to replace them too: an internet IPv4 address then becomes o
 198.18.0.0/15 (read as an internet address, without its subnet), an IPv6 one one in
 2001:db8::/32, and a domain found in a sender, URL host or DNS query field, outside the 10,000
 most visited, is replaced label by label wherever it appears.
-The export can also leave out raw event XML, mail HTML and full mail headers. Encoded content
-(a base64 command line, attachment content) is not decoded and is not rewritten.
+The export can also leave out raw event XML, mail HTML and full mail headers. Base64 that holds
+text (a PowerShell `-EncodedCommand` in UTF-16, a script or a URL in UTF-8) is decoded, rewritten
+and encoded again, so the command still decodes; compressed content and attachment content are
+not read.
 
 Pseudonyms are keyed (HMAC-SHA-256). With a passphrase (stretched with PBKDF2, 600,000 rounds)
 every package of the case anonymized with it maps each name the same way, so two packages still
@@ -141,11 +177,15 @@ it is anonymized and gives a key id, which says nothing of the key. A second fil
 `….anonymization-map.json`, lists each pseudonym and what it stands for: it stays on the
 cleared machine and must never travel with the bundle. `reidentify` in
 `frontend/src/data/anonymize/bundle.ts` reads a text written on the other machine back with it.
+Bundles carry the scheme they were written with (`remn-pseudonyms-2`); the first scheme gave a
+name another pseudonym, so a passphrase used before this one does not line an old bundle up with
+a new one.
 The plain bundle the export reads is written to the browser's private storage and removed once
 the anonymized one is written; neither file name carries the case's name.
 
 The replacement works from the names the case holds: a name that appears only in free text,
-never in a field or a shape it knows, is replaced only if it is listed. Read the anonymized
+never in a field or a shape it knows, is replaced only if it is listed. Two spellings of one name
+read back as the first one met (`Helene` as `Hélène`). Times are not shifted. Read the anonymized
 bundle before it leaves (it is text) and list what remains.
 
 The server's operator backs up the server stores themselves, every case at once, with

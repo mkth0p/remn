@@ -175,13 +175,16 @@ export default function App() {
       if (lt?.value) setLocalTime(true)
       const th = await db.kv.get('storeThresholdMb')
       if (typeof th?.value === 'number') setThreshold(th.value)
-      const [tp, ou, om, onc, ocm, oau] = await Promise.all([
+      const [tp, ou, om, onc, ocm, oau, ps, pse, pss] = await Promise.all([
         db.kv.get('aiTransport'),
         db.kv.get('aiOllamaUrl'),
         db.kv.get('aiModel'),
         db.kv.get('aiNumCtx'),
         db.kv.get('aiClaudeModel'),
         db.kv.get('aiOpenaiUrl'),
+        db.kv.get('aiPseudonyms'),
+        db.kv.get('aiPseudonymExternal'),
+        db.kv.get('aiPseudonymStrict'),
       ])
       useStore.getState().setAiConfig({
         transport: tp?.value === 'server' ? 'server' : tp?.value === 'claude' ? 'claude' : tp?.value === 'openai' ? 'openai' : 'browser',
@@ -190,6 +193,9 @@ export default function App() {
         openaiUrl: typeof oau?.value === 'string' && oau.value ? oau.value : 'http://localhost:1234/v1',
         model: typeof om?.value === 'string' ? om.value : '',
         numCtx: typeof onc?.value === 'number' ? onc.value : null,
+        pseudonyms: ps?.value === 'on' ? 'on' : ps?.value === 'off' ? 'off' : 'auto',
+        pseudonymExternal: pse?.value === true,
+        pseudonymStrict: pss?.value === true,
       })
       // A page served from another host reaches the visitor's own model on localhost. That request is
       // made when the analyst opens the AI analyst, not on every page load of every visitor.

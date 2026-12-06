@@ -68,6 +68,7 @@ export function composeSystem(mode: string, context: Record<string, unknown>, me
   }
   const steps = ctx.steps as { used?: number; budget?: number } | undefined
   if (steps && typeof steps === 'object' && steps.budget) extra.push(`Step budget: ${steps.used ?? 0} of ${steps.budget} tool rounds used. Keep a round for your answer.`)
+  if (ctx.pseudonyms) extra.push('Pseudonyms: ' + String(ctx.pseudonyms).slice(0, 3000))
   if (ctx.memory) extra.push('Working memory kept by REMN (your plan and hypotheses so far):\n' + String(ctx.memory).slice(0, 6000))
   if (typeof ctx.omitted === 'number' && Number.isInteger(ctx.omitted) && ctx.omitted > 0)
     extra.push(`${ctx.omitted} earlier message(s) of this conversation were left out to fit the model's context; the refs they returned stay citable.`)

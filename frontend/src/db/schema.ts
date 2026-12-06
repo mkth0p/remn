@@ -702,6 +702,8 @@ export async function deleteCaseData(db: RemnDB, caseId: number): Promise<void> 
   await db.transaction('rw', [...tables, db.kv], async () => {
     for (const t of tables) await t.where('caseId').equals(caseId).delete()
     await db.kv.bulkDelete(CASE_KV_KEYS(caseId)) // chain snapshot, diagnostics, calibration state, archived reviews
+    // the pseudonym gateway's key and map (ai/gateway.ts): the case's alone, and never in a bundle
+    await db.kv.delete(`ai-vault-${caseId}`)
     await db.kv.where('key').startsWith(`relationship-ai-${caseId}-`).delete()
     await db.kv.where('key').startsWith(`relationship-hypothesis-${caseId}-`).delete()
   })

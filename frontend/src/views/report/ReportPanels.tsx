@@ -261,10 +261,11 @@ function AnonymizedExport({ kase }: { kase: Case }) {
     <details className="col" style={{ gap: 6 }}>
       <summary className="small">anonymized bundle (for a machine not cleared for this case)</summary>
       <div className="hint">
-        Every user, computer, internal domain and address, SID, tenant and object id, person's name and listed word is replaced by a pseudonym, in every field and in free text (raw records, command
-        lines, mail bodies, notes, AI conversations). A name becomes the same pseudonym everywhere, so findings, timelines, chains and stories still join; private addresses keep their subnets and SIDs
-        their RIDs. A second file maps each pseudonym back: keep it on this machine, never with the bundle. Times, hashes, rule ids and Windows' own accounts and paths are kept. Encoded content
-        (base64 command lines, attachments) is not read.
+        Every user, computer, internal domain and address, SID, tenant and object id, person's name, telephone number, IBAN and listed word is replaced by a pseudonym, in every field and in free text
+        (raw records, command lines, mail bodies, notes, AI conversations). A name becomes the same pseudonym everywhere, so findings, timelines, chains and stories still join, and what names share is
+        kept: one person's account, mailbox and display name show the same token, as do one company's domains, and a domain that imitates the organisation says which name it imitates. Private
+        addresses keep their subnets and SIDs their RIDs. A second file maps each pseudonym back: keep it on this machine, never with the bundle. Times, hashes, rule ids and Windows' own accounts and
+        paths are kept. Text in base64 (an encoded command line) is decoded, rewritten and encoded again; compressed content and attachments are not read.
       </div>
       <label className="col small" style={{ gap: 2 }}>
         passphrase (optional: the same one gives the same pseudonyms in every package of the case)

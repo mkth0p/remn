@@ -10,6 +10,7 @@
  */
 import { apiGet, apiPost, readNdjsonBody, streamSse } from '../api/client'
 import { useStore } from '../state/store'
+import { PseudonymTransport, pseudonymsOn } from './gateway'
 import { composeSystem, fetchAiMeta, type AiMeta } from './meta'
 import type { AgentMode, ChatMessage } from './chat'
 
@@ -801,7 +802,13 @@ function pyLike(v: unknown): string {
 
 // ---------------------------------------------------------------------------
 const instances = new Map<string, AiTransport>()
+const shielded = new WeakMap<AiTransport, AiTransport>()
 
+/**
+ * The transport Settings chose. When pseudonyms are on for it (ai/gateway.ts: by default for a model
+ * outside the organisation), the same transport behind the gateway: what it sends is rewritten
+ * first, what it returns is translated back.
+ */
 export function getTransport(): AiTransport {
   const cfg = useStore.getState().aiConfig
   const key = cfg.transport === 'server' ? 'server' : cfg.transport === 'claude' ? 'claude' : cfg.transport === 'openai' ? `openai:${cfg.openaiUrl}` : `browser:${cfg.ollamaUrl}`
@@ -817,5 +824,8 @@ export function getTransport(): AiTransport {
             : new BrowserOllamaTransport(cfg.ollamaUrl)
     instances.set(key, t)
   }
-  return t
+  if (!pseudonymsOn(cfg)) return t
+  let s = shielded.get(t)
+  if (!s) shielded.set(t, (s = new PseudonymTransport(t)))
+  return s
 }

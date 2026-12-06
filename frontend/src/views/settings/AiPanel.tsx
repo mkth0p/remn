@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { loadTerms, pseudonymsOn, shieldFor } from '../../ai/gateway'
 import { CLAUDE_MODELS, fetchClaudeStatus, getTransport, isLocalModelUrl, OPENAI_PRESETS, type ClaudeStatus, type ModelInfo } from '../../ai/transport'
 import type { Health } from '../../api/client'
 import { getDb } from '../../db/schema'
@@ -39,6 +40,9 @@ export function AiPanel({ health }: { health: Health | null }) {
     if (patch.model !== undefined) await db.kv.put({ key: 'aiModel', value: patch.model })
     if (patch.numCtx !== undefined) await db.kv.put({ key: 'aiNumCtx', value: patch.numCtx })
     if (patch.claudeModel !== undefined) await db.kv.put({ key: 'aiClaudeModel', value: patch.claudeModel })
+    if (patch.pseudonyms !== undefined) await db.kv.put({ key: 'aiPseudonyms', value: patch.pseudonyms })
+    if (patch.pseudonymExternal !== undefined) await db.kv.put({ key: 'aiPseudonymExternal', value: patch.pseudonymExternal })
+    if (patch.pseudonymStrict !== undefined) await db.kv.put({ key: 'aiPseudonymStrict', value: patch.pseudonymStrict })
   }
   const testAi = async () => {
     setAiTesting(true)
@@ -76,6 +80,7 @@ export function AiPanel({ health }: { health: Health | null }) {
             {aiStatus.reachable === true ? (aiCfg.transport === 'claude' ? '✓ ready' : `✓ reachable · ${aiStatus.models ?? 0} model(s)`) : aiStatus.reachable === false ? '✗ unreachable' : ''}
           </span>
         </div>
+        <Pseudonyms aiCfg={aiCfg} saveAi={saveAi} />
         {aiCfg.transport === 'claude' && (
           <div className="hint">
             The connector is off unless an operator turns it on: install Claude Code on the server machine (<code>npm install -g @anthropic-ai/claude-code</code>), run <code>claude</code> there once
@@ -95,6 +100,135 @@ export function AiPanel({ health }: { health: Health | null }) {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Pseudonyms on what goes to the model (ai/gateway.ts): when, how far, the words of this case that
+ * must never leave, what the last turn did, and the same translation by hand for a text taken to an
+ * assistant outside REMN.
+ */
+function Pseudonyms({ aiCfg, saveAi }: { aiCfg: AiConfig; saveAi: SaveAi }) {
+  const kase = useStore((st) => st.currentCase)
+  const stats = useStore((st) => st.aiShield)
+  const mode = aiCfg.pseudonyms ?? 'auto'
+  const on = pseudonymsOn(aiCfg)
+  const [terms, setTerms] = useState('')
+  const [saved, setSaved] = useState('')
+  const [plain, setPlain] = useState('')
+  const [masked, setMasked] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [read, setRead] = useState('')
+  useEffect(() => {
+    let dead = false
+    if (kase?.id)
+      loadTerms(kase.id)
+        .then((t) => {
+          if (dead) return
+          setTerms(t.join('\n'))
+          setSaved(t.join('\n'))
+        })
+        .catch(() => undefined)
+    return () => {
+      dead = true
+    }
+  }, [kase?.id])
+  const saveTerms = async () => {
+    if (!kase) return
+    const shield = await shieldFor(kase)
+    await shield.setTerms(terms.split(/\r?\n/))
+    setTerms(shield.terms.join('\n'))
+    setSaved(shield.terms.join('\n'))
+    toast('ok', `${shield.terms.length} word(s) will never leave this case in clear`)
+  }
+  const mask = async () => {
+    try {
+      const shield = await shieldFor(kase)
+      shield.learn(plain)
+      shield.a.finish()
+      const [out] = shield.verify([{ text: shield.out(plain) }])
+      setMasked(out)
+      await shield.save()
+    } catch (e) {
+      toast('err', (e as Error).message, 0)
+    }
+  }
+  const unmask = async () => setRead((await shieldFor(kase)).back().text(answer))
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <div className="small">
+        <b>Pseudonyms</b> <span className="muted">— what goes to the model carries pseudonyms in place of the organisation's names; the answer is read back in real names here.</span>
+      </div>
+      <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
+        {(
+          [
+            ['auto', 'when the model is outside the organisation (Claude Code)'],
+            ['on', 'always'],
+            ['off', 'never'],
+          ] as const
+        ).map(([value, text]) => (
+          <label className="checkbox small" key={value}>
+            <input type="radio" name="aipseudonyms" checked={mode === value} onChange={() => saveAi({ pseudonyms: value })} /> <span>{text}</span>
+          </label>
+        ))}
+        <span className="small dim">{on ? 'on for the model chosen above' : 'off for the model chosen above'}</span>
+      </div>
+      <div className="hint">
+        Accounts, computers, the organisation's domains and every name made from them, people, private addresses, SIDs, tenant and object ids, telephone numbers and IBANs are replaced, in the
+        question, the tool results, the case settings and the agent's memory. What names share is kept: an account, the mailbox and the display name of one person show the same token, as do the
+        domains, the tenant and the NetBIOS name of one company, and a domain that imitates the organisation says which name it imitates. Text in base64 is decoded, rewritten and encoded again. The
+        key and the map stay in this browser, with the case, and are left out of case bundles. A person's name that no field, mailbox or setting gives is not known to be one: list it below.
+      </div>
+      <label className="row small" style={{ gap: 6 }}>
+        <input type="checkbox" checked={!!aiCfg.pseudonymExternal} onChange={(e) => saveAi({ pseudonymExternal: e.target.checked })} />
+        also replace internet addresses and outside domains (the model then cannot recognise a known service or a known bad address)
+      </label>
+      <label className="row small" style={{ gap: 6 }}>
+        <input type="checkbox" checked={!!aiCfg.pseudonymStrict} onChange={(e) => saveAi({ pseudonymStrict: e.target.checked })} />
+        replace the organisation's names inside any longer word too (a name that is also a common word then breaks the words it is part of)
+      </label>
+      {kase && (
+        <label className="col small" style={{ gap: 2 }}>
+          words of this case that must never leave, one per line (the client's name as people write it, projects, sites, people no field names)
+          <textarea className="input small" rows={3} value={terms} onChange={(e) => setTerms(e.target.value)} />
+          {terms !== saved && (
+            <button className="btn xs" style={{ alignSelf: 'flex-start' }} onClick={saveTerms}>
+              save the list
+            </button>
+          )}
+        </label>
+      )}
+      {stats && (
+        <div className="small dim">
+          Last turn sent: {stats.names.toLocaleString('en-US')} name(s) replaced in this case so far
+          {stats.caught ? `; ${stats.caught} found by the second reading and replaced` : ''}
+          {stats.inside.length
+            ? `; left inside longer words: ${stats.inside
+                .slice(0, 8)
+                .map(([w, n]) => `${w} ×${n}`)
+                .join(', ')}`
+            : ''}
+          .
+        </div>
+      )}
+      <details className="col" style={{ gap: 6 }}>
+        <summary className="small">a text for an assistant outside REMN</summary>
+        <div className="hint">
+          The same translation by hand, with this case's key: paste what you mean to give to an assistant REMN does not connect to, take the rewritten text there, then paste its answer to read it in
+          real names. Nothing is sent from here.
+        </div>
+        <textarea className="input small mono" rows={4} placeholder="text with real names" value={plain} onChange={(e) => setPlain(e.target.value)} />
+        <button className="btn xs" style={{ alignSelf: 'flex-start' }} disabled={!plain.trim()} onClick={mask}>
+          rewrite with pseudonyms
+        </button>
+        {masked && <textarea className="input small mono" rows={4} readOnly value={masked} aria-label="text with pseudonyms" />}
+        <textarea className="input small mono" rows={4} placeholder="the assistant's answer, with pseudonyms" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+        <button className="btn xs" style={{ alignSelf: 'flex-start' }} disabled={!answer.trim()} onClick={unmask}>
+          read back in real names
+        </button>
+        {read && <textarea className="input small mono" rows={4} readOnly value={read} aria-label="answer in real names" />}
+      </details>
     </div>
   )
 }
