@@ -97,8 +97,8 @@ The connector is not available in the Docker image.
 
 What goes to a model can carry pseudonyms in place of the organisation's names, so a model that is
 not cleared for the case never holds the client's name, its people, its machines or its addresses,
-and still reads a coherent investigation. Settings → AI turns it on: when the model is outside
-the organisation (the default: Claude Code), always, or never.
+and still reads a coherent investigation. The Anonymization page turns it on: when the model is
+outside the organisation (the default: Claude Code), always, or never.
 
 The gateway (`frontend/src/ai/gateway.ts`) sits between the agent loop and the transport, so
 every path to a model goes through it: the AI analyst, "ask", "explain", rule drafting, the
@@ -137,10 +137,42 @@ review's narratives, triage and summary.
   it, its domains, projects, sites, people no field names). A domain in the list is one of the
   organisation's; a name of several words is also known written joined (`acme-industries`,
   `acmeindustries`), so a case with no evidence yet knows the client from the list alone.
-- **By hand.** Settings → AI → "a text for an assistant outside REMN" does the same translation
-  on a pasted text with the case's key, and reads the pasted answer back. Nothing is sent. It
-  says so when neither the case nor the list names a domain of the organisation, since it then
-  cannot tell the organisation's accounts and computers from anyone else's.
+- **By hand.** "Try a text" on the Anonymization page does the same translation on a pasted
+  text with the case's key, and reads the pasted answer back. Nothing is sent. It says so when
+  neither the case nor the list names a domain of the organisation, since it then cannot tell the
+  organisation's accounts and computers from anyone else's, and when a name of the organisation
+  was left inside a longer word.
+- **What a model writes back.** A pseudonym is read back whatever its case, with or without the
+  `--` glue, and when the model wrote its hyphens as typographic ones or escaped them for
+  Markdown. What an answer writes as a pseudonym that the case never made (made up, or cut short)
+  cannot be read back: it stays as written and is listed with the turn.
+- **In the report.** Every text the report prints that someone wrote (the summary, the
+  narratives, the notes, the answers to the questions) is read once more when the report is
+  made, and the case's pseudonyms in it are replaced by the names they stand for: a text pasted
+  from an assistant outside REMN is covered as well as one drafted through the gateway. The
+  stored text is not changed. The preflight gains a check when a pseudonym was met: it passes
+  when all were read back, and stays open when a text still holds something written as a
+  pseudonym that the case does not know, or an address or a SID that is one of the case's
+  pseudonyms. Those are left as written, because a pseudonymized address looks like a real one;
+  the check says what each stands for.
+
+### The Anonymization page
+
+One page per case holds the choices and shows how the replacement went:
+
+- the choices above, and two lists that correct it: the words that never leave, and the words
+  that are no names and stay in clear (a town, a product, a common word a domain is made of; such
+  a word is still replaced inside the organisation's own domain names);
+- what the case tells: how many accounts, computers, names of the organisation and of people it
+  knows, the organisation's domains, and the names that imitate it;
+- the last forty turns in figures: messages and characters sent, names replaced so far, names
+  the second reading found, names left inside a longer word (with a button that lists the whole
+  word among those that never leave), and what the answer wrote that could not be read back.
+  The figures are kept with the case's vault; no text is;
+- every name replaced and what it became, with a filter, and a button that says a word is no
+  name;
+- the last turn as it left, each message beside what it was. This is kept in memory only and is
+  gone when the page is closed or reloaded.
 
 Limits. The replacement works from the names the case holds: a person named only in free text,
 whom no field, mailbox or setting names, is not known to be a name until it is listed. The
