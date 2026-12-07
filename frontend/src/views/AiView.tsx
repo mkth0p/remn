@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bindChatToCase, newChatSession, openChatSession, sendMessage, stopChat, useChat, wrapUpChat } from '../ai/session'
+import { pseudonymsOn } from '../ai/gateway'
 import { getTransport, transportLabel, type ModelInfo } from '../ai/transport'
 import { SeenSet } from '../ai/evidence'
 import { PLAYBOOKS, playbookFits, playbookStart, type Playbook } from '../ai/playbooks'
@@ -27,6 +28,7 @@ export function AiView() {
   const kase = useStore((s) => s.currentCase)
   const health = useStore((s) => s.health)
   const aiCfg = useStore((s) => s.aiConfig)
+  const shieldStats = useStore((s) => s.aiShield)
   const aiStatus = useStore((s) => s.aiStatus)
   const setAiConfig = useStore((s) => s.setAiConfig)
   const setAiStatus = useStore((s) => s.setAiStatus)
@@ -192,6 +194,7 @@ export function AiView() {
                 : aiCfg.transport === 'claude'
                   ? "Claude Code: the REMN server runs the claude command line on its machine; prompts, tool results (evidence excerpts) and answers go to Anthropic under that machine's Claude account. The server keeps nothing."
                   : 'Server proxy: prompts and tool results transit through the REMN server to its Ollama (nothing is persisted there).'}{' '}
+            {pseudonymsOn(aiCfg) ? "The organisation's names leave as pseudonyms and are read back here (Settings → AI). " : ''}
             The agent reads the case and proposes; only you change it, from the inbox.
           </div>
         </div>
@@ -201,6 +204,11 @@ export function AiView() {
               {label.short} {reachable ? (aiCfg.transport === 'claude' ? 'ready' : 'online') : aiStatus.reachable === null ? '…' : aiCfg.transport === 'claude' ? 'unavailable' : 'offline'}
             </Badge>
             <Badge sev="info">{label.where.replace(/https?:\/\//, '')}</Badge>
+            {pseudonymsOn(aiCfg) && (
+              <span title="What goes to the model carries pseudonyms in place of the organisation's names; answers are read back in real names here (Settings → AI).">
+                <Badge sev="ok">pseudonyms{shieldStats ? ` · ${shieldStats.names.toLocaleString('en-US')} names` : ''}</Badge>
+              </span>
+            )}
             <select className="select mono" value={model} onChange={(e) => setModel(e.target.value)} title="model">
               <option value="">{aiCfg.transport === 'claude' ? aiCfg.claudeModel || 'sonnet' : aiCfg.model || health?.ollama.defaultModel || 'default model'}</option>
               {models.map((m) => (

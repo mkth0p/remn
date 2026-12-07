@@ -95,8 +95,24 @@ interface State {
   /** whether this browser has read where its evidence goes on this host (shown before the first upload to a remote parser) */
   dataNotice: 'unknown' | 'required' | 'acknowledged'
   setDataNotice: (v: State['dataNotice']) => void
-  aiConfig: { transport: 'browser' | 'openai' | 'server' | 'claude'; ollamaUrl: string; openaiUrl: string; model: string; numCtx: number | null; claudeModel: string }
+  aiConfig: {
+    transport: 'browser' | 'openai' | 'server' | 'claude'
+    ollamaUrl: string
+    openaiUrl: string
+    model: string
+    numCtx: number | null
+    claudeModel: string
+    /** pseudonyms on what goes to the model (ai/gateway.ts): when the model is outside the organisation (auto), always, or never */
+    pseudonyms?: 'auto' | 'on' | 'off'
+    /** also replace internet addresses and outside domains */
+    pseudonymExternal?: boolean
+    /** replace the organisation's names inside any longer word too */
+    pseudonymStrict?: boolean
+  }
   setAiConfig: (patch: Partial<State['aiConfig']>) => void
+  /** what the pseudonym gateway did on the last turn sent to a model */
+  aiShield: { names: number; inside: [string, number][]; caught: number; at: number } | null
+  setAiShield: (s: State['aiShield']) => void
   aiStatus: { reachable: boolean | null; error?: string; models?: number; checkedAt: number }
   setAiStatus: (s: State['aiStatus']) => void
   authRequired: boolean
@@ -168,6 +184,8 @@ export const useStore = create<State>((set) => ({
   setDataNotice: (dataNotice) => set({ dataNotice }),
   aiConfig: { transport: 'browser', ollamaUrl: 'http://localhost:11434', openaiUrl: 'http://localhost:1234/v1', model: '', numCtx: null, claudeModel: 'sonnet' },
   setAiConfig: (patch) => set((s) => ({ aiConfig: { ...s.aiConfig, ...patch } })),
+  aiShield: null,
+  setAiShield: (aiShield) => set({ aiShield }),
   aiStatus: { reachable: null, checkedAt: 0 },
   setAiStatus: (aiStatus) => set({ aiStatus }),
   authRequired: false,

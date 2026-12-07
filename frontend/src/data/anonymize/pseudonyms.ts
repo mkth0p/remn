@@ -7,8 +7,13 @@ import { createHMAC, createSHA256, pbkdf2 } from 'hash-wasm'
  * address stays in its private range and keeps its subnets (each octet is permuted under a key that
  * depends on the octets before it, so two hosts of one /24 stay in one /24), a domain SID keeps its
  * RID (500 is still the built-in administrator), a MAC keeps its vendor prefix.
+ *
+ * A word's pseudonym is a prefix that says what it is and a tail that depends on the word alone:
+ * the surname in a display name (Name-4be2c1), the account made from it (user-4be2c1) and the
+ * mailbox (user-9a01f3.user-4be2c1@...) show the same tail, so what the names share is still read.
  */
-export type EntityType = 'user' | 'host' | 'label' | 'person' | 'term' | 'id' | 'guid' | 'ip' | 'sid' | 'mac'
+export type WordType = 'user' | 'host' | 'label' | 'person' | 'term' | 'id' | 'lookalike'
+export type EntityType = WordType | 'form' | 'guid' | 'ip' | 'sid' | 'mac' | 'phone' | 'iban'
 
 export interface MappingEntry {
   type: EntityType
@@ -25,11 +30,32 @@ export async function deriveKey(passphrase?: string): Promise<Uint8Array> {
   return pbkdf2({ password: passphrase.normalize('NFC'), salt: SALT, iterations: 600_000, hashLength: 32, hashFunction: createSHA256(), outputType: 'binary' })
 }
 
-const PREFIX: Record<string, string> = { user: 'user-', host: 'host-', label: 'org-', term: 'term-', id: 'id-' }
+const PREFIX: Record<string, string> = { user: 'user-', host: 'host-', label: 'org-', person: 'name-', term: 'term-', id: 'id-', lookalike: 'org-' }
 
-/** Upper case where the original was, so NetBIOS names and computer names read as they did. */
+/** The key of a word: Hélène, HELENE and helene are one name. */
+export function fold(word: string): string {
+  return word.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim()
+}
+
+export type CaseForm = 'upper' | 'capital' | 'lower'
+
+/** How a name is written: ACME, Acme, or anything else. */
+export function caseForm(text: string): CaseForm {
+  if (!/\p{L}/u.test(text)) return 'lower'
+  if (text === text.toUpperCase() && text !== text.toLowerCase()) return 'upper'
+  const first = /\p{L}/u.exec(text)![0]
+  return first === first.toUpperCase() && first !== first.toLowerCase() ? 'capital' : 'lower'
+}
+
+export function inForm(form: CaseForm, text: string): string {
+  if (form === 'upper') return text.toUpperCase()
+  if (form === 'capital') return text.replace(/\p{L}/u, (c) => c.toUpperCase())
+  return text
+}
+
+/** Written as the original was (ACME, Acme, acme), so NetBIOS names, computer names and people's names read as they did. */
 export function likeCase(original: string, pseudonym: string): string {
-  return /\p{L}/u.test(original) && original === original.toUpperCase() ? pseudonym.toUpperCase() : pseudonym
+  return inForm(caseForm(original), pseudonym)
 }
 
 export class Pseudonymizer {
@@ -37,6 +63,11 @@ export class Pseudonymizer {
   private forward = new Map<string, string>()
   private taken = new Map<string, string>()
   private perms = new Map<string, Uint8Array>()
+  private inverse = new Map<string, Uint8Array>()
+  /** what a word was first replaced as (an account, a computer, a company): it keeps that reading from then on */
+  readonly types = new Map<string, WordType>()
+  /** pseudonym domain part of a SID -> the real one, for a SID read back with another RID */
+  readonly sidBases = new Map<string, string>()
   /** everything replaced, for the mapping file that stays on the cleared machine */
   readonly used = new Map<string, MappingEntry>()
 
@@ -69,20 +100,65 @@ export class Pseudonymizer {
     }
   }
 
-  /** A word pseudonym: user-3fa9c2, host-8b1d04, org-..., Person 3FA9C2. Unique per type. */
-  token(type: 'user' | 'host' | 'label' | 'person' | 'term' | 'id', normalized: string): string {
-    const k = `${type}\u0000${normalized}`
+  /**
+   * A word pseudonym: user-3fa9c2, host-3fa9c2, org-3fa9c2, name-3fa9c2. The tail is the word's alone,
+   * whatever it names, and unique to it; `prefix` replaces the type's own (a computer's role: dc-3fa9c2).
+   */
+  token(type: WordType, word: string, prefix?: string): string {
+    const key = fold(word)
+    const pre = prefix ?? PREFIX[type]
+    const k = `${pre}\u0000${key}`
     const known = this.forward.get(k)
     if (known) return known
-    const h = this.hex(k)
+    const h = this.hex(`w\u0000${key}`)
     for (let n = 6; ; n += 2) {
       const tail = h.slice(0, Math.min(n, 64)) + (n > 64 ? String(n) : '')
-      const p = type === 'person' ? `Person ${tail.toUpperCase()}` : PREFIX[type] + tail
-      const owner = this.taken.get(`${type}\u0000${p}`)
-      if (!owner || owner === normalized) {
-        this.taken.set(`${type}\u0000${p}`, normalized)
+      const owner = this.taken.get(`w\u0000${tail}`)
+      if (!owner || owner === key) {
+        this.taken.set(`w\u0000${tail}`, key)
+        this.forward.set(k, pre + tail)
+        return pre + tail
+      }
+    }
+  }
+
+  /**
+   * A name that imitates one of the organisation's: org-3fa9c2-lookalike-7c says which (`base` is
+   * that name's own pseudonym) and is its own name.
+   */
+  lookalike(base: string | undefined, word: string, mark = 'lookalike'): string | null {
+    const key = fold(word)
+    const k = `lk\u0000${key}`
+    const known = this.forward.get(k)
+    if (known) return known
+    if (!base) return null
+    const h = this.hex(k)
+    for (let n = 2; ; n += 2) {
+      const p = `${base}-${mark}-${h.slice(0, n)}`
+      const owner = this.taken.get(`lk\u0000${p}`)
+      if (!owner || owner === key) {
+        this.taken.set(`lk\u0000${p}`, key)
         this.forward.set(k, p)
         return p
+      }
+    }
+  }
+
+  /** What was replaced before (a case's vault), so that a later session gives every name the pseudonym it had. */
+  restore(entries: MappingEntry[], types?: Record<string, WordType>): void {
+    for (const [word, type] of Object.entries(types ?? {})) this.types.set(word, type)
+    for (const e of entries) {
+      this.used.set(`${e.type}\u0000${e.original}`, e)
+      const p = e.pseudonym.toLowerCase()
+      const key = fold(e.original)
+      if (e.type === 'lookalike' || e.type === 'form') {
+        this.forward.set(`lk\u0000${key}`, p)
+        this.taken.set(`lk\u0000${p}`, key)
+      } else if (e.type === 'ip') this.taken.set(`ip\u0000${e.pseudonym}`, e.original)
+      else if (e.type in PREFIX) {
+        const tail = p.slice(p.lastIndexOf('-') + 1)
+        this.forward.set(`${p.slice(0, p.length - tail.length)}\u0000${key}`, p)
+        this.taken.set(`w\u0000${tail}`, key)
       }
     }
   }
@@ -117,6 +193,33 @@ export class Pseudonymizer {
     const out = octets.slice(0, keep)
     for (let i = keep; i < 4; i++) out.push(this.perm(`v4\u0000${octets.slice(0, i).join('.')}`)[octets[i]])
     return out
+  }
+
+  private unperm(prefix: string): Uint8Array {
+    let inv = this.inverse.get(prefix)
+    if (!inv) {
+      const p = this.perm(prefix)
+      inv = new Uint8Array(256)
+      for (let i = 0; i < 256; i++) inv[p[i]] = i
+      this.inverse.set(prefix, inv)
+    }
+    return inv
+  }
+
+  /**
+   * The address a pseudonym stands for. A private one is computed, so an address or a subnet the
+   * reader built from pseudonyms (10.44.7.0/24 from two of its hosts) reads back too; an internet
+   * one is looked up among those replaced.
+   */
+  unipv4(text: string): string {
+    const o = text.split('.').map(Number)
+    const [a, b] = o
+    if (a === 198 && (b === 18 || b === 19)) return this.taken.get(`ip\u0000${text}`) ?? text
+    const keep = a === 10 ? 1 : (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127) ? 2 : 0
+    if (!keep) return text
+    const real = o.slice(0, keep)
+    for (let i = keep; i < 4; i++) real.push(this.unperm(`v4\u0000${real.join('.')}`)[o[i]])
+    return real.join('.')
   }
 
   /**
@@ -189,6 +292,7 @@ export class Pseudonymizer {
       const h = this.bytes(`sid\u0000${m[2]}`)
       const n = [0, 4, 8].map((i) => (((h[i] << 24) >>> 0) + (h[i + 1] << 16) + (h[i + 2] << 8) + h[i + 3]) >>> 0)
       result = `${m[1]}${n.join('-')}${m[3]}`
+      this.sidBases.set(n.join('-'), m[2])
     } else {
       const e = /^(S-1-12-1-)(\d+-\d+-\d+-\d+)$/i.exec(text)
       if (!e) return text
@@ -209,6 +313,37 @@ export class Pseudonymizer {
     const upper = text === text.toUpperCase()
     const result = [...parts.slice(0, 3), ...tail.map((t) => (upper ? t.toUpperCase() : t))].join(sep)
     this.record('mac', text, result)
+    return result
+  }
+
+  /**
+   * A telephone number: its last eight digits are replaced, its country and area prefix and its
+   * layout kept. +33 1 23 45 67 89 and 01 23 45 67 89 end in the same eight.
+   */
+  phone(text: string): string {
+    const digits = text.replace(/\D/g, '')
+    if (digits.length < 9) return text
+    const h = this.bytes(`phone\u0000${digits.slice(-9)}`)
+    let left = digits.length - 8
+    let i = 0
+    const result = text.replace(/\d/g, (d) => (left-- > 0 ? d : String(h[i++] % 10)))
+    this.record('phone', text, result)
+    return result
+  }
+
+  /** An IBAN: the country stays, the rest is replaced digit for digit and letter for letter. */
+  iban(text: string): string {
+    const h = this.bytes(`iban\u0000${text.replace(/\s/g, '').toUpperCase()}`)
+    let i = 0
+    const result =
+      text.slice(0, 2) +
+      text.slice(2).replace(/[0-9a-z]/gi, (c) => {
+        const b = h[i++ % h.length]
+        if (/\d/.test(c)) return String(b % 10)
+        const l = String.fromCharCode(65 + (b % 26))
+        return c === c.toLowerCase() ? l.toLowerCase() : l
+      })
+    this.record('iban', text, result)
     return result
   }
 

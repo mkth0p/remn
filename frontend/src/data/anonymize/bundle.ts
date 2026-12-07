@@ -1,8 +1,9 @@
 import { createSHA256 } from 'hash-wasm'
 import type { Case } from '../../db/schema'
 import { lines } from '../caseBundle'
-import { Anonymizer, trieRegex, type AnonymizeOptions } from './engine'
+import { Anonymizer, type AnonymizeOptions } from './engine'
 import { deriveKey, Pseudonymizer, type MappingEntry } from './pseudonyms'
+import { Reidentifier } from './reverse'
 
 type Sink = { write: (text: string) => Promise<unknown> }
 
@@ -73,7 +74,7 @@ export async function anonymizeCaseBundle(file: Blob, sink: Sink, options: Anony
   const original = header.case!
   const kase = a.rewrite('case', original as unknown as Record<string, unknown>) as unknown as Case
   kase.name = `${kase.name} (anonymized)`
-  const anonymized = { at: Date.now(), keyId: p.keyId, scheme: 'remn-pseudonyms-1', external: !!options.external, dropRaw: !!options.dropRaw }
+  const anonymized = { at: Date.now(), keyId: p.keyId, scheme: 'remn-pseudonyms-2', external: !!options.external, dropRaw: !!options.dropRaw }
   await write({ format: 'remn-case', version: 2, case: kase, exportedAt: Date.now(), anonymized })
   let n = 0
   let first = true
@@ -106,16 +107,5 @@ export async function anonymizeCaseBundle(file: Blob, sink: Sink, options: Anony
 
 /** Pseudonyms in a text read back as the originals, with the map kept on the cleared machine. */
 export function reidentify(text: string, map: Pick<AnonymizationMap, 'entries'>): string {
-  // the exact pseudonym first (HOST-AB12CD was WS-0042, host-ab12cd was ws-0042), then any case of it
-  const exact = new Map<string, string>()
-  const loose = new Map<string, string>()
-  for (const e of map.entries) {
-    exact.set(e.pseudonym, e.original)
-    if (!loose.has(e.pseudonym.toLowerCase())) loose.set(e.pseudonym.toLowerCase(), e.original)
-  }
-  const keys = [...loose.keys()]
-  if (!keys.length) return text
-  const pattern = `(?<![\\p{L}\\p{N}_])(?:${trieRegex(keys)})(?![\\p{L}\\p{N}_])`
-  const re = new RegExp(pattern, 'giu')
-  return text.replace(re, (m) => exact.get(m) ?? loose.get(m.toLowerCase()) ?? m)
+  return new Reidentifier(map.entries).text(text)
 }

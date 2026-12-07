@@ -5,6 +5,28 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- What goes to a model can carry pseudonyms in place of the organisation's names (Settings → AI:
+  when the model is outside the organisation, which is the default and means Claude Code; always;
+  never). A gateway between the agent and the transport rewrites the question, the tool results,
+  the case settings and the agent's memory on the way out, and translates the answer, the
+  reasoning and the tool calls on the way back, so the tools run on the real case and the analyst
+  reads real names. The key and the map stay in the browser with the case and are left out of
+  case bundles. Each turn is read a second time before it leaves, and is not sent if a name
+  cannot be replaced. The same translation is offered by hand for a text taken to an assistant
+  REMN does not connect to. See docs/ai.md, "Pseudonyms".
+- Pseudonyms keep what names share, in the gateway and in anonymized case bundles: a name is
+  replaced part by part and a part's tail is the same wherever it appears, so one person's
+  account, mailbox and display name (`jdupont`, `jean.dupont@…`, `Dupont, Jean`, `adm_jdupont`),
+  and one company's domains, tenant, NetBIOS name and compound names (`acme-corp.fr`,
+  `acmefr.onmicrosoft.com`, `AcmeVPN`) still read as one. A domain that imitates the organisation
+  (a typo, look-alike characters, an `xn--` name) says which name it imitates instead of staying
+  in clear. Computer names keep what they say of the machine's job (`DC-…`, `SRV-FILE-…`).
+  Telephone numbers, IBANs and the organisation's own internet ranges are replaced, and text in
+  base64 is decoded, rewritten and encoded again. Anonymized bundles are written with scheme
+  `remn-pseudonyms-2`: a passphrase gives other pseudonyms than it did with the first scheme.
+  A domain registered under the organisation's name (`acmegroup.com`) is read as a sister
+  company's, a listed domain is the organisation's, and a listed name of several words is known
+  written joined too.
 - Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
   the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their
   header and read in the event-log import, alone or in an archive or a package. Process

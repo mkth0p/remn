@@ -2,6 +2,7 @@ import { contextWindow, getTransport, type ChatChunk } from './transport'
 import type { Case } from '../db/schema'
 import { useStore } from '../state/store'
 import { sha256Hex } from '../util/export'
+import { pseudonymsOn } from './gateway'
 import { composeSystem, fetchAiMeta } from './meta'
 import { conversationBudget, fitToBudget } from './context'
 import { citationsIn, evidenceBlocks, scanEvidence, SeenSet, type Suspect } from './evidence'
@@ -190,6 +191,8 @@ export async function runAgent(messages: ChatMessage[], kase: Case, opts: AgentO
     await appendLedger(caseId, 'run', (agent.label ?? text).slice(0, 300), {
       model: opts.model || (cfg.transport === 'claude' ? cfg.claudeModel : cfg.model) || undefined,
       transport: cfg.transport,
+      // whether the model was sent pseudonyms in place of the organisation's names (ai/gateway.ts)
+      pseudonyms: pseudonymsOn(cfg),
       mode: opts.mode,
       budget,
       tools: toolNames?.length ?? 0,

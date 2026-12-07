@@ -71,8 +71,9 @@ means:
 - Every analyst who can reach this REMN server and picks Claude Code works through that one
   sign-in, whoever they are.
 - Prompts, tool results (evidence excerpts) and answers leave the server for Anthropic
-  under that account; the REMN server keeps nothing. Not for evidence that may not leave
-  the organisation. Whether that account may be used this way, and on which terms, is for
+  under that account; the REMN server keeps nothing. They leave with pseudonyms in place of
+  the organisation's names unless that is turned off (see Pseudonyms below). Not for
+  evidence that may not leave the organisation in any form. Whether that account may be used this way, and on which terms, is for
   its holder to settle with Anthropic before turning the connector on; REMN does not decide
   it.
 
@@ -91,6 +92,64 @@ connector is on, installed and signed in; it does not name the account or say ho
 signed in), `POST /api/ai/claude/chat` (server-sent events, the same chunks as the Ollama
 proxy), `POST /api/ai/claude/query`; the last two answer 403 while the connector is off.
 The connector is not available in the Docker image.
+
+## Pseudonyms
+
+What goes to a model can carry pseudonyms in place of the organisation's names, so a model that is
+not cleared for the case never holds the client's name, its people, its machines or its addresses,
+and still reads a coherent investigation. Settings → AI turns it on: when the model is outside
+the organisation (the default: Claude Code), always, or never.
+
+The gateway (`frontend/src/ai/gateway.ts`) sits between the agent loop and the transport, so
+every path to a model goes through it: the AI analyst, "ask", "explain", rule drafting, the
+review's narratives, triage and summary.
+
+- **Out.** The question, every earlier message, every tool result, the arguments of earlier tool
+  calls, the case settings and the agent's working memory are rewritten by the engine of the
+  anonymized case bundle (`frontend/src/data/anonymize`, [storage.md](storage.md#anonymized-case-bundles)
+  lists what is replaced and how the forms of one name stay linked). JSON is read string by
+  string, as the strings they are: a name behind an escape (`"\njdupont"`) is a name.
+- **Back.** The answer and the reasoning are translated as they stream, a pseudonym cut between
+  two pieces included; the arguments of each tool call are translated before the tool runs. The
+  tools therefore run on the real case, the citations are checked against the real rows, and
+  the conversation, the proposals and the ledger hold real names. An address or a subnet the
+  model built from pseudonyms (`10.44.7.0/24` from two of its hosts), a SID with another RID,
+  a new address at a known domain are computed back too.
+- **Where the names come from.** The case settings, the values of the identity fields of the case
+  (computers, accounts, domains, sender domains: 5,000 of each), and every text on its way out,
+  read first for the fields and shapes that name someone. A name learnt later is replaced from
+  then on, in the earlier messages of the conversation too.
+- **The second reading.** Before a turn leaves, what is about to be sent is read again with a
+  separate pattern for any name the case holds. One found is replaced; if it cannot be, the turn
+  is not sent and the page says so. Settings shows what the last turn did, and the
+  organisation's names it left inside longer words.
+- **The vault.** The key and what each pseudonym stands for are kept in this browser with the
+  case (kv `ai-vault-<case>`), so a name keeps its pseudonym across turns and sessions. The
+  vault is not part of a case bundle and is deleted with the case. Another browser, or the same
+  case imported again, has another key.
+- **What the model is told.** One paragraph with the system message says how to read the
+  notation (what each prefix is, that a tail is one name wherever it appears, what `--`,
+  `-lookalike-` and `-form-` mean) and to use the pseudonyms as written. It names nothing of the case.
+- **Options.** Internet addresses and outside domains are kept by default, since the model's
+  knowledge of them is part of its use; they can be replaced too (the model then cannot tell a
+  known service from an unknown host). The organisation's names can be replaced inside any longer
+  word. Each case has a list of words that must never leave (the client's name as people write
+  it, its domains, projects, sites, people no field names). A domain in the list is one of the
+  organisation's; a name of several words is also known written joined (`acme-industries`,
+  `acmeindustries`), so a case with no evidence yet knows the client from the list alone.
+- **By hand.** Settings → AI → "a text for an assistant outside REMN" does the same translation
+  on a pasted text with the case's key, and reads the pasted answer back. Nothing is sent. It
+  says so when neither the case nor the list names a domain of the organisation, since it then
+  cannot tell the organisation's accounts and computers from anyone else's.
+
+Limits. The replacement works from the names the case holds: a person named only in free text,
+whom no field, mailbox or setting names, is not known to be a name until it is listed. The
+organisation's internet addresses are replaced only when the case settings give its ranges.
+Times are not shifted. Compressed or encrypted content inside the evidence is not read. A
+pseudonymized case still shows its shape (how many machines, which software, when), and
+writing style in mail bodies stays: this hides who the client is from a reader of the
+conversation, it does not make the evidence anonymous in the legal sense. The AI ledger records
+for each run whether pseudonyms were on.
 
 ## The agent
 

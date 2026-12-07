@@ -234,6 +234,8 @@ def compose_system(mode: str, context: dict) -> str:
     steps = context.get("steps")
     if isinstance(steps, dict) and steps.get("budget"):
         extra.append(f"Step budget: {steps.get('used', 0)} of {steps['budget']} tool rounds used. Keep a round for your answer.")
+    if context.get("pseudonyms"):
+        extra.append("Pseudonyms: " + str(context["pseudonyms"])[:3000])
     if context.get("memory"):
         extra.append("Working memory kept by REMN (your plan and hypotheses so far):\n" + str(context["memory"])[:6000])
     omitted = context.get("omitted")
