@@ -3,7 +3,33 @@ import { caseForm, inForm, type MappingEntry, type Pseudonymizer } from './pseud
 
 const WORD_TYPES = new Set(['user', 'host', 'label', 'person', 'term', 'id', 'lookalike', 'form'])
 const BASE64 = /(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/]{24,}={0,2}(?![A-Za-z0-9+/=])/g
+/** a hyphen as a model may write it back: escaped for Markdown, or a typographic one */
+const HYPHEN = '(?:\\\\?[-\u2010-\u2013\u2212])'
+const ODD_HYPHEN = /\\-|[\u2010-\u2013\u2212]/g
+const SHAPED = /(?<![\p{L}\p{N}_-])(?:user|host|org|name|term|id)-[0-9a-f]{6,64}(?:-(?:lookalike|form)-[0-9a-f]{2,8})?(?![\p{L}\p{N}_])/giu
+
+/**
+ * What is written as a pseudonym is (user-4be2c1, org-3fa9c2-lookalike-7c) in a text: after a
+ * reading back, the ones no map knows, which a model made up or cut short.
+ */
+export function pseudonymShaped(text: string): string[] {
+  if (text.length < 9) return []
+  SHAPED.lastIndex = 0
+  return [...new Set([...text.matchAll(SHAPED)].map((m) => m[0].toLowerCase()))]
+}
+
 const alnum = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch)
+
+/**
+ * A case's pseudonyms for a text written outside a turn (a report's summary, a note): its names,
+ * which are read back, and its numbers (an address, a SID), which are only pointed out, since a
+ * pseudonymized one looks like a real one and such a text may hold both.
+ */
+export interface WrittenReader {
+  names: Reidentifier
+  /** pseudonym to what it stands for */
+  numbers: Map<string, string>
+}
 
 /**
  * Pseudonyms read back as what they stand for, from what was replaced (a bundle's map, or a case's
@@ -19,6 +45,8 @@ export class Reidentifier {
   private sidBases = new Map<string, string>()
   private pattern: RegExp | null = null
   readonly size: number
+  /** how many names this reader put back so far */
+  hits = 0
 
   constructor(
     entries: Iterable<MappingEntry>,
@@ -48,8 +76,8 @@ export class Reidentifier {
 
   private build(): RegExp {
     const parts: string[] = []
-    const words = trieRegex(this.words.keys())
-    if (words) parts.push(`(?<w>(?:--)?(?:${words})(?:--)?)`)
+    const words = trieRegex(this.words.keys(), false, HYPHEN)
+    if (words) parts.push(`(?<w>(?:${HYPHEN}{2})?(?:${words})(?:${HYPHEN}{2})?)`)
     parts.push(`(?<sid>(?<![\\p{L}\\p{N}_])S-1-5-21-(?<base>\\d+-\\d+-\\d+)(?<rid>-\\d+)?(?![\\d-]))`)
     if (this.p) parts.push(`(?<ip4>(?<![\\p{L}\\p{N}_.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![\\p{N}_]|\\.\\d))`)
     const exact = trieRegex(this.loose.keys())
@@ -77,12 +105,14 @@ export class Reidentifier {
       const at = args[args.length - 3] as number
       if (g.w !== undefined) {
         // `--` is the mark of what was written against the name, only where something is
-        const lead = m.startsWith('--')
-        const trail = m.endsWith('--') && m.length > 4
-        const core = m.slice(lead ? 2 : 0, trail ? m.length - 2 : m.length)
+        const plain = m.replace(ODD_HYPHEN, '-')
+        const lead = plain.startsWith('--')
+        const trail = plain.endsWith('--') && plain.length > 4
+        const core = plain.slice(lead ? 2 : 0, trail ? plain.length - 2 : plain.length)
         const w = this.words.get(core.toLowerCase())
         if (!w) return m
         const original = w.exact.get(core) ?? inForm(caseForm(core), w.first.toLowerCase())
+        this.hits++
         return (lead && !alnum(str[at - 1]) ? '--' : '') + original + (trail && !alnum(str[at + m.length]) ? '--' : '')
       }
       if (g.sid !== undefined) {

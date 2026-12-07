@@ -10,7 +10,24 @@ export interface EntityRef {
 }
 
 export type View =
-  'home' | 'dashboard' | 'evidence' | 'events' | 'mails' | 'findings' | 'stories' | 'graph' | 'timeline' | 'iocs' | 'ai' | 'review' | 'case' | 'questions' | 'report' | 'rules' | 'settings'
+  | 'home'
+  | 'dashboard'
+  | 'evidence'
+  | 'events'
+  | 'mails'
+  | 'findings'
+  | 'stories'
+  | 'graph'
+  | 'timeline'
+  | 'iocs'
+  | 'ai'
+  | 'anonymization'
+  | 'review'
+  | 'case'
+  | 'questions'
+  | 'report'
+  | 'rules'
+  | 'settings'
 
 export interface ConsoleLine {
   id: number
@@ -111,7 +128,7 @@ interface State {
   }
   setAiConfig: (patch: Partial<State['aiConfig']>) => void
   /** what the pseudonym gateway did on the last turn sent to a model */
-  aiShield: { names: number; inside: [string, number][]; caught: number; at: number } | null
+  aiShield: { names: number; inside: [string, number][]; caught: number; unread?: string[]; at: number } | null
   setAiShield: (s: State['aiShield']) => void
   aiStatus: { reachable: boolean | null; error?: string; models?: number; checkedAt: number }
   setAiStatus: (s: State['aiStatus']) => void

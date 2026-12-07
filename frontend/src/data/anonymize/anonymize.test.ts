@@ -5,7 +5,7 @@ import { anonymizeCaseBundle, reidentify, type AnonymizeBundleOptions } from './
 import { Anonymizer } from './engine'
 import { editDistance, orgNames, punycodeToUnicode, resembles, skeleton } from './lookalike'
 import { compressV6, expandV6, Pseudonymizer } from './pseudonyms'
-import { Reidentifier, StreamReidentifier } from './reverse'
+import { pseudonymShaped, Reidentifier, StreamReidentifier } from './reverse'
 
 vi.mock('../../state/store', () => ({ toast: vi.fn(), useStore: { getState: () => ({ setCurrentCase: vi.fn(), bumpRules: vi.fn() }) } }))
 
@@ -436,7 +436,7 @@ describe('what names share is kept', () => {
     const a = make({})
     expect(a.text('subtotal TotalBytes total.fr TOTAL\\x totalfr')).toMatch(/^subtotal Org-[0-9a-f]{6}--Bytes org-[0-9a-f]{6}\.fr ORG-[0-9A-F]{6}\\x org-[0-9a-f]{6}--fr$/)
     expect([...a.inside.keys()]).toEqual(['subtotal'])
-    expect(a.leftovers('subtotal').inside).toEqual(['total'])
+    expect(a.leftovers('subtotal').inside).toEqual(['subtotal'])
     expect(make({ strictNames: true }).text('subtotal')).toMatch(/^sub--org-[0-9a-f]{6}$/)
     expect(make({ terms: ['total'] }).text('subtotal')).toMatch(/^sub--term-[0-9a-f]{6}$/)
   })
@@ -532,6 +532,36 @@ describe('reading pseudonyms back', () => {
       for (let i = 0; i < sent.length; i += size) out += s.push(sent.slice(i, i + size))
       expect(out + s.flush(), `pieces of ${size}`).toBe(real)
     }
+  })
+})
+
+describe('what a model writes back', () => {
+  it('reads a pseudonym written with a typographic or an escaped hyphen, glue included', async () => {
+    const { a, back } = await learnt()
+    const token = a.text('jdupont')
+    expect(token).toMatch(/^j--user-[0-9a-f]{6}$/)
+    for (const hyphen of ['‐', '‑', '–', '−', '\\-']) expect(back().text(`(${token.replace(/-/g, hyphen)})`), hyphen).toBe('(jdupont)')
+    // a dash that is punctuation stays one
+    const host = a.text('PAR-DC01')
+    expect(back().text(`${token} – then ${host}—done`)).toBe('jdupont – then PAR-DC01—done')
+  })
+
+  it('tells what is shaped as a pseudonym from what is not', () => {
+    expect(pseudonymShaped('user-4be2c1, Org-3FA9C2-lookalike-7c and term-aa11bb-form-0d; host-12ab, user-guide, id-card, org-chart, name-4be2c1x')).toEqual([
+      'user-4be2c1',
+      'org-3fa9c2-lookalike-7c',
+      'term-aa11bb-form-0d',
+    ])
+    expect(pseudonymShaped('x'.repeat(40_000) + ' user-' + 'a'.repeat(40_000))).toEqual([])
+  })
+
+  it('leaves in clear the words said to be no names, inside the organisation domains excepted', async () => {
+    const { a } = await learnt({ keep: ['Corp', 'beta'] })
+    expect(a.text('BETA site')).toBe('BETA site')
+    expect(a.text('vpn.beta-industries.com')).toMatch(/^vpn\.org-[0-9a-f]{6}-org-[0-9a-f]{6}\.com$/)
+    a.setKeep([])
+    a.learn('events', { targetDomain: 'BETA' })
+    expect(a.text('BETA site')).toMatch(/^ORG-[0-9A-F]{6} site$/)
   })
 })
 

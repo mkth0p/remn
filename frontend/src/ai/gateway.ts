@@ -17,7 +17,7 @@
  */
 import { Anonymizer, type AnonymizerState } from '../data/anonymize/engine'
 import { Pseudonymizer, type MappingEntry, type WordType } from '../data/anonymize/pseudonyms'
-import { Reidentifier, StreamReidentifier } from '../data/anonymize/reverse'
+import { pseudonymShaped, Reidentifier, StreamReidentifier, type WrittenReader } from '../data/anonymize/reverse'
 import { getSource } from '../data/source'
 import { getDb, type Case } from '../db/schema'
 import { useStore } from '../state/store'
@@ -55,9 +55,31 @@ interface VaultRecord {
   types: Record<string, WordType>
   entries: MappingEntry[]
   terms: string[]
+  /** words the analyst said are no names: left in clear */
+  keep?: string[]
   /** the names learnt so far (data/anonymize/engine.ts) */
   names?: Partial<AnonymizerState>
+  /** the last turns sent, in figures (no text) */
+  log?: TurnRecord[]
 }
+
+/** One turn sent to a model, in figures: what the Anonymization page lists. */
+export interface TurnRecord {
+  at: number
+  /** messages and characters sent */
+  messages: number
+  chars: number
+  /** names replaced in the case so far */
+  names: number
+  /** names the second reading found and replaced */
+  caught: number
+  /** the organisation's names left inside longer words, with how often */
+  inside: [string, number][]
+  /** what the answer wrote as a pseudonym and no map knows */
+  unread: string[]
+}
+const LOG_MAX = 40
+const SENT_MAX = 20_000
 
 export interface ShieldStats {
   /** names replaced so far in this case */
@@ -66,6 +88,8 @@ export interface ShieldStats {
   inside: [string, number][]
   /** names the second reading found and replaced in the last turn */
   caught: number
+  /** what the last answer wrote as a pseudonym and no map knows (made up, or cut short) */
+  unread?: string[]
   at: number
 }
 
@@ -86,6 +110,23 @@ export async function loadTerms(caseId: number): Promise<string[]> {
   return rec?.terms ?? []
 }
 
+const WORD_ENTRIES = new Set<string>(['user', 'host', 'label', 'person', 'term', 'id', 'lookalike', 'form'])
+
+/**
+ * A case's pseudonyms read back in a text written or pasted outside a turn (the report's summary, a
+ * note), or null when the case has none. Only the names are read: a pseudonymized address, SID or
+ * number cannot be told from a real one in a text that may hold both.
+ */
+export async function vaultReader(caseId: number): Promise<WrittenReader | null> {
+  const rec = (await getDb().kv.get(vaultKey(caseId)))?.value as VaultRecord | undefined
+  const entries = rec?.entries ?? []
+  if (!entries.length) return null
+  // an address or a SID that is also a real one of the case is not pointed out
+  const real = new Set(entries.map((e) => e.original.toLowerCase()))
+  const numbers = new Map(entries.filter((e) => (e.type === 'ip' || e.type === 'sid') && !real.has(e.pseudonym.toLowerCase())).map((e) => [e.pseudonym.toLowerCase(), e.original]))
+  return { names: new Reidentifier(entries.filter((e) => WORD_ENTRIES.has(e.type))), numbers }
+}
+
 /** One case's names, its key and what was replaced so far. */
 export class Shield {
   private learnt = new Set<string>()
@@ -93,7 +134,12 @@ export class Shield {
   private reader: Reidentifier | null = null
   private readerSize = -1
   private savedSize = -1
+  private pending = false
   terms: string[] = []
+  keep: string[] = []
+  log: TurnRecord[] = []
+  /** the last turn as it left, kept in memory only: what the Anonymization page shows beside the real text */
+  lastSent: { role: string; real: string; sent: string }[] = []
   stats: ShieldStats = { names: 0, inside: [], caught: 0, at: 0 }
 
   private constructor(
@@ -109,9 +155,11 @@ export class Shield {
     const key = rec?.key?.length === 32 ? Uint8Array.from(rec.key) : crypto.getRandomValues(new Uint8Array(32))
     const p = await Pseudonymizer.create(key)
     if (rec) p.restore(rec.entries ?? [], rec.types ?? {})
-    const a = new Anonymizer(p, { ...options, keepRuleIds: false, terms: rec?.terms ?? [] })
+    const a = new Anonymizer(p, { ...options, keepRuleIds: false, terms: rec?.terms ?? [], keep: rec?.keep ?? [] })
     const shield = new Shield(p, a, kase?.id ?? null, key)
     shield.terms = rec?.terms ?? []
+    shield.keep = rec?.keep ?? []
+    shield.log = rec?.log ?? []
     // a name learnt before is a name still, whether or not this session meets the field that told it
     if (rec?.names) a.load(rec.names)
     if (kase) await shield.prime(kase)
@@ -142,6 +190,46 @@ export class Shield {
     this.a.addTerms(this.terms)
     this.memo.clear()
     await this.save(true)
+  }
+
+  /** The words left in clear from now on (a common word, a town, a product the case took for a name). */
+  async setKeep(words: string[]): Promise<void> {
+    this.keep = [...new Set(words.map((t) => t.trim().toLowerCase()).filter((t) => t.length >= 2))]
+    this.a.setKeep(this.keep)
+    // a word taken off the list is a name again where the case tells it
+    this.a.addTerms(this.terms)
+    this.learnt.clear()
+    this.memo.clear()
+    await this.save(true)
+  }
+
+  /** One turn as it left: its figures for the log, and its texts for this page only. */
+  sent(messages: { role: string; real: string; sent: string }[]): void {
+    this.lastSent = messages.map((m) => ({ role: m.role, real: m.real.slice(0, SENT_MAX), sent: m.sent.slice(0, SENT_MAX) }))
+    this.log = [
+      ...this.log.slice(-(LOG_MAX - 1)),
+      {
+        at: Date.now(),
+        messages: messages.length,
+        chars: messages.reduce((n, m) => n + m.sent.length, 0),
+        names: this.p.used.size,
+        caught: this.stats.caught,
+        inside: this.stats.inside.slice(0, 12),
+        unread: [],
+      },
+    ]
+    this.pending = true
+  }
+
+  /** What an answer, read back, still writes as a pseudonym: counted with the turn it answers. */
+  unread(text: string): void {
+    const found = pseudonymShaped(text)
+    if (!found.length) return
+    const all = [...new Set([...(this.stats.unread ?? []), ...found])].slice(0, 50)
+    this.stats = { ...this.stats, unread: all }
+    const last = this.log[this.log.length - 1]
+    if (last) last.unread = all
+    this.pending = true
   }
 
   /** Read a text on its way out for the names it tells: a record's fields when it holds JSON, and shapes anywhere. */
@@ -242,9 +330,19 @@ export class Shield {
 
   async save(force = false): Promise<void> {
     const size = this.p.used.size + this.a.size
-    if (this.caseId == null || (!force && this.savedSize === size)) return
+    if (this.caseId == null || (!force && !this.pending && this.savedSize === size)) return
     this.savedSize = size
-    const value: VaultRecord = { version: 1, key: [...this.key], types: Object.fromEntries(this.p.types), entries: [...this.p.used.values()], terms: this.terms, names: this.a.snapshot() }
+    this.pending = false
+    const value: VaultRecord = {
+      version: 1,
+      key: [...this.key],
+      types: Object.fromEntries(this.p.types),
+      entries: [...this.p.used.values()],
+      terms: this.terms,
+      keep: this.keep,
+      names: this.a.snapshot(),
+      log: this.log,
+    }
     await getDb().kv.put({ key: vaultKey(this.caseId), value })
   }
 }
@@ -372,6 +470,7 @@ export function outbound(shield: Shield, p: ChatTurnParams): ChatTurnParams {
   // one text per place a name could be: the second reading runs on what is sent
   const checked = shield.verify([...contents.map((text) => ({ text })), { text: JSON.stringify(context), json: true }, ...calls.map((c) => ({ text: c ? JSON.stringify(c) : '', json: true }))])
   const n = contents.length
+  shield.sent(p.messages.map((m, i) => ({ role: m.role, real: m.content || '', sent: checked[i] })))
   return {
     ...p,
     messages: p.messages.map((m, i) => ({ ...m, content: checked[i], thinking: undefined, tool_calls: calls[i] ? (JSON.parse(checked[n + 1 + i]) as typeof m.tool_calls) : undefined })),
@@ -410,7 +509,10 @@ export class PseudonymTransport implements AiTransport {
       const t = thinking.flush()
       if (t) onChunk({ type: 'thinking', content: t })
       const c = text.flush()
-      if (c) onChunk({ type: 'token', content: c })
+      if (c) {
+        shield.unread(c)
+        onChunk({ type: 'token', content: c })
+      }
     }
     try {
       await this.inner.chatTurn(
@@ -418,7 +520,10 @@ export class PseudonymTransport implements AiTransport {
         (c) => {
           if (c.type === 'token') {
             const out = text.push(c.content)
-            if (out) onChunk({ type: 'token', content: out })
+            if (out) {
+              shield.unread(out)
+              onChunk({ type: 'token', content: out })
+            }
           } else if (c.type === 'thinking') {
             const out = thinking.push(c.content)
             if (out) onChunk({ type: 'thinking', content: out })
@@ -434,6 +539,7 @@ export class PseudonymTransport implements AiTransport {
       )
     } finally {
       drain()
+      useStore.getState().setAiShield(shield.stats)
       void shield.save().catch(() => undefined)
     }
   }

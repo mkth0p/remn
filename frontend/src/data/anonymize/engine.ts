@@ -22,6 +22,8 @@ export interface AnonymizeOptions {
   external?: boolean
   /** words that must not leave in any form: the client's name, project names, sites, people */
   terms?: string[]
+  /** words the analyst says are no names: left in clear wherever they stand alone (a town, a product, a common word a domain is made of) */
+  keep?: string[]
   /** leave out the raw event XML, mail HTML and full mail headers rather than rewriting them */
   dropRaw?: boolean
   /** replace the organisation's names inside any longer word too (a short name inside a common word is otherwise left: "total" in "subtotal") */
@@ -280,7 +282,7 @@ function ibanValid(text: string): boolean {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 
 /** A trie as one regular expression: thousands of names stay fast to scan for (an alternation of them is not). */
-export function trieRegex(words: Iterable<string>, dotDefanged = false): string {
+export function trieRegex(words: Iterable<string>, dotDefanged = false, hyphen?: string): string {
   type Node = { end?: boolean; next: Map<string, Node> }
   const root: Node = { next: new Map() }
   let any = false
@@ -296,7 +298,7 @@ export function trieRegex(words: Iterable<string>, dotDefanged = false): string 
     n.end = true
   }
   if (!any) return ''
-  const atom = (ch: string) => (dotDefanged && ch === '.' ? '(?:\\.|\\[\\.\\])' : escapeRe(ch))
+  const atom = (ch: string) => (dotDefanged && ch === '.' ? '(?:\\.|\\[\\.\\])' : hyphen && ch === '-' ? hyphen : escapeRe(ch))
   const walk = (n: Node): string => {
     const alts = [...n.next.entries()].map(([ch, c]) => atom(ch) + walk(c))
     if (!alts.length) return ''
@@ -363,6 +365,7 @@ export class Anonymizer {
   /** parts of people's and accounts' names, and the first letters of the parts written beside each */
   private nameParts = new Set<string>()
   private siblings = new Map<string, Set<string>>()
+  private kept = new Set<string>()
   private emailCandidates = new Set<string>()
   /** LABEL\\user met before LABEL was known as the organisation's */
   private accountCandidates: [string, string][] = []
@@ -384,6 +387,7 @@ export class Anonymizer {
     readonly p: Pseudonymizer,
     readonly options: AnonymizeOptions = {},
   ) {
+    this.kept = new Set((options.keep ?? []).map(norm))
     for (const t of options.terms ?? []) this.addTerm(t)
   }
 
@@ -392,6 +396,7 @@ export class Anonymizer {
   // -------------------------------------------------------------------------------------------
   private addWord(raw: string, type: WordType): void {
     const w = norm(raw)
+    if (this.kept.has(w)) return
     if (w.length < 3 || /^[\d\s.,:;_-]+$/.test(w) || WELL_KNOWN.has(w) || /^(dwm|umfd)-\d+$/.test(w)) return
     if (type === 'host' && GENERIC_LABELS.has(w)) return
     const had = this.words.get(w)
@@ -403,7 +408,7 @@ export class Anonymizer {
     }
     // Hélène is also written Helene: one name, one token (the tail is the folded word's)
     const plain = fold(w)
-    if (plain !== w && plain.length >= 3 && !this.words.has(plain)) this.words.set(plain, type)
+    if (plain !== w && plain.length >= 3 && !this.words.has(plain) && !this.kept.has(plain)) this.words.set(plain, type)
   }
 
   private dirty(): void {
@@ -434,7 +439,7 @@ export class Anonymizer {
   }
 
   load(state: Partial<AnonymizerState>): void {
-    for (const [w, t] of state.words ?? []) if (!this.words.has(w)) this.words.set(w, t)
+    for (const [w, t] of state.words ?? []) if (!this.words.has(w) && !this.kept.has(w)) this.words.set(w, t)
     for (const d of state.domains ?? []) this.internalDomains.add(d)
     for (const d of state.external ?? []) this.externalDomains.add(d)
     for (const [w, t] of state.lookalikes ?? []) this.lookalikes.set(w, t)
@@ -448,6 +453,16 @@ export class Anonymizer {
   /** How many names the first pass holds. */
   get size(): number {
     return this.words.size + this.internalDomains.size + this.guids.size
+  }
+
+  /** The words left in clear from now on: none of them is a name any more, and a word taken off the list can be learnt again. */
+  setKeep(words: string[]): void {
+    this.kept = new Set(words.map(norm))
+    for (const w of this.kept) {
+      this.words.delete(w)
+      this.listed.delete(w)
+    }
+    this.dirty()
   }
 
   /** Words of the analyst's that must not leave in any form, added after the first ones. */
@@ -868,6 +883,7 @@ export class Anonymizer {
 
   /** what a word is read as: what it was first replaced as, else what the first pass learnt */
   private typeOf(n: string): WordType | undefined {
+    if (this.kept.has(n)) return undefined
     return this.p.types.get(n) ?? this.words.get(n)
   }
 
@@ -1162,7 +1178,13 @@ export class Anonymizer {
       const g = args[args.length - 1] as Record<string, string | undefined>
       const n = norm(m)
       if (g.org !== undefined) {
-        found.inside.push(m)
+        // the whole word the name stands in: what the analyst lists to have it replaced
+        const str = args[args.length - 2] as string
+        let i = args[args.length - 3] as number
+        let j = i + m.length
+        while (i > 0 && j - i < 64 && (isLetter(str[i - 1]) || isDigit(str[i - 1]))) i--
+        while (j < str.length && j - i < 64 && (isLetter(str[j]) || isDigit(str[j]))) j++
+        found.inside.push(str.slice(i, j))
         return fix && this.options.strictNames ? this.atom(this.listed.has(n) ? 'term' : 'label', m) : m
       }
       if (g.word !== undefined && this.typeOf(n) === 'person' && !/^\p{Lu}/u.test(m) && !/[\s,]/.test(n)) return m

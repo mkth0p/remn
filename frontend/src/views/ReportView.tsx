@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { saveReportSettings, type ClientReport, type ReportSettings } from '../data/review'
 import { buildIncidents } from '../rules/incidents'
 import { toast, useStore } from '../state/store'
@@ -6,6 +6,9 @@ import { downloadBlob } from '../util/export'
 import { buildReportDocx, DOCX_MIME } from '../data/reportDocx'
 import { buildReportHtml, evidencePeriod, impactInventory, ruleAuthors, spineStartingPoint, type ReportData } from '../data/reportHtml'
 import { draftExecutiveSummary } from '../data/reportSummary'
+import { readBackReport } from '../data/reportReadBack'
+import type { WrittenReader } from '../data/anonymize/reverse'
+import { vaultReader } from '../ai/gateway'
 import { buildCampaignGraph } from '../data/chainGraph'
 import { saveReportIssue, type ReportIssue } from '../data/reportPreflight'
 import { measuredOn } from '../data/ruleMeasures'
@@ -68,6 +71,20 @@ export function ReportView() {
   const [previewAt] = useState(() => Date.now())
   const measureSources = useStore((s) => s.meta?.measures)
   const [busy, setBusy] = useState(false)
+  // the case's pseudonyms, to read back any that stand in a written text; read again after each turn sent to a model
+  const [pseudonyms, setPseudonyms] = useState<WrittenReader | null>(null)
+  const shieldAt = useStore((s) => s.aiShield?.at)
+  const caseId = kase?.id
+  useEffect(() => {
+    let dead = false
+    if (caseId != null)
+      vaultReader(caseId)
+        .then((r) => !dead && setPseudonyms(r))
+        .catch(() => undefined)
+    return () => {
+      dead = true
+    }
+  }, [caseId, shieldAt])
   const { questions, selection, printedStories, graphs, claims } = useReportContents({
     kase,
     settings,
@@ -93,6 +110,7 @@ export function ReportView() {
     evidence,
     rulesState,
     issue,
+    pseudonyms: readBackReport({ summary, reviews, findings: selection.findings, timeline: notes, stories: printedStories.stories, questions, relationships }, pseudonyms),
   })
   /** The stories read again from the case as it is now; the page reloads what it prints once they are. */
   const rebuildStories = async () => {
@@ -127,7 +145,7 @@ export function ReportView() {
   }
 
   // the report made now (download, print, a tab, Word), or at a given time (the preview, drawn during render)
-  const reportData = (generatedAt?: number): ReportData => ({
+  const rawReportData = (generatedAt?: number): ReportData => ({
     kase,
     generatedAt,
     settings,
@@ -180,6 +198,8 @@ export function ReportView() {
     scope,
     ruleAuthors: ruleAuthors(ruleMap.values()),
   })
+  // every written text of the report in the case's real names, wherever a pseudonym was left or pasted
+  const reportData = (generatedAt?: number): ReportData => readBackReport(rawReportData(generatedAt), pseudonyms).data
   const html = (generatedAt?: number) => buildReportHtml(reportData(generatedAt))
   /** a change to the client part of the report settings, kept with the case and its bundle */
   const patchClient = (patch: Partial<ClientReport>) => patchSettings({ client: { ...settings.client, ...patch } })

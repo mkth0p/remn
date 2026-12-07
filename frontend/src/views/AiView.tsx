@@ -194,7 +194,7 @@ export function AiView() {
                 : aiCfg.transport === 'claude'
                   ? "Claude Code: the REMN server runs the claude command line on its machine; prompts, tool results (evidence excerpts) and answers go to Anthropic under that machine's Claude account. The server keeps nothing."
                   : 'Server proxy: prompts and tool results transit through the REMN server to its Ollama (nothing is persisted there).'}{' '}
-            {pseudonymsOn(aiCfg) ? "The organisation's names leave as pseudonyms and are read back here (Settings → AI). " : ''}
+            {pseudonymsOn(aiCfg) ? "The organisation's names leave as pseudonyms and are read back here (Anonymization page). " : ''}
             The agent reads the case and proposes; only you change it, from the inbox.
           </div>
         </div>
@@ -205,7 +205,7 @@ export function AiView() {
             </Badge>
             <Badge sev="info">{label.where.replace(/https?:\/\//, '')}</Badge>
             {pseudonymsOn(aiCfg) && (
-              <span title="What goes to the model carries pseudonyms in place of the organisation's names; answers are read back in real names here (Settings → AI).">
+              <span title="What goes to the model carries pseudonyms in place of the organisation's names; answers are read back in real names here (see the Anonymization page).">
                 <Badge sev="ok">pseudonyms{shieldStats ? ` · ${shieldStats.names.toLocaleString('en-US')} names` : ''}</Badge>
               </span>
             )}

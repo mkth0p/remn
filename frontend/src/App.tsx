@@ -18,6 +18,7 @@ import { DEFAULT_DETECTION_LEVEL, type DetectionLevel } from './data/detectionLe
 import { DetectionLevelPicker } from './components/DetectionLevelPicker'
 import {
   IconAi,
+  IconShield,
   IconDashboard,
   IconEvents,
   IconEvidence,
@@ -69,6 +70,7 @@ const GraphView = page(() => import('./views/GraphView'), 'GraphView')
 const TimelineView = page(() => import('./views/TimelineView'), 'TimelineView')
 const IocsView = page(() => import('./views/IocsView'), 'IocsView')
 const AiView = page(() => import('./views/AiView'), 'AiView')
+const AnonymizationView = page(() => import('./views/AnonymizationView'), 'AnonymizationView')
 const ReportView = page(() => import('./views/ReportView'), 'ReportView')
 const CaseView = page(() => import('./views/CaseView'), 'CaseView')
 const QuestionsView = page(() => import('./views/QuestionsView'), 'QuestionsView')
@@ -91,6 +93,7 @@ const NAV: { id: View; label: string; icon: React.ComponentType; count?: 'events
   { id: 'rules', label: 'Rules', icon: IconRules },
   { id: 'iocs', label: 'Indicators', icon: IconIoc, count: 'iocs' },
   { id: 'ai', label: 'AI analyst', icon: IconAi, section: 'assist' },
+  { id: 'anonymization', label: 'Anonymization', icon: IconShield },
   { id: 'review', label: 'Review', icon: IconCheck },
   { id: 'case', label: 'Case notes', icon: IconFile },
   { id: 'questions', label: 'Questions', icon: IconQuestion },
@@ -592,6 +595,7 @@ export default function App() {
             {view === 'rules' && <RulesView />}
             {view === 'iocs' && <IocsView />}
             {view === 'ai' && <AiView />}
+            {view === 'anonymization' && <AnonymizationView key={kase?.id} />}
             {view === 'review' && <ReviewView />}
             {view === 'case' && <CaseView />}
             {view === 'questions' && <QuestionsView key={kase?.id} />}

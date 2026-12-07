@@ -715,6 +715,11 @@ const en = {
     unsupported: (k: number) => `${k} finding(s) whose rows are not all in the case`,
     textsUnsupported: (k: number) => `${k} text(s) naming values their rows do not hold`,
     claimsOk: (k: number, texts: number) => `${k} finding(s) and ${texts} text(s) read back against their rows`,
+    pseudonyms: 'The report names what the case names, not pseudonyms',
+    pseudonymsBad: (tokens: string[], more: number) => `written as a pseudonym and unknown to this case: ${tokens.join(', ')}${more > 0 ? ` and ${more} more` : ''}`,
+    pseudonymsOk: (k: number) => `${k} pseudonym(s) in the written texts were read back as the names they stand for`,
+    pseudonymNumbers: (pairs: [string, string][], more: number) =>
+      `written in a text and a pseudonym in this case: ${pairs.map(([p, o]) => `${p} (for ${o})`).join(', ')}${more > 0 ? ` and ${more} more` : ''}; read the text back on the Anonymization page`,
   },
 
   /** what a story build could not read (data/stories.ts storyCoverageWarnings), with its caps */
@@ -1569,6 +1574,11 @@ const fr: ReportText = {
     unsupported: (k: number) => `${k} ${p(k, 'détection dont les lignes ne sont', 'détections dont les lignes ne sont')} pas toutes dans le dossier`,
     textsUnsupported: (k: number) => `${k} ${p(k, 'texte citant', 'textes citant')} des valeurs absentes de leurs lignes`,
     claimsOk: (k: number, texts: number) => `${k} ${p(k, 'détection', 'détections')} et ${texts} ${p(texts, 'texte', 'textes')} relus par rapport à leurs lignes`,
+    pseudonyms: 'Le rapport nomme ce que le dossier nomme, non des pseudonymes',
+    pseudonymsBad: (tokens: string[], more: number) => `écrit comme un pseudonyme et inconnu de ce dossier : ${tokens.join(', ')}${more > 0 ? ` et ${more} de plus` : ''}`,
+    pseudonymsOk: (k: number) => `${k} ${p(k, 'pseudonyme relu', 'pseudonymes relus')} dans les textes rédigés, sous le nom qu'il désigne`,
+    pseudonymNumbers: (pairs: [string, string][], more: number) =>
+      `écrit dans un texte et pseudonyme dans ce dossier : ${pairs.map(([x, o]) => `${x} (pour ${o})`).join(', ')}${more > 0 ? ` et ${more} de plus` : ''} ; relire le texte depuis la page Anonymisation`,
   },
 
   storyCut: {

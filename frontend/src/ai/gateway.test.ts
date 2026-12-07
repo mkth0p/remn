@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CASE_KV_KEYS, defaultSettings, deleteCaseData, RemnDB, setDb, type Case } from '../db/schema'
 import { useStore } from '../state/store'
 import { wrapEvidence } from './evidence'
-import { outbound, PseudonymTransport, pseudonymsOn, regions, resetShields, rewriteJson, shieldFor } from './gateway'
+import { outbound, PseudonymTransport, pseudonymsOn, regions, resetShields, rewriteJson, shieldFor, vaultReader } from './gateway'
 import { composeSystem, type AiMeta } from './meta'
 import type { AiTransport, ChatChunk, ChatTurnParams } from './transport'
 
@@ -243,6 +243,69 @@ describe('pseudonym gateway', () => {
     expect((inner.asked[0].context.facets as { targetUser: string[] }).targetUser[1]).toBe('Administrator')
     expect(res.query).toEqual({ targetUser: 'jdupont', ip: '10.20.30.41' })
     expect(res.raw).toBe('{"targetUser":"jdupont"}')
+  })
+
+  it('reads back a pseudonym the model wrote with another hyphen or escaped, and lists what it made up', async () => {
+    const inner = new Echo()
+    inner.reply = (p) => {
+      const row = JSON.parse(/\n(\{.*\})\n/s.exec(p.messages[2].content)![1]).rows[0]
+      const user = String(row.targetUser)
+      const odd = user.replace(/-/g, '‑')
+      const escaped = user.replace(/-/g, '\\-')
+      return [{ type: 'token', content: `**${odd}** and ${escaped} worked with user-0000aa and host-12ab.` }]
+    }
+    const got = await run(new PseudonymTransport(inner), turn())
+    expect(got.text).toBe('**jdupont** and jdupont worked with user-0000aa and host-12ab.')
+    // what no map knows is listed with the turn; a token cut short is not taken for one
+    expect(useStore.getState().aiShield?.unread).toEqual(['user-0000aa'])
+    const shield = await shieldFor(kase)
+    expect(shield.log).toHaveLength(1)
+    expect(shield.log[0]).toMatchObject({ messages: 3, caught: 0, unread: ['user-0000aa'] })
+    expect(shield.lastSent[0].real).toBe('What did jdupont do on PAR-DC01?')
+    expect(shield.lastSent[0].sent).not.toMatch(SECRET)
+    // the figures of the turn stay with the case; its texts do not
+    await shield.save()
+    const stored = JSON.stringify((await db.kv.get('ai-vault-1'))!.value)
+    expect(stored).toContain('"unread":["user-0000aa"]')
+    expect(stored).not.toContain('What did')
+  })
+
+  it('leaves in clear a word the analyst says is no name, and hides it again when taken off the list', async () => {
+    const shield = await shieldFor(kase)
+    const text = 'Corp network of acme-corp.fr; the account jdupont is in Paris.'
+    shield.learn(text)
+    for (const account of ['jdupont', 'paris']) shield.a.learnField('targetuser', account)
+    shield.a.finish()
+    expect(shield.out(text)).not.toMatch(/paris|jdupont|acme/i)
+    await shield.setKeep(['Paris'])
+    const kept = shield.out(text)
+    expect(kept).toContain('is in Paris.')
+    expect(kept).not.toMatch(/jdupont|acme/i)
+    // a later session keeps the list
+    resetShields()
+    const again = await shieldFor(kase)
+    expect(again.keep).toEqual(['paris'])
+    again.a.learnField('targetuser', 'paris')
+    again.a.finish()
+    expect(again.out(text)).toBe(kept)
+    await again.setKeep([])
+    again.a.learnField('targetuser', 'paris')
+    again.a.finish()
+    expect(again.out(text)).not.toMatch(/paris/i)
+  })
+
+  it('reads only names back in a text written outside a turn', async () => {
+    expect(await vaultReader(1)).toBeNull()
+    const shield = await shieldFor(kase)
+    const sent = outbound(shield, turn())
+    await shield.save(true)
+    const row = JSON.parse(/\n(\{.*\})\n/s.exec(sent.messages[2].content)![1]).rows[0]
+    const reader = (await vaultReader(1))!
+    expect(reader.names.text(`${row.targetUser} on ${String(row.computer).split('.')[0]}`)).toBe('jdupont on PAR-DC01')
+    // an address written as one may be a real one: it is left as it is, and known as a pseudonym of this case
+    expect(reader.names.text(`from ${row.ipAddress} and 10.20.30.41`)).toBe(`from ${row.ipAddress} and 10.20.30.41`)
+    expect(reader.numbers.get(row.ipAddress)).toBe('10.20.30.41')
+    expect(reader.numbers.has('10.20.30.41')).toBe(false)
   })
 
   it('reads JSON string by string and the rest as text', () => {
