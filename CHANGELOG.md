@@ -5,6 +5,16 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- A new Anonymization page holds what was in Settings → AI for pseudonyms and shows how the
+  replacement went: what the case knows, every name replaced and what it became, the last turns
+  in figures (what the second reading caught, names left inside longer words, what an answer
+  wrote that could not be read back), and the last turn as it left beside what it was. Two
+  lists correct it from there: the words that never leave, and the words that are no names and
+  stay in clear. Every text a report prints is read once more for the case's pseudonyms, which
+  are replaced by the names they stand for, whether a model drafted the text or it was pasted
+  from an assistant outside REMN; a new preflight check stays open when a text holds a
+  pseudonym the case does not know, or an address that is one of its pseudonyms. A pseudonym a
+  model writes back with typographic or escaped hyphens is read back too.
 - What goes to a model can carry pseudonyms in place of the organisation's names (Settings → AI:
   when the model is outside the organisation, which is the default and means Claude Code; always;
   never). A gateway between the agent and the transport rewrites the question, the tool results,

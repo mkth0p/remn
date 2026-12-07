@@ -372,6 +372,16 @@ the inbox, where every change the agent proposes waits to be accepted (one by on
 or all at once), rejected, or undone after acceptance; the hypothesis board; and the AI
 ledger with a check of its hash chain. Past investigations are listed on the left.
 
+## Anonymization
+
+The Anonymization page holds, for the open case, what is chosen for what goes to a model
+(pseudonyms when the model is outside the organisation, always or never; whether internet
+indicators are replaced too) and how it went: what the case knows of the organisation, every
+name replaced and what it became, the last turns in figures, the last turn as it left beside
+what it was, and a box that rewrites a pasted text and reads a pasted answer back. Two lists
+correct the replacement: the words that never leave and the words that are no names. See
+[Pseudonyms](ai.md#pseudonyms).
+
 ## Review
 
 The Review page is where a case gets cleared. It walks the analyst through every attack
@@ -448,7 +458,7 @@ page may call print on it.
 Before it is issued, the Report page runs a preflight: the rules ran on every file,
 every file was read completely and has a verified digest, every item has a decision, the
 decisions taken from the model's proposals were checked, every confirmed item is
-printed, and what the report says holds against the rows it cites. The report is a draft, and its cover says so, until each check passes or is
+printed, what the report says holds against the rows it cites, and, when a pseudonym was met in a written text, the report names what the case names (docs/ai.md, "Pseudonyms"). The report is a draft, and its cover says so, until each check passes or is
 waived with a reason; "issue as final" then prints it as final with the time, and the
 waivers appear in "Where it stops". A new open check (evidence added, a rule run that
 failed) returns it to draft.

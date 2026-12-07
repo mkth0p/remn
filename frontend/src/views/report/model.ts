@@ -27,6 +27,7 @@ export function reportFigures({
   evidence,
   rulesState,
   issue,
+  pseudonyms,
 }: {
   settings: ReportSettings
   findings: Finding[]
@@ -38,6 +39,7 @@ export function reportFigures({
   notes: CaseNote[]
   evidence: Evidence[]
   rulesState: PreflightInput['rules']
+  pseudonyms?: PreflightInput['pseudonyms']
   issue: ReportIssue
 }) {
   const shown = selection.findings
@@ -69,7 +71,7 @@ export function reportFigures({
     }),
     ...(claims?.texts ?? []).filter((t) => t.check.status === 'unsupported').map((t) => ({ what: t.what, status: t.check.status, reasons: t.check.reasons })),
   ]
-  const preflight = { evidence, rules: rulesState, undecided, aiDecided: aiDecided(findings), unprintedConfirmed: hiddenConfirmed.length + hiddenStories, claims: claimSummary }
+  const preflight = { evidence, rules: rulesState, undecided, aiDecided: aiDecided(findings), unprintedConfirmed: hiddenConfirmed.length + hiddenStories, claims: claimSummary, pseudonyms }
   const checks = preflightChecks(preflight)
   const status = issueStatus(checks, issue)
   // the page lists the checks in English; the report prints what is open in its own language

@@ -26,6 +26,8 @@ export interface PreflightInput {
   unprintedConfirmed: number
   /** the printed claims read back against their rows (data/claims.ts); left out while the check runs */
   claims?: { checked: number; unsupported: number; contradicted: number; texts: number; textsUnsupported: number }
+  /** the report's written texts read for pseudonyms (data/reportReadBack.ts): how many names were put back, and what no map knows */
+  pseudonyms?: { restored: number; unread: string[]; numbers?: [string, string][] }
 }
 
 /** The checks, labelled in the words of a report's language (the interface reads them in English). */
@@ -48,7 +50,19 @@ export function preflightChecks(p: PreflightInput, t: ReportText = EN): Prefligh
     { id: 'ai', label: w.ai, ok: !p.aiDecided, detail: p.aiDecided ? w.aiBad(p.aiDecided) : w.aiOk },
     { id: 'printed', label: w.printed, ok: !p.unprintedConfirmed, detail: p.unprintedConfirmed ? w.printedBad(p.unprintedConfirmed) : w.printedOk },
     claimsCheck(p.claims, t),
+    // listed only when a pseudonym was met: a case that never used them has nothing to check
+    ...pseudonymsCheck(p.pseudonyms, t),
   ]
+}
+
+function pseudonymsCheck(p: PreflightInput['pseudonyms'], t: ReportText): PreflightCheck[] {
+  const w = t.preflight
+  const numbers = p?.numbers ?? []
+  if (!p || !(p.restored || p.unread.length || numbers.length)) return []
+  const problems = [p.unread.length ? w.pseudonymsBad(p.unread.slice(0, 5), p.unread.length - 5) : '', numbers.length ? w.pseudonymNumbers(numbers.slice(0, 3), numbers.length - 3) : ''].filter(
+    Boolean,
+  )
+  return [{ id: 'pseudonyms', label: w.pseudonyms, ok: !problems.length, detail: problems.length ? problems.join('; ') : w.pseudonymsOk(p.restored) }]
 }
 
 function claimsCheck(c: PreflightInput['claims'], t: ReportText): PreflightCheck {
