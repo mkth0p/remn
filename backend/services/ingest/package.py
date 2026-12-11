@@ -826,6 +826,8 @@ class PackageSource:
                     parse_name = (
                         f"dhcp/{member.name}"
                         if sniffed == "dhcp"
+                        else f"iis/{member.name}"
+                        if sniffed == "iis"
                         else member.name
                         if collection.category(member.name) or sniffed
                         else f"WdSupportLogs/{member.name}"
@@ -914,6 +916,11 @@ class PackageSource:
                             f"Defender engine log: {notes.get('defenderScanned', 0):,} lines read, "
                             f"{notes['defenderKept']:,} kept: those naming a detection, threat, quarantine, remediation, "
                             f"exclusion or protection change, with the lines either side that qualify them"
+                        )
+                    if notes.get("iisSpacedPaths"):
+                        said.append(
+                            f"{notes['iisSpacedPaths']:,} request(s) have a path with spaces in it, written by IIS as it came; "
+                            "the path was read as everything between the columns before it and those after it"
                         )
                     if truncated:
                         said.append(f"kept the first {truncated:,} lines; the file is longer than that")

@@ -132,6 +132,7 @@ JSONL/NDJSON are supported under these directory names or matching file stems:
 | Registry | native hive keys/values; service and Run/RunOnce configurations |
 | Forensics Collection Summary.csv | collection summary |
 | dhcp, or `DhcpSrvLog-*.log` / `DhcpV6SrvLog-*.log` | DHCP server audit log: one observation per line, the lease's address, host name and MAC; also recognised by its header when renamed |
+| a `W3SVC*` folder, or `u_ex*.log` / `ex*.log` | IIS log in the W3C extended format: one event per request, in UTC; also recognised by its `#Software` or `#Fields` header when renamed |
 
 Column matching ignores capitalization, spaces and punctuation. Aliases include
 `ComputerName`/`HostName`, `PID`/`ProcessId`/`OwningProcess`,
@@ -149,6 +150,18 @@ Other XML schemas/actions produce an explicit parser error.
 A DHCP audit log's lines carry the server's local date and time without its zone. They are
 kept as written (`data.Date`, `data.Time`) and the observation has no time: REMN does not guess
 a zone. The stories read its leases (events 10 and 11) to attribute an address to a host.
+
+An IIS log is read by the columns its last `#Fields` line names. Each request is an event at its
+`date` and `time`, which IIS writes in UTC: the client address is `ipAddress`, the server's address
+and port `destinationIp` and `destinationPort`, the method `operation`, the path `path`, the query
+`query`, the path and query together `url`, the account `user`, the status `status` and
+`subStatus`, and every column under its own name in `data` (`data.cs(User-Agent)`). IIS writes a
+URI stem as it came, so a path with spaces in it has more values than the header has names: the
+path is then read between the columns before it and those after it, and the member says how many
+requests were read that way. The two `collection-iis-nemesiis-*` rules look for the request shape
+of CVE-2026-142748 in these events. The host of the requests is the one the package names: a
+proxy or load balancer in front of the site is the client every request comes from, and the
+real client addresses are in its own logs.
 
 Text encoding is determined from the bytes, not from a byte order mark. Several
 Windows Defender support logs are UTF-16 with nothing declaring it; read as UTF-8

@@ -1,0 +1,61 @@
+id: collection-iis-nemesiis-success
+title: NemesIIS exploit request answered with 200 (CVE-2026-142748)
+description: >-
+  An IIS log records a request shaped like the NemesIIS exploit (CVE-2026-142748): a path that climbs out of the
+  site with "/.../" segments to a built-in page of the .NET Framework under Windows\WinSxS (aspnet_webadmin), or
+  that carries the VB.NET the exploit has the ASP.NET compiler build ("Shared Sub New", "#Const P=1"), and the
+  server answered 200. The code in the request ran in the IIS worker process (w3wp.exe) with the application
+  pool's rights. Read the code in the path for what it did: reading the machine key (MachineKeySection,
+  ValidationKey, DecryptionKey, s_autogenKeys) means ViewState and authentication cookies can be forged even after
+  the .NET Framework update of 8 December 2026, so the keys have to be rotated once the server is clean. Look on
+  the host for what the worker started (vbc.exe, cmd.exe, powershell.exe) and wrote (Temporary ASP.NET Files,
+  C:\Windows\Temp\o_*.txt, .aspx files in the site). A 404 or 400 does not always mean it failed: see
+  collection-iis-nemesiis-attempt.
+source: events
+severity: critical
+confidence: high
+attack: [T1190, T1505.003, T1552.001]
+tags: [nemesiis, iis, aspnet]
+entities: [computer, destinationIp, ipAddress, operation, url, status]
+falsepositives:
+  - a scanner or a red team checking the server with the public proof of concept, which also runs code
+references:
+  - https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/
+  - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+  - https://www.tenable.com/blog/cve-2026-142748-nemesiis-faq-remote-code-execution-in-microsoft-iis-asp-net-framework
+where:
+  artifactType: iis
+  status: 200
+  any_of:
+    - url|contains_all: ['winsxs', 'aspnet_webadmin']
+    - url|contains_all: ['shared+sub+new', 'sub+r(__ctrl)']
+    - url|contains_all: ['shared sub new', 'sub r(__ctrl)']
+---
+id: collection-iis-nemesiis-attempt
+title: NemesIIS exploit attempt (CVE-2026-142748)
+description: >-
+  An IIS log records a request shaped like the NemesIIS exploit (CVE-2026-142748): a path that climbs out of the
+  site with "/.../" segments to a built-in page of the .NET Framework under Windows\WinSxS (aspnet_webadmin), or
+  that carries the VB.NET the exploit has the ASP.NET compiler build, answered with something other than 200. An
+  attacker cycles through the WinSxS folder of each .NET build until one exists, so a run of 404s is the search
+  and the request answered 200 is collection-iis-nemesiis-success. A 400 or a 404 on every build is likely a
+  failed attempt, but the code has run in cases where IIS logged 500: check the host for vbc.exe or a shell
+  started by w3wp.exe around the request, and whether the .NET Framework update of 8 December 2026 is installed.
+source: events
+severity: high
+confidence: high
+attack: [T1190, T1595.002]
+tags: [nemesiis, iis, aspnet]
+entities: [computer, destinationIp, ipAddress, operation, status]
+falsepositives:
+  - vulnerability scanners and red teams testing for the flaw
+references:
+  - https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/
+  - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+where:
+  artifactType: iis
+  status|ne: 200
+  any_of:
+    - url|contains_all: ['winsxs', 'aspnet_webadmin']
+    - url|contains_all: ['shared+sub+new', 'sub+r(__ctrl)']
+    - url|contains_all: ['shared sub new', 'sub r(__ctrl)']

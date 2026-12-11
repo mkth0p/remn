@@ -5,6 +5,13 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- IIS logs in the W3C extended format (`u_ex*.log`, a `W3SVC*` folder, or any log with the IIS
+  `#Software` or `#Fields` header) are read in a package or on their own: one event per request,
+  in UTC, with the client, the server, the method, the path and query, the status and every other
+  column. A path with spaces in it, which IIS writes as it came, is read between the columns either
+  side. Two rules look for the NemesIIS exploit (CVE-2026-142748) in them: a request to the .NET
+  Framework's pages under WinSxS, or carrying the VB.NET the exploit compiles, answered 200
+  (critical) or otherwise (high).
 - A new Anonymization page holds what was in Settings → AI for pseudonyms and shows how the
   replacement went: what the case knows, every name replaced and what it became, the last turns
   in figures (what the second reading caught, names left inside longer words, what an answer
