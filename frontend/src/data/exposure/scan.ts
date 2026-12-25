@@ -7,12 +7,34 @@ import { countPersonalData, findPersonalData, hashCorrespondents, type PersonalD
 /** messages read at once */
 const AT_ONCE = 8
 
-/** The text of a page of HTML: enough to look for values in, with block ends as line ends. */
+const LINE_ENDS = new Set(['br', '/p', '/div', '/tr', '/li', '/h1', '/h2', '/h3', '/h4', '/h5', '/h6'])
+const UNSEEN = new Set(['style', 'script', 'head'])
+
+/**
+ * The text of a page of HTML: enough to look for values in, with block ends as line ends. Read
+ * forward once: a mail can open a hundred thousand tags and close none.
+ */
 export function htmlText(html: string): string {
-  return html
-    .replace(/<(style|script|head)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<(?:br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]*>/g, ' ')
+  // ASCII only: a few letters change length in lower case, which would shift every index
+  const lower = html.replace(/[A-Z]+/g, (x) => x.toLowerCase())
+  const unclosed = new Set<string>()
+  let out = ''
+  let at = 0
+  for (;;) {
+    const open = html.indexOf('<', at)
+    let close = open < 0 ? -1 : html.indexOf('>', open)
+    if (close < 0) break
+    const name = /^\/?[a-z0-9]{0,10}/.exec(lower.slice(open + 1, open + 12))![0]
+    if (UNSEEN.has(name) && !unclosed.has(name)) {
+      const end = lower.indexOf(`</${name}`, close)
+      const past = end < 0 ? -1 : html.indexOf('>', end)
+      if (past < 0) unclosed.add(name)
+      else close = past
+    }
+    out += html.slice(at, open) + (LINE_ENDS.has(name) ? '\n' : ' ')
+    at = close + 1
+  }
+  return (out + html.slice(at))
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&#(\d{1,6});/g, (_, n: string) => (Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : ' '))
     .replace(/&amp;/gi, '&')

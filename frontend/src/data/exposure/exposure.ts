@@ -288,7 +288,7 @@ export function buildExposure(x: ExposureInput): Exposure {
     m.subject ??= extra.subject ?? null
     m.from ??= extra.from ?? null
     m.folder ??= extra.folder ?? null
-    if (!m.attachments.length && extra.attachments) m.attachments = extra.attachments.split('; ').map((s) => s.replace(/\s+\(\d+b\)$/, ''))
+    if (!m.attachments.length && extra.attachments) m.attachments = extra.attachments.split('; ').map((s) => s.replace(/ \(\d{1,15}b\)$/, '').trimEnd())
     if (!m.ways.includes(e.way)) m.ways.push(e.way)
     m.established ||= ESTABLISHED.has(e.way)
     m.first = min(m.first, e.ts)

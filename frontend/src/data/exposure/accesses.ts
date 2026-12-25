@@ -73,7 +73,18 @@ const json = (v: unknown): unknown => {
   }
 }
 const isTrue = (v: unknown) => text(v).toLowerCase() === 'true'
-const addressesIn = (v: string) => [...new Set((v.match(/[^\s"'<>;,:[\]()]+@[^\s"'<>;,:[\]()]+/g) ?? []).map((a) => a.toLowerCase()))]
+const isAddress = (word: string) => {
+  const at = word.indexOf('@', 1)
+  return at > 0 && at < word.length - 1
+}
+const addressesIn = (v: string) => [
+  ...new Set(
+    v
+      .split(/[\s"'<>;,:[\]()]/)
+      .filter(isAddress)
+      .map((a) => a.toLowerCase()),
+  ),
+]
 
 /** A name a message is held by: ids are compared without case or surrounding space. */
 export const idKey = (id: string) => id.trim().toLowerCase()

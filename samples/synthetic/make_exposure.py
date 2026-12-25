@@ -62,9 +62,25 @@ def mails() -> list[Mail]:
     m: list[Mail] = [
         ("rib", "Inbox", at(-6, 9), "paul@fournisseur.example", "Nouveau RIB", "Voici notre IBAN : FR14 2004 1010 0505 0001 3M02 606", []),
         ("payslip", "Inbox", at(-5, 9), "rh@contoso.example", "Votre bulletin de paie", f"NIR {nir('1850578006084')}\nSalaire net : voir la piece jointe.", []),
-        ("sick", "Inbox", at(-5, 10), "marc@contoso.example", "Absence", "Bonjour, je joins mon arrêt de travail.", [("arret.jpg", b"\xff\xd8\xff\xe0" + b"\0" * 64)]),
+        (
+            "sick",
+            "Inbox",
+            at(-5, 10),
+            "marc@contoso.example",
+            "Absence",
+            "Bonjour, je joins mon arrêt de travail.",
+            [("arret.jpg", b"\xff\xd8\xff\xe0" + b"\0" * 64)],
+        ),
         ("lunch", "Inbox", at(-4, 9), "marc@contoso.example", "Lunch?", "Friday at noon?", []),
-        ("staff", "Inbox", at(-3, 9), "rh@contoso.example", "Liste du personnel", "Ci-joint.", [("staff.csv", f"nom;nir\nA;{nir('2900769123456')}\nB;{nir('1850578006084')}\n".encode())]),
+        (
+            "staff",
+            "Inbox",
+            at(-3, 9),
+            "rh@contoso.example",
+            "Liste du personnel",
+            "Ci-joint.",
+            [("staff.csv", f"nom;nir\nA;{nir('2900769123456')}\nB;{nir('1850578006084')}\n".encode())],
+        ),
         ("phone", "Inbox", at(-3, 10), "lea@client.example", "Contact", "Mon numéro : 06 12 34 56 78", []),
         ("plan", "Inbox", at(-2, 9), "bob@contoso.example", "Q4 plan", "The plan is on the share.", []),
         ("draft", "Inbox", at(-1, 9), "bob@contoso.example", "Draft agenda", "See you Monday.", []),
@@ -77,7 +93,10 @@ def mails() -> list[Mail]:
         m.append((f"inv{i}", "Inbox", at(0, 12 + i), "billing@fournisseur.example", f"Your invoice {100 + i}", "né le 12/05/1985" if i == 0 else "Thanks.", []))
     m.append(("news", "Inbox", at(0, 16), "news@letters.example", "Weekly letter", "Nothing personal.", []))
     m.append(("after", "Inbox", at(3, 9), "lea@client.example", "After the rule", "IBAN GB29 NWBK 6016 1331 9268 19", []))
-    m += [(f"old{i}", "Archive", at(-30 - i, 9), "bob@contoso.example", f"Old note {i}", "Mot de passe : Azerty!2024" if i == 0 else "Old.", []) for i in range(12)]
+    m += [
+        (f"old{i}", "Archive", at(-30 - i, 9), "bob@contoso.example", f"Old note {i}", "Mot de passe : Azerty!2024" if i == 0 else "Old.", [])
+        for i in range(12)
+    ]
     return m
 
 
@@ -148,7 +167,15 @@ def audit() -> list[dict[str, Any]]:
 
     for user in (ALICE, BOB):
         for day in (-3, -2, 0, 1, 2):
-            add("MailItemsAccessed", at(day, 8), user, OWNER_IP, OWNER_SESSION, ClientInfoString=OUTLOOK, **bind("Inbox", ["plan", "draft"] if user == ALICE else ["bobs"]))
+            add(
+                "MailItemsAccessed",
+                at(day, 8),
+                user,
+                OWNER_IP,
+                OWNER_SESSION,
+                ClientInfoString=OUTLOOK,
+                **bind("Inbox", ["plan", "draft"] if user == ALICE else ["bobs"]),
+            )
     sign_in(at(0, 9), ALICE)
     add("MailItemsAccessed", at(0, 9.05), ALICE, ATTACKER_IP, ATTACKER_SESSION, ClientInfoString=OWA, **bind("Inbox", ["rib", "payslip", "sick"]))
     # the same message fetched again in another folder view is still one message
@@ -165,12 +192,28 @@ def audit() -> list[dict[str, Any]]:
         Item={"Id": "LgAAAAF", "ParentFolder": {"Id": "LgAAAAF", "Name": "Finance", "Path": "Not Available"}},
     )
     for key, subject in (("fraud1", "RE: Nouveau RIB"), ("fraud2", "Urgent payment")):
-        add("Send", at(0, 9.67), ALICE, ATTACKER_IP, ATTACKER_SESSION, ClientInfoString=OWA, Item={"InternetMessageId": mid(key), "Subject": subject, "ParentFolder": {"Path": "\\Drafts"}})
+        add(
+            "Send",
+            at(0, 9.67),
+            ALICE,
+            ATTACKER_IP,
+            ATTACKER_SESSION,
+            ClientInfoString=OWA,
+            Item={"InternetMessageId": mid(key), "Subject": subject, "ParentFolder": {"Path": "\\Drafts"}},
+        )
     moved = [{"InternetMessageId": mid("phone"), "Subject": "Contact", "ParentFolder": {"Path": "\\Inbox"}}]
     add("MoveToDeletedItems", at(0, 9.7), ALICE, ATTACKER_IP, ATTACKER_SESSION, ClientInfoString=OWA, AffectedItems=moved, Folder={"Path": "\\Inbox"})
     rule = [{"Name": "Name", "Value": "."}, {"Name": "ForwardTo", "Value": DROP}, {"Name": "SubjectContainsWords", "Value": "invoice"}]
     add("New-InboxRule", at(0, 9.83), ALICE, ATTACKER_IP, ATTACKER_SESSION, Parameters=rule, ObjectId="contoso\\alice\\.")
-    add("MailItemsAccessed", at(0, 10.5), ALICE, OWNER_IP, OWNER_SESSION, ClientInfoString=OUTLOOK, **(bind("Archive", ["old1"]) | {"OperationProperties": access("Bind", True)}))
+    add(
+        "MailItemsAccessed",
+        at(0, 10.5),
+        ALICE,
+        OWNER_IP,
+        OWNER_SESSION,
+        ClientInfoString=OUTLOOK,
+        **(bind("Archive", ["old1"]) | {"OperationProperties": access("Bind", True)}),
+    )
     sign_in(at(0, 11), BOB)
     sign_in(at(0, 11.17), CAROL)
     add("Remove-InboxRule", at(1, 9), ALICE, OWNER_IP, OWNER_SESSION, Parameters=[{"Name": "Identity", "Value": "."}, {"Name": "Name", "Value": "."}])
@@ -183,8 +226,34 @@ def trace() -> str:
     w.writerow(["Received", "SenderAddress", "RecipientAddress", "Subject", "Status", "FromIP", "ToIP", "Size", "MessageId", "MessageTraceId"])
     for i in range(3):
         when = at(0, 12 + i).strftime("%Y-%m-%dT%H:%M:%S")
-        w.writerow([when, "billing@fournisseur.example", ALICE, f"Your invoice {100 + i}", "Delivered", "192.0.2.4", "", 5000, mid(f"inv{i}"), uuid.uuid5(_NS, f"t{i}")])
-        w.writerow([when, "billing@fournisseur.example", DROP, f"Your invoice {100 + i}", "Delivered", "192.0.2.4", "192.0.2.9", 5000, mid(f"inv{i}"), uuid.uuid5(_NS, f"t{i}")])
+        w.writerow(
+            [
+                when,
+                "billing@fournisseur.example",
+                ALICE,
+                f"Your invoice {100 + i}",
+                "Delivered",
+                "192.0.2.4",
+                "",
+                5000,
+                mid(f"inv{i}"),
+                uuid.uuid5(_NS, f"t{i}"),
+            ]
+        )
+        w.writerow(
+            [
+                when,
+                "billing@fournisseur.example",
+                DROP,
+                f"Your invoice {100 + i}",
+                "Delivered",
+                "192.0.2.4",
+                "192.0.2.9",
+                5000,
+                mid(f"inv{i}"),
+                uuid.uuid5(_NS, f"t{i}"),
+            ]
+        )
     w.writerow([at(0, 17).strftime("%Y-%m-%dT%H:%M:%S"), "x@client.example", DROP, "invoice?", "Failed", "", "", 100, mid("refused"), uuid.uuid5(_NS, "t9")])
     return buf.getvalue()
 

@@ -71,7 +71,16 @@ def test_text_of_each_kind(name, data, expected):
     assert T.attachment_text(name, data) == (expected, False)
 
 
-@pytest.mark.parametrize(("name", "data"), [("scan.jpg", b"\xff\xd8\xff\xe0" + b"\0" * 50), ("old.doc", b"\xd0\xcf\x11\xe0" * 9), ("broken.docx", b"PK\x03\x04junk"), ("blank.pdf", pdf(" ")), ("empty.txt", b"")])
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        ("scan.jpg", b"\xff\xd8\xff\xe0" + b"\0" * 50),
+        ("old.doc", b"\xd0\xcf\x11\xe0" * 9),
+        ("broken.docx", b"PK\x03\x04junk"),
+        ("blank.pdf", pdf(" ")),
+        ("empty.txt", b""),
+    ],
+)
 def test_a_file_without_readable_text_gives_none(name, data):
     assert T.attachment_text(name, data) is None
 

@@ -71,7 +71,7 @@ const en: ExposureWords = {
     forwarded: "The message trace shows it delivered to the address the attacker's forward names.",
     synced: "Its folder was synchronised to the attacker's client. The record names the folder, not its messages; Microsoft advises treating all of them as read.",
     handled: 'The attacker moved, changed or deleted it. The record does not say it was opened.',
-    'in-forward-period': 'It arrived while a forward set by the attacker stood, and no record says whether it was sent on.',
+    'in-forward-period': 'It arrived while a forward set by the attacker stood. Unless the message trace names it as well, no record says whether it was sent on.',
   },
   category: {
     'national-id': 'French social security numbers',
@@ -98,7 +98,7 @@ const en: ExposureWords = {
       case 'throttled':
         return `A record says Exchange was limiting the recording of reads on this mailbox. Reads may be missing from ${f.ts(l.from)} to ${f.ts(l.to)}. ${l.attackerPresent ? 'The attacker had reached the account by then: what they read in that period is unknown.' : "The attacker's known activity falls outside that period."}`
       case 'no-records':
-        return `The evidence holds no record of reads for this mailbox${l.elsewhere ? ', although it does for others: recording may be off for it, or the export left it out' : ': the export may lack the MailItemsAccessed operation, or the tenant did not record it'}. ${l.from != null ? `The attacker was active on the account from ${f.ts(l.from)} to ${f.ts(l.to)}; whether` : 'Whether'} they read mail is unknown.`
+        return `The evidence holds no record of reads for this mailbox${l.elsewhere ? ', although it does for others: recording may be off for it, or the export left it out' : ': the export may lack the MailItemsAccessed operation, or the tenant did not record it'}. ${l.from != null ? `The attacker was active on the account ${l.from === l.to ? `on ${f.ts(l.from)}` : `from ${f.ts(l.from)} to ${f.ts(l.to)}`}; whether` : 'Whether'} they read mail is unknown.`
       case 'starts-late':
         return `Reads are recorded from ${f.ts(l.first)}, but the attacker was active from ${f.ts(l.attacker)}: what they read before is unknown.`
       case 'ends-early':
@@ -112,7 +112,7 @@ const en: ExposureWords = {
       case 'ids-not-kept':
         return `The attacker's records name ${n(l.messages, 'more message')} whose identifiers were not kept: they are not in the list.`
       case 'items-unnamed':
-        return `The attacker's records list ${n(l.items, 'item')} without a message identifier (a draft or a calendar item, for example): which ${l.items === 1 ? 'one it is' : 'ones they are'} is unknown.`
+        return `The attacker's records list ${n(l.items, 'item')} without a message identifier (a draft or a calendar item, for example): the records do not say which.`
       case 'synced-offline':
         return `The attacker's client synchronised ${l.folders.join(', ')}${l.last != null ? ` (last ${at(l.last)})` : ''}. A synchronised copy is read offline, which leaves no record.`
       case 'folder-not-held':
@@ -214,7 +214,7 @@ const fr: ExposureWords = {
     forwarded: "Le suivi des messages le montre remis à l'adresse que nomme le transfert de l'attaquant.",
     synced: "Son dossier a été synchronisé sur le client de l'attaquant. L'enregistrement nomme le dossier, pas ses messages ; Microsoft conseille de les considérer tous comme lus.",
     handled: "L'attaquant l'a déplacé, modifié ou supprimé. L'enregistrement ne dit pas qu'il a été ouvert.",
-    'in-forward-period': "Il est arrivé pendant un transfert mis en place par l'attaquant, et aucun enregistrement ne dit s'il a été transmis.",
+    'in-forward-period': "Il est arrivé pendant un transfert mis en place par l'attaquant. Sauf si le suivi des messages le nomme aussi, aucun enregistrement ne dit s'il a été transmis.",
   },
   category: {
     'national-id': 'Numéros de sécurité sociale français',
@@ -241,7 +241,7 @@ const fr: ExposureWords = {
       case 'throttled':
         return `Un enregistrement indique qu'Exchange limitait l'enregistrement des lectures de cette boîte. Des lectures peuvent manquer du ${f.ts(l.from)} au ${f.ts(l.to)}. ${l.attackerPresent ? "L'attaquant avait déjà atteint le compte : ce qu'il a lu pendant cette période est inconnu." : "L'activité connue de l'attaquant est en dehors de cette période."}`
       case 'no-records':
-        return `Les preuves ne contiennent aucun enregistrement de lecture pour cette boîte${l.elsewhere ? ", alors qu'elles en contiennent pour d'autres : l'enregistrement peut y être désactivé, ou l'export l'a laissée de côté" : " : l'opération MailItemsAccessed peut manquer à l'export, ou l'organisation ne l'enregistrait pas"}. ${l.from != null ? `L'attaquant a été actif sur le compte du ${f.ts(l.from)} au ${f.ts(l.to)} ; on ne sait pas s'il` : "On ne sait pas si l'attaquant"} a lu des messages.`
+        return `Les preuves ne contiennent aucun enregistrement de lecture pour cette boîte${l.elsewhere ? ", alors qu'elles en contiennent pour d'autres : l'enregistrement peut y être désactivé, ou l'export l'a laissée de côté" : " : l'opération MailItemsAccessed peut manquer à l'export, ou l'organisation ne l'enregistrait pas"}. ${l.from != null ? `L'attaquant a été actif sur le compte ${l.from === l.to ? `le ${f.ts(l.from)}` : `du ${f.ts(l.from)} au ${f.ts(l.to)}`} ; on ne sait pas s'il` : "On ne sait pas si l'attaquant"} a lu des messages.`
       case 'starts-late':
         return `Les lectures sont enregistrées à partir du ${f.ts(l.first)}, mais l'attaquant était actif dès le ${f.ts(l.attacker)} : ce qu'il a lu avant est inconnu.`
       case 'ends-early':

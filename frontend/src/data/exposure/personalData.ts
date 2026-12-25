@@ -155,7 +155,6 @@ export const fold = (s: string) =>
 const near = (words: RegExp) => (around: () => string) => words.test(around())
 const cardWords = near(/\b(carte|card|cb|visa|mastercard|amex|cvv|cvc|expir)/)
 const nirWords = near(/securite sociale|\bnir\b|\bn[°o]? ?secu|\binsee\b|immatriculation/)
-const TITLE = '(?:n[°ºo]\\.?|num[ée]ro|number|no\\.?|#)?'
 
 const FINDERS: Finder[] = [
   {
@@ -233,10 +232,7 @@ const FINDERS: Finder[] = [
   },
   {
     id: 'identity-document',
-    re: new RegExp(
-      `(?:passe?port|carte (?:nationale )?d['’]identit[ée]|\\bCNI|identity card|id card|titre de s[ée]jour|residence permit|permis de conduire|driv(?:ing|er['’]?s) licen[cs]e)[ \\u00a0]{0,3}${TITLE}[ \\u00a0]{0,3}(?:is|est|:|=)?[ \\u00a0]{0,3}([A-Z0-9]{7,12})(?![A-Za-z0-9])`,
-      'gi',
-    ),
+    re: /(?:passe?port|carte (?:nationale )?d['’]identit[ée]|\bCNI|identity card|id card|titre de s[ée]jour|residence permit|permis de conduire|driv(?:ing|er['’]?s) licen[cs]e)[ \u00a0]{0,3}(?:n[°ºo]\.?|num[ée]ro|number|no\.?|#)?[ \u00a0]{0,3}(?:is|est|:|=)?[ \u00a0]{0,3}([A-Z0-9]{7,12})(?![A-Za-z0-9])/gi,
     value: (m) => (m[1].replace(/\D/g, '').length >= 5 ? `doc${m[1].toUpperCase()}` : null),
   },
   {
@@ -291,7 +287,7 @@ const FINDERS: Finder[] = [
     id: 'password',
     re: /(?:mot de passe|mdp|password|passwd|pwd|passcode|passwort|contrase[ñn]a)(?: (?:provisoire|temporaire|wifi|initial|temporary))?[ \u00a0]{0,3}(?::|=| est | is )[ \u00a0]{0,3}["'«]?([^\s"'<>«»]{5,64})/gi,
     // a sentence about passwords ("password: required") and a link are not one
-    value: (m) => (/^https?:|^(?:required|expired|oubli|forgot|perdu|\*+$|\.+$|x+$)/i.test(m[1]) || !/[\d\W_]/.test(m[1].replace(/[.,;:!?)]+$/, '')) ? null : m[1]),
+    value: (m) => (/^https?:|^(?:required|expired|oubli|forgot|perdu|\*+$|\.+$|x+$)/i.test(m[1]) || !/[\d_]|[^\w.,;:!?)]|[.,;:!?)][^.,;:!?)]/.test(m[1]) ? null : m[1]),
   },
 ]
 

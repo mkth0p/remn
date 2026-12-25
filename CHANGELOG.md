@@ -5,6 +5,15 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- A new Mailbox exposure page answers what an attacker reached in a Microsoft 365 mailbox. Once the
+  analyst has said which addresses and sessions are the attacker's, it lists the messages opened,
+  sent, synchronised, moved or forwarded with the records behind each, keeps what a record
+  establishes apart from what it only makes possible, and says where throttling, missing records or
+  a cut export leave the answer unknown. It counts the personal data in those messages by category,
+  attached PDF, Office and text files included, without keeping any value, and fills in a draft
+  article 33 notification. The report gains the section, in English and French. Attachment text is
+  extracted at import, so evidence imported before has to be added again to be counted. Message
+  files in an investigation package now keep their directory as their mail folder.
 - A new Anonymization page holds what was in Settings → AI for pseudonyms and shows how the
   replacement went: what the case knows, every name replaced and what it became, the last turns
   in figures (what the second reading caught, names left inside longer words, what an answer

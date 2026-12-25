@@ -5,7 +5,7 @@
  */
 import { getDb } from '../../db/schema'
 import type { AttackerInput } from './attacker'
-import { ESTABLISHED, WAYS, isOpen, type Exposure, type ExposedMessage, type Limit, type MailboxExposure } from './exposure'
+import { ESTABLISHED, WAYS, type Exposure, type ExposedMessage, type Limit, type MailboxExposure } from './exposure'
 import type { PersonalDataCount } from './personalData'
 import type { ExposureWords, Fmt } from './words'
 
@@ -76,8 +76,8 @@ export type Block = { h: string } | { p: string } | { note: string } | { warn: s
 
 const count = (r: ExposureReport, side: 'established' | 'possible') => r.personal.read[side] + r.personal.notRead[side]
 
-function limitLines(r: ExposureReport, w: ExposureWords, f: Fmt, name: (mailbox: string) => string, only: (l: Limit) => boolean = () => true): string[] {
-  return [...r.limits.filter(only).map((l) => w.limit(l, f)), ...r.mailboxes.flatMap((m) => m.limits.filter(only).map((l) => `${name(m.mailbox)}: ${w.limit(l, f)}`))]
+function limitLines(r: ExposureReport, w: ExposureWords, f: Fmt, name: (mailbox: string) => string): string[] {
+  return [...r.limits.map((l) => w.limit(l, f)), ...r.mailboxes.flatMap((m) => m.limits.map((l) => `${name(m.mailbox)}: ${w.limit(l, f)}`))]
 }
 
 function categoryRows(r: ExposureReport, w: ExposureWords, f: Fmt): string[][] {
@@ -158,7 +158,7 @@ export function article33Draft(r: ExposureReport, stale: boolean, w: ExposureWor
   const rows = categoryRows(r, w, f)
   const data = dataLines(r, w, f)
   // a limit can name the mailbox itself, its folders or the attacker's address: only the mailbox is replaced
-  const open = limitLines(r, w, f, (m) => number.get(m) ?? m, isOpen).map((l) => [...number].reduce((t, [m, n]) => t.split(m).join(n), l))
+  const open = limitLines(r, w, f, (m) => number.get(m) ?? m).map((l) => [...number].reduce((t, [m, n]) => t.split(m).join(n), l))
   const table = (head: string[], body: string[][]) => [`| ${head.map(cell).join(' | ')} |`, `|${head.map(() => ' --- |').join('')}`, ...body.map((x) => `| ${x.map(cell).join(' | ')} |`)]
   const blank = (k: keyof typeof d.blank) => d.fill(d.blank[k])
   const lines = [

@@ -352,7 +352,8 @@ MailItemsAccessed names each message it read, and a delete or move each message 
 touched: `data.InternetMessageId` keeps those ids (the first 1,000; beyond that
 `data["InternetMessageId.total"]` gives the number), written the way the mailbox stores
 `messageId`. An audit record opens the messages it names in the mailbox evidence, and a
-message opens the audit records that name it.
+message opens the audit records that name it. The [Mailbox exposure](exposure.md) page reads
+the same records to answer which messages an attacker reached.
 
 `rules/m365/bec.yaml` ships 37 rules for this data: inbox rules that forward or hide
 mail, mailbox and transport-rule forwarding, delegate permissions, MailItemsAccessed
