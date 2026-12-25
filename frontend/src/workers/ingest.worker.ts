@@ -400,7 +400,7 @@ async function ingest(req: IngestRequest): Promise<void> {
     const mails: MailRow[] = []
     const bodies: Omit<MailBody, 'mailId'>[] = []
     for (const r of rows) {
-      const { bodyText, bodyHtml, headersText, visibleText, ...rest } = r as Record<string, unknown>
+      const { bodyText, bodyHtml, headersText, visibleText, attachmentText, ...rest } = r as Record<string, unknown>
       mails.push(rest as MailRow)
       bodies.push({
         caseId,
@@ -408,6 +408,7 @@ async function ingest(req: IngestRequest): Promise<void> {
         bodyHtml: (bodyHtml as string) ?? null,
         headersText: (headersText as string) ?? null,
         visibleText: (visibleText as string) ?? null,
+        ...(attachmentText ? { attachmentText: attachmentText as string } : {}),
       })
     }
     const keys = (await db.mails.bulkAdd(mails, { allKeys: true })) as number[]

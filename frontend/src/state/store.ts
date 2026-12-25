@@ -20,6 +20,7 @@ export type View =
   | 'sessions'
   | 'graph'
   | 'webserver'
+  | 'exposure'
   | 'timeline'
   | 'iocs'
   | 'ai'

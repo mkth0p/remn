@@ -846,7 +846,9 @@ class PackageSource:
                 elif low.endswith((".eml", ".msg", ".mbox", ".mbx", ".pst", ".ost")) or looks_like_mail(head):
                     source = MailSource(member.name, tmp_path, None, self.ctx, self.tmp_dir)
                     entry["format"] = source.format
-                    rows = (("mail", r) for r in source)
+                    # a message file sits in no mail folder of its own: the directory that holds it is one, as in a mail archive
+                    folder = member.name.rpartition("/")[0] if source.format in ("eml", "msg") else ""
+                    rows = (("mail", {**r, "folder": r.get("folder") or folder}) for r in source)
                 else:
                     entry.update(status="unsupported", reason="no parser for this member; inventoried and hashed")
                     continue

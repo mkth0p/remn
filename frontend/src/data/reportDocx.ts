@@ -1,5 +1,7 @@
 import type { Severity } from '../db/schema'
 import { chainSeverity, effectiveSeverity, stepVisible } from './review'
+import { exposureBlocks } from './exposure/report'
+import { exposureWords } from './exposure/words'
 import { packageCoverageIssues } from './packageCoverage'
 import {
   aiTexts,
@@ -336,6 +338,18 @@ export function reportDocumentXml(d: ReportData): string {
     for (const [term, text] of terms) {
       body.push(heading(term, 3))
       body.push(markdown(text))
+    }
+  }
+
+  if (d.exposure) {
+    const w = exposureWords(t.lang)
+    body.push(heading(w.title, 1))
+    for (const b of exposureBlocks(d.exposure.result, d.exposure.stale, w, t)) {
+      if ('h' in b) body.push(heading(b.h, 2))
+      else if ('list' in b) body.push(...b.list.map((l) => bullet(l)))
+      else if ('head' in b) body.push(table(b.head, b.rows))
+      else if ('p' in b) body.push(para(b.p))
+      else body.push(caption('warn' in b ? b.warn : b.note))
     }
   }
 

@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { summariseLedger } from '../../ai/ledger'
 import { listNotes } from '../../data/caseNotes'
 import { loadChains, type Chain, type ChainResult } from '../../data/chains'
+import { loadAttackerInput } from '../../data/exposure/attacker'
+import { exposureStale, loadExposureReport } from '../../data/exposure/report'
 import { loadEvidenceGaps, type GapStatement } from '../../data/evidenceGaps'
 import { findingsStaleness } from '../../data/findingsState'
 import { loadAnswers, loadScenarioChoice } from '../../data/questions/answers'
 import { loadEvidenceProfile, type EvidenceProfile } from '../../data/questions/coverage'
 import { reportRelationships, type RelationshipReview } from '../../data/relationshipReviews'
-import { evidenceScope, loadReportFont, SCOPE_READ, type AiUsage, type EvidenceScope } from '../../data/reportHtml'
+import { evidenceScope, loadReportFont, SCOPE_READ, type AiUsage, type EvidenceScope, type ReportData } from '../../data/reportHtml'
 import { loadReportIssue, type ReportIssue } from '../../data/reportPreflight'
 import { effectiveSeverity, loadChainReviews, loadReportSettings, type ChainReview, type ReportSettings } from '../../data/review'
 import { readMeasure, type MeasureReading } from '../../data/ruleMeasures'
@@ -62,6 +64,8 @@ export function useReportData(kase: Case | null) {
   const [questionScenarios, setQuestionScenarios] = useState<string[]>([])
   const [answers, setAnswers] = useState<Map<string, QuestionAnswer>>(new Map())
   const [profile, setProfile] = useState<EvidenceProfile | null>(null)
+  /** what the attacker reached in the mailboxes, when the analyst worked it out and left it in the report */
+  const [exposure, setExposure] = useState<ReportData['exposure']>(undefined)
   const [summary, setSummary] = useState<string>('')
   /** who wrote the summary last: the model's draft is labelled in the report until the analyst edits it */
   const [summaryBy, setSummaryBy] = useState<'analyst' | 'ai' | undefined>(undefined)
@@ -109,6 +113,10 @@ export function useReportData(kase: Case | null) {
     db.kv.get(`report-summary-by-${kase.id}`).then((k) => setSummaryBy((k?.value as 'analyst' | 'ai' | undefined) ?? undefined))
     db.kv.get(`report-summary-at-${kase.id}`).then((k) => setSummaryAt((k?.value as number | undefined) ?? undefined))
     listNotes(kase.id).then(setNotes)
+    const caseId = kase.id
+    Promise.all([loadExposureReport(caseId), loadAttackerInput(caseId)])
+      .then(async ([result, input]) => setExposure(result?.printed ? { result, stale: await exposureStale(caseId, result, input) } : undefined))
+      .catch(() => setExposure(undefined))
     loadScenarioChoice(kase.id).then(setQuestionScenarios)
     loadAnswers(kase.id).then(setAnswers)
     loadChains(kase.id).then((r) => {
@@ -169,6 +177,7 @@ export function useReportData(kase: Case | null) {
     summaryBy,
     setSummaryBy,
     summaryAt,
+    exposure,
     setSummaryAt,
     fontData,
     scope,

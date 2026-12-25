@@ -648,6 +648,18 @@ rows and findings it cites. A row is cited from its detail ("cite for Q1074"). T
 with the case bundle and into the report's Questions section. The page has its own
 [documentation](questions.md).
 
+## Mailbox exposure
+
+Mailbox exposure answers what an attacker reached in Microsoft 365 mailboxes. Attribution lists
+every address, session and client in the mailbox audit records with the findings that name the
+address, and takes the analyst's word on whose each is; nothing is counted before that. Mailboxes
+gives an answer for each (messages reached, possibly read, unknown, no read recorded) and what the
+records cannot tell. Messages lists each message with how it was reached, and opens it and its
+records. Personal data counts the messages by category, without showing a value. The header
+exports the messages as CSV and a draft for an article 33 notification in the report's language,
+and "in the report" decides whether the report prints the section. The page has its own
+[documentation](exposure.md).
+
 ## Settings
 
 Settings holds the case's context and the analyst's preferences: the case name, analyst

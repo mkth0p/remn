@@ -294,6 +294,8 @@ export interface MailBody {
   bodyHtml: string | null
   headersText: string | null
   visibleText: string | null
+  /** the text of the attachments that hold some, as JSON [{name, text, cut?}]; absent when none does */
+  attachmentText?: string | null
 }
 
 export interface AttachmentRow extends AttachmentSummary {
@@ -671,6 +673,10 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'question-scenarios',
     // an engine's findings kept inside REMN's finding of the same Sigma rule on the same record (data/engineDuplicates.ts)
     'engine-duplicates',
+    // the attacker's sessions and addresses the mailbox exposure is worked out from (data/exposure/attacker.ts)
+    'exposure',
+    // the counts worked out from them, as the Mailbox exposure page last showed them, for the report
+    'exposure-result',
   ].map((p) => `${p}-${caseId}`)
 
 /** kv keys of one case that carry an extra suffix after the case id (one record per hypothesis). */

@@ -9,6 +9,8 @@ import { summariseLedger } from '../../ai/ledger'
 import { vaultReader } from '../../ai/gateway'
 import { listNotes } from '../../data/caseNotes'
 import { loadChains } from '../../data/chains'
+import { loadAttackerInput } from '../../data/exposure/attacker'
+import { exposureStale, loadExposureReport } from '../../data/exposure/report'
 import { loadEvidenceGaps } from '../../data/evidenceGaps'
 import { findingsStaleness } from '../../data/findingsState'
 import { loadAnswers, loadScenarioChoice, questionsForReport } from '../../data/questions/answers'
@@ -48,6 +50,7 @@ export async function readReportInputs(kase: Case): Promise<ReportInputs & { set
     loadScenarioChoice(id),
   ])
   const storyNow = storyResult ? await storyInputs(kase) : null
+  const exposed = await loadExposureReport(id)
   const [hosts, targets, subjects] = await Promise.all([src.facets('events', 'computer', SCOPE_READ), src.facets('events', 'targetUser', SCOPE_READ), src.facets('events', 'subjectUser', SCOPE_READ)])
   return {
     evidence,
@@ -77,6 +80,7 @@ export async function readReportInputs(kase: Case): Promise<ReportInputs & { set
     summary: (await text<string>('report-summary')) ?? '',
     summaryBy: await text<'analyst' | 'ai'>('report-summary-by'),
     summaryAt: await text<number>('report-summary-at'),
+    exposure: exposed?.printed ? { result: exposed, stale: await exposureStale(id, exposed, await loadAttackerInput(id)) } : undefined,
     fontData: await loadReportFont(),
     scope: evidenceScope(hosts, [targets, subjects]),
   }

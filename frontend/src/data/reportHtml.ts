@@ -16,6 +16,8 @@ import type { FacetItem } from './source'
 import type { GapStatement } from './evidenceGaps'
 import { isLead, type MeasureReading } from './ruleMeasures'
 import { CHECKED_ROWS, type ClaimCheck, type ReportClaims, type TextStatus } from './claims'
+import { exposureBlocks, type ExposureReport } from './exposure/report'
+import { exposureWords } from './exposure/words'
 import type { ReportQuestion, ReportQuestions } from './questions/answers'
 // every word, number and time the report prints comes from the dictionary of its language; every time is UTC
 import { EN, logoImage, reportText, type ReportText } from './reportText'
@@ -117,6 +119,8 @@ export interface ReportData {
   storyDecisionsOrphaned?: number
   /** the investigative questions chosen for the case and the analyst's answers (data/questions/answers.ts questionsForReport) */
   questions?: ReportQuestions
+  /** what the attacker reached in the mailboxes, as last worked out (data/exposure/report.ts), and whether that is out of date */
+  exposure?: { result: ExposureReport; stale: boolean }
   /** the hosts and accounts the evidence's records name, for the scope when the analyst wrote none */
   scope?: EvidenceScope
   /** the author each rule names, by rule id (ruleAuthors): the Detection Rule License of the Sigma rules asks that a match keeps it */
@@ -1585,6 +1589,23 @@ function questionRow(t: ReportText, q: ReportQuestion): string {
   return `<div class="q ${h(q.status)}"><div class="q-head"><code>${h(q.id)}</code><span class="q-name">${h(q.name)}</span><span class="pill ${QUESTION_PILL[q.status] ?? 'info'}">${h(t.answer[q.status] ?? q.status)}</span></div>${text}${cites}${cov}</div>`
 }
 
+/** What the attacker reached in the mailboxes, and the personal data counted in it. */
+function exposureSection(x: NonNullable<ReportData['exposure']>, t: ReportText): string {
+  return exposureBlocks(x.result, x.stale, exposureWords(t.lang), t)
+    .map((b) => {
+      if ('h' in b) return `<h3>${h(b.h)}</h3>`
+      if ('list' in b) return `<ul>${b.list.map((l) => `<li>${h(l)}</li>`).join('')}</ul>`
+      if ('head' in b)
+        return table(
+          b.head,
+          b.rows.map((r) => r.map(h)),
+        )
+      if ('p' in b) return `<p>${h(b.p)}</p>`
+      return 'warn' in b ? `<div class="cap warn">${h(b.warn)}</div>` : `<div class="cap">${h(b.note)}</div>`
+    })
+    .join('')
+}
+
 /** What the Questions section says first: where the questions come from, and how many are answered, cannot be, and are open. */
 export function questionsIntro(q: ReportQuestions, t: ReportText = EN): string {
   return t.question.intro(q.counts.answered, q.counts.cannot, q.counts.open, q.uncovered)
@@ -1927,6 +1948,7 @@ export function buildReportHtml(d: ReportData): string {
       : `<div class="empty">${h(happened.decided ? t.happened.noDated : t.happened.noDecision)}</div>`,
   })
   sections.push(...client.afterHappened)
+  if (d.exposure) sections.push({ id: 'exposure', title: exposureWords(t.lang).title, count: d.exposure.result.mailboxes.length, body: exposureSection(d.exposure, t) })
   if (d.questions)
     sections.push({
       id: 'questions',
