@@ -277,6 +277,19 @@ textarea {
   height: 16px;
   flex: none;
 }
+/* every page of a case in the sidebar of a laptop's window, without scrolling to the report */
+@media (max-height: 1000px) {
+  .nav {
+    gap: 0;
+    padding: 6px 8px;
+  }
+  .nav-section {
+    padding: 7px 10px 2px;
+  }
+  .nav-item {
+    padding: 3px 10px;
+  }
+}
 .sidebar-footer {
   margin-top: auto;
   padding: 10px 12px;

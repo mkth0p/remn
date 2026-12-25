@@ -179,9 +179,11 @@ export function readUnits(evidence: Evidence[]): Unit[] {
       else if (status === 'error' || status === 'skipped') u.unread.push({ kind, file: path, reason: String(m.reason ?? status) })
       else if (status === 'parsed' && (kind === 'temp-files' || kind === 'defender')) addSource(u, kind, path, 0, cut)
     }
-    const context = e.stats?.context as { collectedAt?: unknown } | undefined
+    const context = e.stats?.context as { collectedAt?: unknown; host?: unknown } | undefined
     const stated = time(context?.collectedAt)
     const root = units.get(unitKey(e.id, ''))
+    // the collection's manifest names its host, where no log's own summary does (a web log, an XML export)
+    if (root && !root.computers.length && typeof context?.host === 'string' && context.host) root.computers.push(context.host)
     if (root && stated != null) root.collected = Math.max(root.collected ?? stated, stated)
   }
   return [...units.values()].filter((u) => u.sources.size || u.unread.length)

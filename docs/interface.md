@@ -2,8 +2,9 @@
 
 The pages follow the order of an investigation. Evidence goes in on the Evidence page;
 Events and Mails are the two tables with their search bar, and the Timeline draws both;
-Findings, Stories, Sessions, Graph, Web server, Rules and Indicators are what the detection produced; the AI analyst,
-Review, Case notes and Questions are where the analyst works the case; Report prints it; Settings
+Findings, Stories, Graph, Rules and Indicators are what the detection produced; Sessions, Mailbox
+exposure, Web server and Hosts each examine one kind of evidence, and say so when the case holds
+none of it; the AI analyst, Review, Case notes and Questions are where the analyst works the case; Report prints it; Settings
 holds the case context the rules and the model read. This page describes each, the
 keyboard, the review workflow and the report, and closes with the tests that cover the
 pages.
@@ -332,18 +333,6 @@ story are grouped by sender domain and address. **Explore** browses the relation
 its build controls, the entities with a search and a type filter, the neighbours of the
 selected one and its links with their review.
 
-## Sessions
-
-The Sessions page lists the Microsoft 365 sessions someone other than the account's owner used
-([Sessions](sessions.md) explains how they are found), and those to check. The left list has a
-search by account, address, network or session id, a second list of the sessions with no sign,
-and what the evidence allowed: how many records state a session id, and what is missing. On the
-right, the session's id and times, the places it was used from with the signs read there and the
-records of each, and what was done with it. A record opened there shows the identifier that puts
-it in the session, the field that carries it and the record that states the same. **with the
-owner's own records** adds those. `j` and `k` move between records. **Read again** reads the
-sessions without running the rules.
-
 ## Graph
 
 The Graph page draws the attack chains that building the stories keeps. The left list
@@ -357,22 +346,6 @@ every chain against the sender addresses, link domains, IPs and hosts they share
 clicked there opens in its own graph. A step clicked in the graph opens its pane: source, time, rows, what ties
 it to the seed and its findings, and **Open** takes it to its mail or events. `j` and `k`
 move between steps. A case with no chains yet points to Stories, which builds them.
-
-## Web server
-
-The Web server page ties what a web server's process did on its host to the requests of its access
-log ([Web servers](webservers.md)). **What it did** lists the programs started, files written and
-connections made; the open one shows the requests in progress at that moment, each with its reasons
-and how surely it is the cause, then what followed. **Scripts written**, **Pages few asked for** and
-**What the logs cannot show** are the other tabs. **Open the records** takes an action and its
-likely request to Events. The page reads the case again when its findings or evidence have changed.
-
-## Hosts
-
-The Hosts page gives every host the case holds a package of one row against one vulnerability:
-exposure, fix and restart, traces found, what the package cannot show and the next step. A host's
-name opens the records behind its row. The statuses, the report and the format of a check are on
-the [hosts page](fleet.md).
 
 ## Rules and Indicators
 
@@ -402,6 +375,46 @@ browser-store case one import collects up to 50,000 distinct indicators; when a 
 reaches that, the page names it and says that indicators first seen later in it are not
 listed, and the console says so at the import. The recount after evidence is removed meets
 the same limit over the whole case, and the page says so when it does.
+
+## Sessions
+
+The Sessions page lists the Microsoft 365 sessions someone other than the account's owner used
+([Sessions](sessions.md) explains how they are found), and those to check. The left list has a
+search by account, address, network or session id, a second list of the sessions with no sign,
+and what the evidence allowed: how many records state a session id, and what is missing. On the
+right, the session's id and times, the places it was used from with the signs read there and the
+records of each, and what was done with it. A record opened there shows the identifier that puts
+it in the session, the field that carries it and the record that states the same. **with the
+owner's own records** adds those. `j` and `k` move between records. **Read again** reads the
+sessions without running the rules.
+
+## Mailbox exposure
+
+Mailbox exposure answers what an attacker reached in Microsoft 365 mailboxes. Attribution lists
+every address, session and client in the mailbox audit records with the findings that name the
+address, and takes the analyst's word on whose each is; nothing is counted before that. Mailboxes
+gives an answer for each (messages reached, possibly read, unknown, no read recorded) and what the
+records cannot tell. Messages lists each message with how it was reached, and opens it and its
+records. Personal data counts the messages by category, without showing a value. The header
+exports the messages as CSV and a draft for an article 33 notification in the report's language,
+and "in the report" decides whether the report prints the section. The page has its own
+[documentation](exposure.md).
+
+## Web server
+
+The Web server page ties what a web server's process did on its host to the requests of its access
+log ([Web servers](webservers.md)). **What it did** lists the programs started, files written and
+connections made; the open one shows the requests in progress at that moment, each with its reasons
+and how surely it is the cause, then what followed. **Scripts written**, **Pages few asked for** and
+**What the logs cannot show** are the other tabs. **Open the records** takes an action and its
+likely request to Events. The page reads the case again when its findings or evidence have changed.
+
+## Hosts
+
+The Hosts page gives every host the case holds a package of one row against one vulnerability:
+exposure, fix and restart, traces found, what the package cannot show and the next step. A host's
+name opens the records behind its row. The statuses, the report and the format of a check are on
+the [hosts page](fleet.md).
 
 ## AI analyst
 
@@ -669,18 +682,6 @@ and takes the analyst's answer (open, answered, cannot be answered from this evi
 rows and findings it cites. A row is cited from its detail ("cite for Q1074"). The answers go
 with the case bundle and into the report's Questions section. The page has its own
 [documentation](questions.md).
-
-## Mailbox exposure
-
-Mailbox exposure answers what an attacker reached in Microsoft 365 mailboxes. Attribution lists
-every address, session and client in the mailbox audit records with the findings that name the
-address, and takes the analyst's word on whose each is; nothing is counted before that. Mailboxes
-gives an answer for each (messages reached, possibly read, unknown, no read recorded) and what the
-records cannot tell. Messages lists each message with how it was reached, and opens it and its
-records. Personal data counts the messages by category, without showing a value. The header
-exports the messages as CSV and a draft for an article 33 notification in the report's language,
-and "in the report" decides whether the report prints the section. The page has its own
-[documentation](exposure.md).
 
 ## Settings
 

@@ -41,6 +41,12 @@ describe('packages', () => {
 })
 
 describe('hosts', () => {
+  it('take the name the collection manifest gives, when no log of the package states one', () => {
+    const files = [parsed('LogFiles/W3SVC1/u_ex261210.log', 'iis')]
+    const [h] = names([evidence('web.zip', files, { stats: { files, context: { host: 'WEB-LAB-01' } } as never })])
+    expect([h.name, h.named]).toEqual(['WEB-LAB-01', 'log'])
+  })
+
   const one = () => [parsed('Services/Services.csv', 'service')]
 
   it('join the packages that name the same machine, short or in full', () => {
