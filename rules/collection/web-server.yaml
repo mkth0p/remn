@@ -191,9 +191,10 @@ threshold: ">= 5"
 where:
   artifactType: [iis, web-access]
   any_of:
-    - data.decodedUrl|contains: ['../../', '..\..\', 'etc/passwd', 'union select', 'union all select', 'information_schema', 'xp_cmdshell', 'waitfor delay', 'sleep(', 'benchmark(', "' or '1'='1", "' or 1=1", '${jndi:', 'php://', 'expect://', 'auto_prepend_file', 'eval(', 'base64_decode(', '<script', '{{7*7}}', '/bin/sh', '/bin/bash', 'cmd.exe', ';wget ', ';curl ', '|wget ', '`id`', '$(id)', 'invokefunction']
-    - data.userAgent|contains: ['${jndi:', '() { :', 'union select']
-    - data.referer|contains: ['${jndi:', '() { :', 'union select']
+    - data.decodedUrl|contains: ['../../', '..\..\', 'etc/passwd', 'information_schema', 'xp_cmdshell', 'waitfor delay', 'sleep(', 'benchmark(', "' or '1'='1", "' or 1=1", '${jndi:', 'php://', 'expect://', 'auto_prepend_file', 'eval(', 'base64_decode(', '<script', '{{7*7}}', '/bin/sh', '/bin/bash', 'cmd.exe', ';wget ', ';curl ', '|wget ', '`id`', '$(id)', 'invokefunction']
+    - data.decodedUrl|re: 'union( |\+|/\*\*/){1,5}(all( |\+|/\*\*/){1,5})?select([^a-z]|$)'
+    - data.userAgent|contains: ['${jndi:', '() { :']
+    - data.referer|contains: ['${jndi:', '() { :']
 ---
 id: collection-web-sql-injection
 title: SQL injection that extracts data, answered
@@ -218,7 +219,7 @@ where:
   status|in: [200, 500]
   any_of:
     - data.decodedUrl|contains: ['information_schema', 'xp_cmdshell', 'waitfor delay', 'pg_sleep(', 'benchmark(', 'extractvalue(', 'updatexml(', 'sysobjects', 'utl_http', 'load_file(', 'into outfile', 'group_concat(', 'order by 1-']
-    - data.decodedUrl|re: 'union( |/\*[^*]{0,40}\*/|\+){1,5}(all( |/\*[^*]{0,40}\*/|\+){1,5})?select'
+    - data.decodedUrl|re: 'union( |/\*[^*]{0,40}\*/|\+){1,5}(all( |/\*[^*]{0,40}\*/|\+){1,5})?select([^a-z]|$)'
     - data.decodedUrl|re: '(and|or) sleep\([0-9]'
     - data.decodedUrl|re: '[''")] {0,5}(and|or) {1,5}[0-9]{1,8} {0,5}(=|<|>|like|between)'
 ---
@@ -408,7 +409,7 @@ then:
     operation: POST
     path|endswith: '/wp-login.php'
     status: 302
-  join: [computer, ipAddress]
+  join: [ipAddress, path]
   within: 10m
   severity: high
   title: followed by an accepted WordPress sign-in

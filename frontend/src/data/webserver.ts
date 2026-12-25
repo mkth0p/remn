@@ -135,9 +135,10 @@ export const EXTRA_FIELDS = ['url', 'path', 'message', 'accessMask'] as const
 export const EXTRA_DATA_KEYS = ['decodedUrl', 'script', 'userAgent', 'referer', 'durationMs', 'forwardedFor', 'timeIs', 'AccessList'] as const
 
 const workers = new Set(WORKERS)
-const scriptEnd = new RegExp(`\\.(${SCRIPT_EXT.join('|')})$`, 'i')
+const scripts = new Set(SCRIPT_EXT)
 const leaf = (v: unknown) => String(v ?? '').split(/[\\/]/).pop()!.trim().toLowerCase() // prettier-ignore
 const lower = (v: unknown) => String(v ?? '').toLowerCase()
+const isScript = (path: unknown) => leaf(path).includes('.') && scripts.has(leaf(path).split('.').pop()!)
 const guidOf = (v: unknown) => lower(v).replace(/[{}]/g, '')
 const isWeb = (e: EventRow) => (e.artifactType === 'iis' || e.artifactType === 'web-access') && e.ts != null
 const isSysmon = (e: EventRow) => lower(e.provider).includes('sysmon')
@@ -157,7 +158,7 @@ function byWorker(e: EventRow): boolean {
 function planted(e: EventRow): boolean {
   if (e.artifactType !== 'mft' && e.artifactType !== 'usn' && e.eventId !== 11) return false
   const path = lower(writtenPath(e))
-  return scriptEnd.test(path) && WEB_ROOT.some((r) => path.includes(r))
+  return isScript(path) && WEB_ROOT.some((r) => path.includes(r))
 }
 
 interface HostCount {
@@ -287,9 +288,9 @@ export async function selectWebRows(caseId: number, findings: ReturnType<typeof 
     else into.set(e.id!, e)
   }
   const done: EventRow[] = []
-  let scripts: EventRow[] = []
+  let written: EventRow[] = []
   const slow: EventRow[] = []
-  const newestFirst = () => (scripts = scripts.sort((a, b) => b.ts! - a.ts!).slice(0, HOST_CAP))
+  const newestFirst = () => (written = written.sort((a, b) => b.ts! - a.ts!).slice(0, HOST_CAP))
   await db.events
     .where('caseId')
     .equals(caseId)
@@ -308,14 +309,14 @@ export async function selectWebRows(caseId: number, findings: ReturnType<typeof 
         else truncated.add("records of a web server's process")
       }
       if (planted(e)) {
-        scripts.push(e)
-        if (scripts.length > 2 * HOST_CAP) {
+        written.push(e)
+        if (written.length > 2 * HOST_CAP) {
           truncated.add('script files on the volume')
           newestFirst()
         }
       }
     })
-  if (scripts.length > HOST_CAP) truncated.add('script files on the volume')
+  if (written.length > HOST_CAP) truncated.add('script files on the volume')
   for (const e of [...done, ...newestFirst()]) put(host, e, 2 * HOST_CAP, 'script files on the volume')
 
   // the programs started on those hosts around what the web server started, then what those did
@@ -357,7 +358,7 @@ export async function selectWebRows(caseId: number, findings: ReturnType<typeof 
           })
       for (const e of slow) put(requests, e, REQUEST_CAP, 'requests')
     }
-    const files = new Set([...host.values()].flatMap((e) => [e.path, e.targetFilename, e.objectName]).map(leaf).filter((n) => scriptEnd.test(n))) // prettier-ignore
+    const files = new Set([...host.values()].flatMap((e) => [e.path, e.targetFilename, e.objectName]).map(leaf).filter((n) => isScript(n))) // prettier-ignore
     if (files.size)
       await db.events
         .where('caseId')

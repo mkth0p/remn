@@ -183,7 +183,7 @@
    {
     "count": 1,
     "escalation": null,
-    "key": "collection-encoded-execution|262",
+    "key": "collection-encoded-execution|359",
     "severity": "high"
    }
   ],
@@ -191,7 +191,7 @@
    {
     "count": 1,
     "escalation": null,
-    "key": "collection-persistence-appdata|267",
+    "key": "collection-persistence-appdata|364",
     "severity": "low"
    }
   ],
@@ -199,19 +199,19 @@
    {
     "count": 1,
     "escalation": null,
-    "key": "collection-persistence-user-path|261",
+    "key": "collection-persistence-user-path|358",
     "severity": "high"
    },
    {
     "count": 1,
     "escalation": null,
-    "key": "collection-persistence-user-path|268",
+    "key": "collection-persistence-user-path|365",
     "severity": "high"
    },
    {
     "count": 1,
     "escalation": null,
-    "key": "collection-persistence-user-path|269",
+    "key": "collection-persistence-user-path|366",
     "severity": "high"
    }
   ],
@@ -219,7 +219,7 @@
    {
     "count": 1,
     "escalation": null,
-    "key": "collection-prefetch-script-execution|265",
+    "key": "collection-prefetch-script-execution|362",
     "severity": "low"
    }
   ],
@@ -227,7 +227,7 @@
    {
     "count": 1,
     "escalation": null,
-    "key": "collection-remote-service|261",
+    "key": "collection-remote-service|358",
     "severity": "medium"
    }
   ],
@@ -235,7 +235,7 @@
    {
     "count": 1,
     "escalation": null,
-    "key": "collection-script-host-connection|263",
+    "key": "collection-script-host-connection|360",
     "severity": "medium"
    }
   ],
@@ -243,8 +243,136 @@
    {
     "count": 1,
     "escalation": null,
-    "key": "collection-service-unquoted-path|266",
+    "key": "collection-service-unquoted-path|363",
     "severity": "low"
+   }
+  ],
+  "collection-web-exchange-proxyshell": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-exchange-proxyshell|\u0001198.51.100.7",
+    "severity": "high"
+   }
+  ],
+  "collection-web-exploit-probe": [
+   {
+    "count": 18,
+    "escalation": null,
+    "key": "collection-web-exploit-probe|\u0001198.51.100.7|29948400",
+    "severity": "low"
+   }
+  ],
+  "collection-web-large-archive-served": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-large-archive-served|\u0001198.51.100.7\u0001/b.zip",
+    "severity": "medium"
+   }
+  ],
+  "collection-web-log4shell": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-log4shell|\u0001198.51.100.7",
+    "severity": "low"
+   }
+  ],
+  "collection-web-login-guessing": [
+   {
+    "count": 30,
+    "escalation": null,
+    "key": "collection-web-login-guessing|\u0001198.51.100.7\u0001/wp-login.php|29948400",
+    "severity": "medium"
+   }
+  ],
+  "collection-web-missing-page-burst": [
+   {
+    "count": 45,
+    "escalation": null,
+    "key": "collection-web-missing-page-burst|\u0001198.51.100.7|29948400",
+    "severity": "low"
+   }
+  ],
+  "collection-web-path-traversal-answered": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-path-traversal-answered|265",
+    "severity": "high"
+   }
+  ],
+  "collection-web-php-code-execution": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-php-code-execution|271",
+    "severity": "high"
+   }
+  ],
+  "collection-web-scan-tool": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-scan-tool|\u0001198.51.100.7",
+    "severity": "low"
+   }
+  ],
+  "collection-web-script-in-content-folder": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-script-in-content-folder|\u0001/uploads/2026/logo.php",
+    "severity": "high"
+   }
+  ],
+  "collection-web-script-uploaded": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-script-uploaded|264",
+    "severity": "high"
+   }
+  ],
+  "collection-web-secret-file-served": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-secret-file-served|\u0001/.env",
+    "severity": "medium"
+   }
+  ],
+  "collection-web-sharepoint-toolshell": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-sharepoint-toolshell|270",
+    "severity": "critical"
+   }
+  ],
+  "collection-web-shell-command": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-shell-command|261",
+    "severity": "high"
+   }
+  ],
+  "collection-web-shell-known-name": [
+   {
+    "count": 1,
+    "escalation": null,
+    "key": "collection-web-shell-known-name|\u0001/files/c99.php",
+    "severity": "high"
+   }
+  ],
+  "collection-web-sql-injection": [
+   {
+    "count": 10,
+    "escalation": null,
+    "key": "collection-web-sql-injection|\u0001198.51.100.7\u0001/item|29948400",
+    "severity": "medium"
    }
   ],
   "m365-app-consent": [
@@ -1573,6 +1701,22 @@
   "collection-remote-service",
   "collection-script-host-connection",
   "collection-service-unquoted-path",
+  "collection-web-exchange-proxyshell",
+  "collection-web-exploit-probe",
+  "collection-web-large-archive-served",
+  "collection-web-log4shell",
+  "collection-web-login-guessing",
+  "collection-web-missing-page-burst",
+  "collection-web-path-traversal-answered",
+  "collection-web-php-code-execution",
+  "collection-web-scan-tool",
+  "collection-web-script-in-content-folder",
+  "collection-web-script-uploaded",
+  "collection-web-secret-file-served",
+  "collection-web-sharepoint-toolshell",
+  "collection-web-shell-command",
+  "collection-web-shell-known-name",
+  "collection-web-sql-injection",
   "m365-anonymous-sharing",
   "m365-app-consent",
   "m365-app-permission-granted",

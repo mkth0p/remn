@@ -36,6 +36,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "forensic.settings")
 
 import make_m365  # noqa: E402
 import rule_samples as RS  # noqa: E402
+import web_requests  # noqa: E402
 from mail_calibration import examples, message  # noqa: E402
 
 from api.views.meta import load_rules  # noqa: E402
@@ -89,6 +90,8 @@ def events() -> list[dict[str, Any]]:
     for name in M365_EXPORTS:
         data = (ROOT / "tests" / "fixtures" / "m365" / name).read_bytes()
         rows.extend(m365.iter_records(None, data, m365.detect_format(name, data) or "", include_raw=False))
+    # an access log with the requests each rule over web logs looks for
+    rows.extend(web_requests.rows("".join(hit for hit, _ in web_requests.CASES.values())))
     rows.sort(key=lambda r: r.get("ts") or 0)
     return rows
 
