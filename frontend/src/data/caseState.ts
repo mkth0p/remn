@@ -25,7 +25,7 @@ export async function clearDerivedState(caseId: number, removedEvidenceId?: numb
     await rememberReviews(caseId, findings)
     await db.findings.bulkDelete(findings.map((f) => f.id!))
     const chains = ((await db.kv.get(`chains-${caseId}`))?.value as { chains?: unknown[] } | undefined)?.chains?.length ?? 0
-    await db.kv.bulkDelete([`chains-${caseId}`, `stories-${caseId}`, `ruleDiags-${caseId}`, `relationship-cache-${caseId}`, `relationship-stories-${caseId}`])
+    await db.kv.bulkDelete([`chains-${caseId}`, `stories-${caseId}`, `webserver-${caseId}`, `ruleDiags-${caseId}`, `relationship-cache-${caseId}`, `relationship-stories-${caseId}`])
     // the engine findings that went, those of the removed file or all of them, go from inside REMN's too
     if (removedEvidenceId == null) await db.kv.delete(heldKey(caseId))
     else await forgetHeld(caseId, removedEvidenceId)

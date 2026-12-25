@@ -32,6 +32,7 @@ import {
   IconTimeline,
   IconPivot,
   IconLink,
+  IconGlobe,
   IconGraph,
   IconFile,
   IconArrowLeft,
@@ -66,6 +67,7 @@ const EventsView = page(() => import('./views/EventsView'), 'EventsView')
 const MailsView = page(() => import('./views/MailsView'), 'MailsView')
 const FindingsView = page(() => import('./views/FindingsView'), 'FindingsView')
 const StoriesView = page(() => import('./views/StoriesView'), 'StoriesView')
+const WebServerView = page(() => import('./views/WebServerView'), 'WebServerView')
 const GraphView = page(() => import('./views/GraphView'), 'GraphView')
 const TimelineView = page(() => import('./views/TimelineView'), 'TimelineView')
 const IocsView = page(() => import('./views/IocsView'), 'IocsView')
@@ -90,6 +92,7 @@ const NAV: { id: View; label: string; icon: React.ComponentType; count?: 'events
   { id: 'findings', label: 'Findings', icon: IconFindings, count: 'findings', section: 'detect' },
   { id: 'stories', label: 'Stories', icon: IconLink },
   { id: 'graph', label: 'Graph', icon: IconGraph },
+  { id: 'webserver', label: 'Web server', icon: IconGlobe },
   { id: 'rules', label: 'Rules', icon: IconRules },
   { id: 'iocs', label: 'Indicators', icon: IconIoc, count: 'iocs' },
   { id: 'ai', label: 'AI analyst', icon: IconAi, section: 'assist' },
@@ -592,6 +595,7 @@ export default function App() {
             {view === 'findings' && <FindingsView />}
             {view === 'stories' && <StoriesView key={kase?.id} />}
             {view === 'graph' && <GraphView key={kase?.id} />}
+            {view === 'webserver' && <WebServerView key={kase?.id} />}
             {view === 'rules' && <RulesView />}
             {view === 'iocs' && <IocsView />}
             {view === 'ai' && <AiView />}
