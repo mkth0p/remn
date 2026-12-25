@@ -28,12 +28,13 @@ from services.ingest.pipeline import (
     Member,
     detect_archive,
     error_text,
+    lone_gzip,
     looks_like_mail,
     open_tar,
 )
 from services.ingest.reconcile import reconcile
 from services.ingest.staging import size_text
-from services.parsers import collection, evtx_parser, m365, native, triage
+from services.parsers import collection, evtx_parser, m365, native, triage, weblog
 from services.parsers.mail.common import ParseContext
 
 MAX_FILES = 20_000
@@ -567,6 +568,8 @@ class PackageSource:
                     yield Member(info.filename, info.file_size, lambda info=info: zf.open(info)), reason
         elif fmt == "7z":
             yield from self._members_7z(src, every)
+        elif fmt == "tar" and (lone := lone_gzip(self.path, self.data, self.name)):
+            yield lone
         elif fmt == "tar":
             with open_tar(self.path, self.data) as (tf, walk):
                 try:
@@ -813,6 +816,8 @@ class PackageSource:
                     # is read rather than reported as having no parser.
                     (low.endswith((".log", ".txt", ".csv", ".json", ".jsonl")) and collection.sniff_category(member.name, head))
                     or collection.supported(member.name)
+                    # access.log.1, ssl_access_log: a web log is known by its lines
+                    or weblog.sniff(head)
                     or (self.context.get("artifactDefault") == "defender" and low.endswith((".txt", ".log", ".csv", ".json")))
                 ):
                     # No size pre-check: collection.records() enforces the parse budget while
@@ -820,14 +825,15 @@ class PackageSource:
                     # reported as partial rather than contributing nothing but a hash.
                     entry["format"] = collection.VERSION
                     source = None
-                    sniffed = None if collection.category(member.name) else collection.sniff_category(member.name, head)
+                    web = weblog.sniff(head)
+                    sniffed = web or (None if collection.category(member.name) else collection.sniff_category(member.name, head))
                     if sniffed:
                         entry["artifactType"] = sniffed
                     parse_name = (
                         f"dhcp/{member.name}"
                         if sniffed == "dhcp"
-                        else f"iis/{member.name}"
-                        if sniffed == "iis"
+                        else f"{weblog.PREFIX[web]}{member.name}"
+                        if web
                         else member.name
                         if collection.category(member.name) or sniffed
                         else f"WdSupportLogs/{member.name}"
@@ -917,11 +923,7 @@ class PackageSource:
                             f"{notes['defenderKept']:,} kept: those naming a detection, threat, quarantine, remediation, "
                             f"exclusion or protection change, with the lines either side that qualify them"
                         )
-                    if notes.get("iisSpacedPaths"):
-                        said.append(
-                            f"{notes['iisSpacedPaths']:,} request(s) have a path with spaces in it, written by IIS as it came; "
-                            "the path was read as everything between the columns before it and those after it"
-                        )
+                    said.extend(weblog.notes_text(notes))
                     if truncated:
                         said.append(f"kept the first {truncated:,} lines; the file is longer than that")
                     if notes.get("undatedRows"):

@@ -14,6 +14,8 @@ from itertools import chain, islice
 from pathlib import PurePosixPath
 from typing import Any
 
+from services.parsers import weblog
+
 VERSION = "collection/1"
 CATEGORIES = {
     "autoruns": "autorun",
@@ -143,27 +145,6 @@ DHCP_EVENTS = {
 }
 
 
-# IIS logs in the W3C extended format: u_ex261207.log under LogFiles\W3SVC1, a #Fields header
-# naming the columns, one request per line, its date and time in UTC.
-_IIS_NAME = re.compile(r"^(?:u_)?(?:ex|in|nc)\d{6,8}(?:_x)?$")
-_IIS_FIELDS = re.compile(r"^#Fields:\s*(.+)$", re.M)
-# a log is longer than the hundred thousand lines kept of a text file: a busy site writes that
-# much in a morning, and a day cut short is the day that went unread
-IIS_MAX_LINES = 2_000_000
-# where a column of the log goes on the event row
-IIS_COLUMNS = {
-    "c-ip": "ipAddress",
-    "s-ip": "destinationIp",
-    "s-port": "destinationPort",
-    "s-computername": "computer",
-    "cs-method": "operation",
-    "cs-uri-stem": "path",
-    "cs-username": "user",
-    "sc-status": "status",
-    "sc-substatus": "subStatus",
-}
-
-
 def _ez_header_kind(head: bytes) -> str | None:
     """The artifact a Zimmerman parser's output holds, from its first line: the CSV header, or the
     keys of the first object of its --json output."""
@@ -187,11 +168,7 @@ def sniff_category(name: str, head: bytes) -> str | None:
     text = head[:4096].decode("utf-8", "replace")
     if "Microsoft DHCP Service Activity Log" in text or any(_DHCP_HEADER.match(line) for line in text.splitlines()[:80]):
         return "dhcp"
-    if "#Software: Microsoft Internet Information Services" in text or (
-        (fields := _IIS_FIELDS.search(text)) and {"cs-uri-stem", "date", "time"} <= set(fields.group(1).split())
-    ):
-        return "iis"
-    return _ez_header_kind(head)
+    return weblog.sniff(head) or _ez_header_kind(head)
 
 
 def category(name: str) -> str | None:
@@ -207,12 +184,8 @@ def category(name: str) -> str | None:
     stem = key(parts[-1].rsplit(".", 1)[0]) if parts else ""
     if stem.startswith(DHCP_PREFIXES) or any(key(part) == "dhcp" for part in parts[:-1]):
         return "dhcp"
-    if (
-        parts
-        and parts[-1].lower().endswith(".log")
-        and (_IIS_NAME.match(parts[-1].rsplit(".", 1)[0].lower()) or any(key(part) == "iis" or key(part).startswith("w3svc") for part in parts[:-1]))
-    ):
-        return "iis"
+    if web := weblog.category(name):
+        return web
     for prefix, kind in VELOCIRAPTOR:
         if stem.startswith(prefix):
             return kind
@@ -956,14 +929,16 @@ def records(path: str, name: str, notes: dict[str, Any] | None = None) -> Iterat
             notes["dayFirst"] = order
         # Lenient because the encoding above is chosen, not guessed at random: what "replace"
         # covers here is a corrupt byte in one line, and losing the file over that helps nobody.
-        budget = MAX_STREAM_BYTES if name.lower().endswith((".csv", ".tsv", ".json", ".jsonl", ".ndjson")) else MAX_PARSE_BYTES
+        budget = (
+            MAX_STREAM_BYTES if name.lower().endswith((".csv", ".tsv", ".json", ".jsonl", ".ndjson")) or category(name) in weblog.KINDS else MAX_PARSE_BYTES
+        )
         with io.TextIOWrapper(io.BufferedReader(_ByteBudget(raw, budget)), encoding=encoding, errors="replace", newline="") as fh:
             if category(name) == "defender" and name.lower().endswith((".txt", ".log")):
                 yield from _defender_records(fh, name, notes)
             elif category(name) == "dhcp":
                 yield from _dhcp_records(fh, notes)
-            elif category(name) == "iis":
-                yield from _iis_records(fh, notes)
+            elif category(name) in weblog.KINDS:
+                yield from weblog.records(fh, str(category(name)), name, notes)
             elif name.lower().endswith((".txt", ".log")):
                 head = list(islice(fh, 200))
                 if _looks_like_reg_query(head):
@@ -1238,92 +1213,6 @@ def _dhcp_row(raw: dict[str, Any], index: int, context: dict[str, Any]) -> dict[
     }
 
 
-def _iis_records(fh, notes: dict[str, Any]) -> Iterator[dict[str, Any]]:
-    """The requests of an IIS log in the W3C extended format. The columns are those of the last
-    #Fields line, which IIS writes again whenever the site restarts or its logging changes.
-
-    IIS writes a space in the user agent and the referrer as "+", but a URI stem as it came, so a
-    request whose path holds spaces (the shape of the NemesIIS exploit, among others) has more
-    values than the header has names: the values on either side of the stem are taken from the
-    ends of the line, and what is left between them is the stem."""
-    fields: list[str] | None = None
-    software = None
-    for index, line in enumerate(fh):
-        if index >= IIS_MAX_LINES:
-            notes["truncatedAtLine"] = IIS_MAX_LINES
-            break
-        line = line.rstrip("\r\n")
-        if not line:
-            continue
-        if line.startswith("#"):
-            if line.startswith("#Fields:"):
-                fields = line[len("#Fields:") :].split()
-            elif line.startswith("#Software:"):
-                software = line[len("#Software:") :].strip()
-            continue
-        if not fields:
-            continue
-        values = line.split(" ")
-        if len(values) > len(fields) and "cs-uri-stem" in fields:
-            at = fields.index("cs-uri-stem")
-            after = len(fields) - at - 1
-            values = [*values[:at], " ".join(values[at : len(values) - after]), *values[len(values) - after :]]
-            notes["iisSpacedPaths"] = notes.get("iisSpacedPaths", 0) + 1
-        row: dict[str, Any] = {}
-        for i, value in enumerate(values):
-            name = fields[i] if i < len(fields) else f"Column{i + 1}"
-            row[name] = None if value == "-" else value
-        if len(values) < len(fields):
-            notes["malformedRows"] = notes.get("malformedRows", 0) + 1
-            row[PARTIAL_KEY] = True
-        if software:
-            row["#Software"] = software
-        row["LineNumber"] = index + 1
-        yield row
-
-
-def _iis_row(raw: dict[str, Any], index: int, context: dict[str, Any]) -> dict[str, Any]:
-    """One request an IIS site answered. W3C logs write the date and time in UTC."""
-
-    def get(name: str) -> str | None:
-        value = raw.get(name)
-        return str(value) if value not in (None, "") else None
-
-    when = f"{get('date') or ''}T{get('time') or ''}Z"
-    try:
-        ts = int(datetime.fromisoformat(when.replace("Z", "+00:00")).timestamp() * 1000)
-    except ValueError:
-        ts = None
-    stem = get("cs-uri-stem") or ""
-    query = get("cs-uri-query")
-    url = stem + (f"?{query}" if query else "")
-    row: dict[str, Any] = {
-        "recordKind": "event" if ts is not None else "observation",
-        "artifactType": "iis",
-        "eventId": None,
-        "ts": ts,
-        "observedAt": None,
-        "sourceIndex": index,
-        "parserVersion": VERSION,
-        "provider": "Microsoft-Windows-IIS-Logging",
-        "channel": "IIS W3C log",
-        "category": "collection:iis",
-        "computer": context.get("host"),
-        "url": url or None,
-        "query": query,
-        "data": raw,
-    }
-    for column, field in IIS_COLUMNS.items():
-        if (value := get(column)) is not None:
-            row[field] = value
-    method = row.get("operation") or "?"
-    status = row.get("status") or "?"
-    client = f" from {row['ipAddress']}" if row.get("ipAddress") else ""
-    agent = get("cs(User-Agent)")
-    row["summary"] = f"IIS {method} {url or '/'} -> {status}{client}{f' ({agent})' if agent else ''}"[:2000]
-    return row
-
-
 # The four times NTFS keeps per attribute, in MACB order: the letter, what it records, and the
 # stem of MFTECmd's column for it (0x10 = $STANDARD_INFORMATION, 0x30 = $FILE_NAME).
 MACB = (("M", "modified", "LastModified"), ("A", "accessed", "LastAccess"), ("C", "changed", "LastRecordChange"), ("B", "created", "Created"))
@@ -1391,8 +1280,8 @@ def _normalize(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if category(name) == "dhcp":
         return _dhcp_row(raw, index, context), []
-    if category(name) == "iis":
-        return _iis_row(raw, index, context), []
+    if (web := category(name)) in weblog.KINDS:
+        return weblog.normalize(raw, str(web), index, context), []
     if category(name) == "deception":
         from services.parsers.deception import normalize as normalize_deception
 

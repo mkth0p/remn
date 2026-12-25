@@ -18,6 +18,7 @@ import tarfile
 import tempfile
 import time
 import zipfile
+import zlib
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
@@ -247,6 +248,41 @@ def open_tar(path: str | None, data: bytes | None) -> Iterator[tuple[tarfile.Tar
             return
         with raw, tarfile.open(fileobj=_Walk(raw, walk), mode="r:") as tf:  # type: ignore[call-overload]
             yield tf, walk
+
+
+def lone_gzip(path: str | None, data: bytes | None, name: str) -> tuple[Member, str | None] | None:
+    """The one file a .gz holds when it is not a tar (access.log.2.gz, as logrotate leaves them), with
+    the reason it cannot be read, if any; None for a tar or anything not gzip. Its size is counted by
+    decompressing it, since the size gzip writes at its end is only the last part's, modulo 4 GiB."""
+
+    def opened() -> Any:
+        return gzip.open(path if path else io.BytesIO(data or b""))
+
+    with open(path, "rb") if path else io.BytesIO(data or b"") as src:
+        if src.read(2) != b"\x1f\x8b":
+            return None
+    base = os.path.basename(name.replace("\\", "/"))
+    inner = base[:-3] if base.lower().endswith(".gz") else f"{base}.content"
+    size, reason = 0, None
+    allowance = Expansion(os.path.getsize(path) if path else len(data or b""))
+    try:
+        with opened() as fh:
+            first = fh.read(tarfile.BLOCKSIZE)
+            try:
+                tarfile.TarInfo.frombuf(first, "utf-8", "replace")
+                return None
+            except tarfile.EOFHeaderError:
+                return None  # an empty tar is two blocks of zeros
+            except tarfile.HeaderError:
+                size = len(first)
+            while chunk := fh.read(1024**2):
+                size += len(chunk)
+                if not allowance.fits(size):
+                    reason = f"{allowance.reason}; not read"
+                    break
+    except (OSError, EOFError, zlib.error) as exc:
+        reason = f"damaged gzip file ({error_text(exc, 100)}); not read"
+    return Member(inner, size, opened), reason
 
 
 class DeadlineExceeded(Exception):
