@@ -99,8 +99,8 @@ export interface Names {
 
 export type LimitSay =
   | { kind: 'aspect'; aspect: string; level: 'none' | 'part'; where: Names | null; by: string[]; missing: Missing[] }
-  | { kind: 'late'; aspect: string; from: number; items: { name: string | null; start: number; why?: 'cleared' | 'overwritten' }[]; total: number }
-  | { kind: 'early'; aspect: string; to: number; items: { name: string | null; end: number }[]; total: number }
+  | { kind: 'late'; aspects: string[]; from: number; items: { name: string | null; start: number; why?: 'cleared' | 'overwritten' }[]; total: number }
+  | { kind: 'early'; aspects: string[]; to: number; items: { name: string | null; end: number }[]; total: number }
   | { kind: 'cleared'; host: string; items: { log: string; ts: number; by: string | null }[]; total: number }
   | { kind: 'silent'; source: string; items: { name: string | null; from: number; to: number; more: number }[]; total: number }
   /** stopped: a shutdown or sleep is recorded just before; null when the System log that would say it is not there */
@@ -134,6 +134,8 @@ export interface CollectItem {
   before?: number
   /** the service keeps nothing older than this any more */
   since?: number
+  /** … which is after the whole period */
+  gone?: boolean
 }
 
 export interface CoverageMap {
@@ -549,18 +551,26 @@ export function analyseCoverage(input: CoverageInput): CoverageMap {
       const weight = g.state.level === 'none' ? def.weight : def.weight === 'high' ? 'medium' : 'low'
       add(weight, { kind: 'aspect', aspect: def.id, level: g.state.level as 'none' | 'part', where: g.tenant ? null : names(g.names), by: g.state.by, missing: g.state.missing })
     }
-    for (const [aspect, list] of late) {
-      const def = ASPECTS.find((a) => a.id === aspect)!
+    // what one log answers starts and stops with it: questions with the same hosts and times are one statement
+    const together = (of: Map<string, { name: string | null; state: AspectState }[]>, at: 'first' | 'last') => {
+      const same = new Map<string, { defs: AspectDef[]; list: { name: string | null; state: AspectState }[] }>()
+      for (const [aspect, list] of of) {
+        const key = list.map((x) => `${x.name}|${x.state[at]}`).join('\n')
+        const g = same.get(key) ?? { defs: [], list }
+        g.defs.push(ASPECTS.find((a) => a.id === aspect)!)
+        same.set(key, g)
+      }
+      return [...same.values()].map((g) => ({ ...g, aspects: g.defs.map((d) => d.id), weight: g.defs.map((d) => d.weight).sort((a, b) => WEIGHT[a] - WEIGHT[b])[0] }))
+    }
+    for (const { aspects, weight, list } of together(late, 'first')) {
       const items = list.map(({ name, state: s }) => {
         const why = name == null ? undefined : startReason(input, hostKey(name), s.by[0], s.first!)
         return { name, start: s.first!, ...(why ? { why } : {}) }
       })
-      add(def.weight, { kind: 'late', aspect, from: period!.from, items: items.sort((a, b) => b.start - a.start).slice(0, ITEMS), total: items.length })
+      add(weight, { kind: 'late', aspects, from: period!.from, items: items.sort((a, b) => b.start - a.start).slice(0, ITEMS), total: items.length })
     }
-    for (const [aspect, list] of early) {
-      const def = ASPECTS.find((a) => a.id === aspect)!
-      add(def.weight === 'high' ? 'medium' : 'low', { kind: 'early', aspect, to: period!.to, items: list.map(({ name, state: s }) => ({ name, end: s.last! })).slice(0, ITEMS), total: list.length })
-    }
+    for (const { aspects, weight, list } of together(early, 'last'))
+      add(weight === 'high' ? 'medium' : 'low', { kind: 'early', aspects, to: period!.to, items: list.map(({ name, state: s }) => ({ name, end: s.last! })).slice(0, ITEMS), total: list.length })
   }
   judge(hosts.flatMap((h) => h.aspects.map((state) => ({ name: h.name, state, all: h.aspects }))))
   judge(tenantAspects.map((state) => ({ name: null, state, all: tenantAspects })))
@@ -677,17 +687,21 @@ export function analyseCoverage(input: CoverageInput): CoverageMap {
     if (it.kind !== 'enable' && keeps) {
       const oldest = now - keeps * DAY
       if (period && period.from > oldest) it.before = period.from + keeps * DAY
-      else if (period) it.since = oldest
+      else if (period) {
+        it.since = oldest
+        if (period.to < oldest) it.gone = true
+      }
     }
     collect.push({ ...it, where: all.size ? names([...all].sort()) : null })
   }
 
   const order = (l: CoverageLimit) => ['cleared', 'tenant-audit-off', 'audit-off', 'silent'].indexOf(l.say.kind)
   limits.sort((a, b) => WEIGHT[a.weight] - WEIGHT[b.weight] || (order(b) >= 0 ? 1 : 0) - (order(a) >= 0 ? 1 : 0))
-  // what expires first, then what answers the most
+  // what expires first, then what answers the most; last what the service has deleted already
   collect.sort(
     (a, b) =>
       Number(a.kind === 'enable') - Number(b.kind === 'enable') ||
+      Number(!!a.gone) - Number(!!b.gone) ||
       (a.before ?? Infinity) - (b.before ?? Infinity) ||
       WEIGHT[a.weight] - WEIGHT[b.weight] ||
       b.aspects.length - a.aspects.length ||

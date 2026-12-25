@@ -81,7 +81,7 @@ describe('a Windows host', () => {
     expect(text).toMatch(/only the events 4688 Windows writes while it starts: process creation was not audited/)
     const next = m.collect.map((c) => coverageText('en').collect(c).what)
     expect(next.some((x) => /^Web server logs on WEB01: .*inetpub/.test(x))).toBe(true)
-    expect(next.some((x) => /^To turn on on WEB01: Audit Policy: "Process Creation"/.test(x))).toBe(true)
+    expect(next.some((x) => /^On WEB01, turn on: Audit Policy: "Process Creation"/.test(x))).toBe(true)
   })
 
   it('does not ask web logs of a host with no sign of a web server', async () => {
@@ -97,7 +97,7 @@ describe('a Windows host', () => {
     await examine()
     const m = await load()
     expect(says(m, 'cleared')).toEqual([{ kind: 'cleared', host: 'WS01', items: [{ log: 'Security', ts: T0 + 4 * D, by: 'amy' }], total: 1 }])
-    expect(says(m, 'late')).toContainEqual(expect.objectContaining({ aspect: 'logons', items: [{ name: 'WS01', start: T0 + 4 * D, why: 'cleared' }] }))
+    expect(says(m, 'late')).toContainEqual(expect.objectContaining({ aspects: expect.arrayContaining(['logons']), items: [{ name: 'WS01', start: T0 + 4 * D, why: 'cleared' }] }))
     expect(lines(m).join('\n')).toContain('from 2026-04-05 00:00:00Z, where the log was cleared. Nothing can be said of the time between.')
     // Sysmon recorded the programs from the start
     expect(level(m, 'WS01', 'programs').late).toBeUndefined()
@@ -122,7 +122,7 @@ describe('a Windows host', () => {
       },
     } as Evidence)
     await examine()
-    expect(says(await load(), 'late')).toContainEqual(expect.objectContaining({ aspect: 'logons', items: [expect.objectContaining({ why: 'overwritten' })] }))
+    expect(says(await load(), 'late')).toContainEqual(expect.objectContaining({ aspects: expect.arrayContaining(['logons']), items: [expect.objectContaining({ why: 'overwritten' })] }))
   })
 
   it('finds the days a log was silent while the machine wrote to its others, and not a machine that was off', async () => {
@@ -162,11 +162,11 @@ describe('a Microsoft 365 tenant', () => {
     const m = await load()
     const text = lines(m).join('\n')
     expect(m.hosts).toEqual([])
-    expect(text).toMatch(/Which messages were opened cannot be told from the evidence \(the records of the audit log: Exchange are there with no MailItemsAccessed among them/)
+    expect(text).toMatch(/Which messages were opened cannot be told from the evidence \(the records of the Unified Audit Log \(Exchange\) are there with no MailItemsAccessed among them/)
     expect(text).toMatch(/hold no non-interactive sign-in/)
-    expect(says(m, 'late')).toContainEqual(expect.objectContaining({ aspect: 'signins', items: [{ name: null, start: T0 + 4 * D }] }))
+    expect(says(m, 'late')).toContainEqual(expect.objectContaining({ aspects: ['signins'], items: [{ name: null, start: T0 + 4 * D }] }))
     // the sign-ins kept 30 days: past, forty days on; the audit log 180: still to be had
-    expect(m.collect.find((c) => c.source === 'entra-signin')).toMatchObject({ since: NOW - 30 * D })
+    expect(m.collect.find((c) => c.source === 'entra-signin')).toMatchObject({ since: NOW - 30 * D, gone: true })
     expect(m.collect.find((c) => c.source === 'ual-exchange')).toMatchObject({ before: T0 + D + 180 * D })
   })
 

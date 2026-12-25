@@ -35,8 +35,9 @@ takes part: every line follows from what the rows of the case are.
 | Records start after the period, or stop before it ends | the first and last record of what answers the question; with the reason when the log was cleared at that time, or when its first record is not number 1 (older ones were overwritten) |
 | A log was cleared | Security 1102, System 104 |
 | Auditing was turned off | the last 4719 of a subcategory removes success auditing, and its events do not go on being written after it |
-| A log was silent | 24 hours or more without a record in the Security or Sysmon log (48 for System) while the same machine wrote to its other logs; for the tenant, 24 hours without an Exchange audit record while there are sign-ins, or the reverse |
+| A log was silent | 24 hours or more without a record in the Security or Sysmon log (48 for System), and twelve times the log's usual time between two records, while the same machine wrote to its other logs; for the tenant, 24 hours without an Exchange audit record while there are sign-ins, or the reverse |
 | No record in any log | a day or more, inside the period, with whether a shutdown or sleep is recorded just before |
+| A log holds fewer than 20 records | the Security, System or Sysmon log of a machine that writes to it all day: an extract, or a log that was emptied |
 | The Security log lost events | 1101, 1104 |
 | Microsoft 365 auditing was turned off | `Set-AdminAuditLogConfig`, `Set-OrganizationConfig`, `Set-Mailbox`, `Set-MailboxAuditBypassAssociation` in the audit log |
 | An account of a finding has no record | the tenant has sign-ins or message access for other accounts and none for this one |

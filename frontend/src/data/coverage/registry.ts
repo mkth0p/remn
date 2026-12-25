@@ -222,7 +222,7 @@ export const SOURCES: SourceDef[] = [
     id: 'ual-entra',
     scope: 'tenant',
     categories: ['M365 Entra'],
-    label: w('audit log: Entra', 'journal d’audit : Entra'),
+    label: w('Unified Audit Log (Entra)', 'journal d’audit unifié (Entra)'),
     collect: w(
       'the Unified Audit Log, for every workload and operation (kept 180 days, a year for Entra, Exchange and SharePoint with Audit Premium)',
       "le journal d'audit unifié, pour toutes les charges de travail et opérations (conservé 180 jours, un an pour Entra, Exchange et SharePoint avec Audit Premium)",
@@ -233,7 +233,7 @@ export const SOURCES: SourceDef[] = [
     id: 'ual-exchange',
     scope: 'tenant',
     categories: ['M365 Exchange'],
-    label: w('audit log: Exchange', 'journal d’audit : Exchange'),
+    label: w('Unified Audit Log (Exchange)', 'journal d’audit unifié (Exchange)'),
     collect: w(
       'the Unified Audit Log for Exchange, every record type and operation (kept 180 days, a year with Audit Premium)',
       "le journal d'audit unifié pour Exchange, tous types d'enregistrement et opérations (conservé 180 jours, un an avec Audit Premium)",
@@ -244,7 +244,7 @@ export const SOURCES: SourceDef[] = [
     id: 'ual-files',
     scope: 'tenant',
     categories: ['M365 SharePoint', 'M365 OneDrive'],
-    label: w('audit log: SharePoint and OneDrive', 'journal d’audit : SharePoint et OneDrive'),
+    label: w('Unified Audit Log (SharePoint and OneDrive)', 'journal d’audit unifié (SharePoint et OneDrive)'),
     collect: w(
       'the Unified Audit Log for SharePoint and OneDrive (kept 180 days, a year with Audit Premium)',
       "le journal d'audit unifié pour SharePoint et OneDrive (conservé 180 jours, un an avec Audit Premium)",

@@ -615,9 +615,7 @@ def coverage(request: HttpRequest, key: str):
             raise BadParameter(f"{field} must be a list of at most 500 strings")
         return value
 
-    return _query(
-        request, key, lambda st, b: coverage_of(st, names(b, "sources"), names(b, "audited"), names(b, "operations"), names(b, "accounts"))
-    )
+    return _query(request, key, lambda st, b: coverage_of(st, names(b, "sources"), names(b, "audited"), names(b, "operations"), names(b, "accounts")))
 
 
 @permission("read", case="url")

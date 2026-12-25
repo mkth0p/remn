@@ -37,7 +37,7 @@ describe('Coverage page', () => {
     )
     render(<CoverageView />)
     expect((await screen.findAllByText(/Which programs ran on WS01 cannot be told from the evidence/)).length).toBe(1)
-    expect(screen.getByText(/^To turn on on WS01: Audit Policy: "Process Creation"/)).toBeTruthy()
+    expect(screen.getByText(/^On WS01, turn on: Audit Policy: "Process Creation"/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'WS01, which programs ran: not recorded' }))
     expect(screen.getByRole('status').textContent).toMatch(/The Security log holds no event 4688: they were not being recorded; not in the case: Sysmon log/)
 

@@ -136,7 +136,7 @@ function build(lang: 'en' | 'fr'): Language {
           : `${what}${where} is known only in part, from traces that do not keep every occurrence: ${traces} (${missing(l.missing)}). ${words(a.so)}`
       }
       case 'late': {
-        const what = words(ASPECT.get(l.aspect)!.label)
+        const what = list(l.aspects.map((a) => words(ASPECT.get(a)!.label)))
         const items =
           l.items.map((i) => (fr ? `${at(i.name)} à partir du ${ts(i.start)}${reason(i.why)}` : `${at(i.name)} from ${ts(i.start)}${reason(i.why)}`)).join('; ') + rest(l.total, l.items.length)
         return fr
@@ -144,7 +144,7 @@ function build(lang: 'en' | 'fr'): Language {
           : `The period examined starts at ${ts(l.from)}, but the records of ${what} start later: ${items}. Nothing can be said of the time between.`
       }
       case 'early': {
-        const what = words(ASPECT.get(l.aspect)!.label)
+        const what = list(l.aspects.map((a) => words(ASPECT.get(a)!.label)))
         const items = l.items.map((i) => (fr ? `${at(i.name)} jusqu'au ${ts(i.end)}` : `${at(i.name)} until ${ts(i.end)}`)).join('; ') + rest(l.total, l.items.length)
         return fr
           ? `La période examinée va jusqu'au ${ts(l.to)}, mais ce qui dirait ${what} s'arrête avant : ${items}.`
@@ -270,8 +270,8 @@ function build(lang: 'en' | 'fr'): Language {
     const what =
       c.kind === 'enable'
         ? fr
-          ? `À activer${where} : ${words(c.need!.enable!)}`
-          : `To turn on${where}: ${words(c.need!.enable!)}`
+          ? upper(`${where.trim()}, activer : ${words(c.need!.enable!)}`)
+          : upper(`${where.trim()}, turn on: ${words(c.need!.enable!)}`)
         : c.kind === 'extend'
           ? fr
             ? `${upper(words(src.label))}${where}, depuis le début de la période : ${words(src.collect)}`
@@ -291,9 +291,13 @@ function build(lang: 'en' | 'fr'): Language {
           ? `avant le ${day(c.before)} : le début de la période expire ensuite`
           : `before ${day(c.before)}: the start of the period expires then`
         : c.since != null
-          ? fr
-            ? `rien d'antérieur au ${day(c.since)} n'est encore conservé par défaut`
-            : `nothing older than ${day(c.since)} is still kept by default`
+          ? c.gone
+            ? fr
+              ? `la période n'est plus conservée par défaut (rien d'antérieur au ${day(c.since)}) : une copie archivée, s'il y en a une`
+              : `the period is no longer kept by default (nothing older than ${day(c.since)}): an archived copy, if there is one`
+            : fr
+              ? `rien d'antérieur au ${day(c.since)} n'est encore conservé par défaut`
+              : `nothing older than ${day(c.since)} is still kept by default`
           : ''
     return { what, why, when }
   }

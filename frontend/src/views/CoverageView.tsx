@@ -236,7 +236,7 @@ function Matrix({ title, scope, rows }: { title: string; scope: Scope; rows: { n
             <tbody>
               {rows.slice(0, shown).map((r, i) => (
                 <tr key={r.name}>
-                  <td>{r.name}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{r.name}</td>
                   {columns.map((c) => {
                     const a = r.aspects.find((x) => x.aspect === c.id)
                     if (!a || a.level === 'na')
@@ -333,7 +333,7 @@ function Bars({ held, period }: { held: Held[]; period: Period | null }) {
   return (
     <div className="col" style={{ gap: 4 }}>
       {span && (
-        <div className="row small dim mono" style={{ marginLeft: 230, justifyContent: 'space-between' }}>
+        <div className="row small dim mono" style={{ marginLeft: 230, marginRight: 100, justifyContent: 'space-between' }}>
           <span>{fmtUtc(span.from)}</span>
           <span>{fmtUtc(span.to)}</span>
         </div>
