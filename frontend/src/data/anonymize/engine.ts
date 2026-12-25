@@ -1,5 +1,6 @@
 import { TRANCO_10K } from '../../reference/tranco10k'
 import { orgNames, punycodeToUnicode, resembles } from './lookalike'
+import { ORDINARY } from './ordinary'
 import { fold, likeCase, type EntityType, type Pseudonymizer, type WordType } from './pseudonyms'
 
 /**
@@ -281,8 +282,14 @@ function ibanValid(text: string): boolean {
 }
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 
-/** A trie as one regular expression: thousands of names stay fast to scan for (an alternation of them is not). */
-export function trieRegex(words: Iterable<string>, dotDefanged = false, hyphen?: string): string {
+/** Each letter a name can carry an accent on, however it is typed: é, or e and a combining accent. */
+const ACCENTED = new Map(Object.entries({ a: 'àáâãäå', c: 'ç', e: 'èéêë', i: 'ìíîï', n: 'ñ', o: 'òóôõö', u: 'ùúûü', y: 'ýÿ' }).map(([ch, more]) => [ch, `[${ch}${more}][\\u0300-\\u036f]?`]))
+
+/**
+ * A trie as one regular expression: thousands of names stay fast to scan for (an alternation of them
+ * is not). With `accents`, a name learnt as helene is found written hélène.
+ */
+export function trieRegex(words: Iterable<string>, dotDefanged = false, hyphen?: string, accents = false): string {
   type Node = { end?: boolean; next: Map<string, Node> }
   const root: Node = { next: new Map() }
   let any = false
@@ -298,7 +305,7 @@ export function trieRegex(words: Iterable<string>, dotDefanged = false, hyphen?:
     n.end = true
   }
   if (!any) return ''
-  const atom = (ch: string) => (dotDefanged && ch === '.' ? '(?:\\.|\\[\\.\\])' : hyphen && ch === '-' ? hyphen : escapeRe(ch))
+  const atom = (ch: string) => (dotDefanged && ch === '.' ? '(?:\\.|\\[\\.\\])' : hyphen && ch === '-' ? hyphen : (accents && ACCENTED.get(ch)) || escapeRe(ch))
   const walk = (n: Node): string => {
     const alts = [...n.next.entries()].map(([ch, c]) => atom(ch) + walk(c))
     if (!alts.length) return ''
@@ -343,7 +350,7 @@ export interface AnonymizerState {
 export interface Leftovers {
   /** names the scan should have replaced and did not: none are expected */
   plain: string[]
-  /** the organisation's names left inside a longer word ("total" in "subtotal") */
+  /** the organisation's names left inside a longer word ("total" in "subtotal"), and people's names left as the ordinary word they also are ("will") */
   inside: string[]
 }
 
@@ -581,9 +588,9 @@ export class Anonymizer {
     for (const x of names) {
       if (x.length >= 4) {
         this.nameParts.add(x)
-        // jean.dupont tells that Jean and Dupont are names: found in free text when written as names are
-        if (/^\p{L}+$/u.test(x)) this.addWord(x, 'person')
       }
+      // jean.dupont tells that Jean and Dupont are names, found in free text too; so is Roy, unless its three letters are a word
+      if (/^\p{L}+$/u.test(x) && (x.length >= 4 || (x.length === 3 && !ORDINARY.has(x) && !HOST_ROLES.has(x)))) this.addWord(x, 'person')
       let set = this.siblings.get(x)
       if (!set) this.siblings.set(x, (set = new Set()))
       for (const y of names) if (y !== x) set.add(y).add(y[0])
@@ -871,9 +878,14 @@ export class Anonymizer {
     const domains = trieRegex([...this.internalDomains, ...this.lookalikeDomains, ...(this.options.external ? this.externalDomains : [])], true)
     if (domains) parts.push(`(?<fqdn>(?<![\\p{L}\\p{N}_.\\[\\]-])(?:[\\p{L}\\p{N}_-]+(?:\\.|\\[\\.\\]))*${domains}(?![\\p{L}\\p{N}_-]))`)
     // a name between underscores is still the name (export_jdupont_2026.csv), and so is an account before a number (jdupont2)
-    const words = trieRegex(this.words.keys())
+    const words = trieRegex(this.words.keys(), false, undefined, true)
     if (words) parts.push(`(?<word>${EDGE_B}${words}${EDGE_A})`)
-    const users = trieRegex([...this.words].filter(([, t]) => t === 'user').map(([w]) => w))
+    const users = trieRegex(
+      [...this.words].filter(([, t]) => t === 'user').map(([w]) => w),
+      false,
+      undefined,
+      true,
+    )
     if (users) parts.push(`(?<usern>${EDGE_B}${users}(?=\\d{1,4}${EDGE_A}))`)
     // the organisation's names once more, without edges: inside acmefr, AcmeVPN, svc_acme2024
     const org = trieRegex([...this.words].filter(([, t]) => t === 'label' || t === 'term').map(([w]) => w))
@@ -884,7 +896,23 @@ export class Anonymizer {
   /** what a word is read as: what it was first replaced as, else what the first pass learnt */
   private typeOf(n: string): WordType | undefined {
     if (this.kept.has(n)) return undefined
-    return this.p.types.get(n) ?? this.words.get(n)
+    const known = this.p.types.get(n) ?? this.words.get(n)
+    if (known) return known
+    // hélène, where the case writes the name helene
+    const plain = fold(n)
+    return plain === n || this.kept.has(plain) ? undefined : this.words.get(plain)
+  }
+
+  /**
+   * A part of a person's name, alone and without a capital, that is read as the word it also is: a
+   * role or a function of a display name ("service", "report"), which says nothing, or an ordinary
+   * word that is a name too ("will", "mark"), which the caller counts as left in clear. Any other is
+   * the name, however it is written: people type "check dupont" as often as "check Dupont".
+   */
+  private asWord(original: string, n: string): 'role' | 'ordinary' | null {
+    if (/^\p{Lu}/u.test(original) || /[\s,]/.test(n)) return null
+    if (GENERIC_PARTS.has(n) || WELL_KNOWN.has(n) || HOST_ROLES.has(n) || GENERIC_LABELS.has(n)) return 'role'
+    return ORDINARY.has(n) && !this.options.strictNames ? 'ordinary' : null
   }
 
   /** one word as its token, written as the original was */
@@ -906,8 +934,7 @@ export class Anonymizer {
     const n = norm(original)
     const type = this.typeOf(n)
     if (!type) return null
-    // a name on its own is read as one only when it is written as a name
-    if (type === 'person' && !/^\p{Lu}/u.test(original) && !/[\s,]/.test(n)) return null
+    if (type === 'person' && this.asWord(original, n)) return null
     if (!this.p.types.has(n)) this.p.types.set(n, type)
     return this.as(type, original)
   }
@@ -1071,7 +1098,9 @@ export class Anonymizer {
     const carries = ours || mappedDomain !== domain
     const n = norm(local)
     let mappedLocal: string
-    if (this.typeOf(n)) mappedLocal = this.word(local) ?? local
+    // before an @ a name is a name, an ordinary word or not (will@acme-corp.fr)
+    const type = this.typeOf(n)
+    if (type) mappedLocal = this.as(type, local)
     else if ((carries || this.options.external) && !WELL_KNOWN.has(n) && !FUNCTIONAL_MAILBOX.test(n)) mappedLocal = this.account(local)
     // someone's own address elsewhere (jean.dupont@gmail.com): the parts that are known names
     else mappedLocal = this.account(local, false)
@@ -1166,7 +1195,7 @@ export class Anonymizer {
       const parts: string[] = []
       const domains = trieRegex(this.internalDomains, true)
       if (domains) parts.push(`(?<fqdn>(?<![\\p{L}\\p{N}_-])${domains}(?![\\p{L}\\p{N}_-]))`)
-      const words = trieRegex(this.words.keys())
+      const words = trieRegex(this.words.keys(), false, undefined, true)
       if (words) parts.push(`(?<word>${EDGE_B}${words}${EDGE_A})`)
       const org = trieRegex([...this.words].filter(([, t]) => t === 'label' || t === 'term').map(([w]) => w))
       if (org) parts.push(`(?<org>${org})`)
@@ -1187,7 +1216,11 @@ export class Anonymizer {
         found.inside.push(str.slice(i, j))
         return fix && this.options.strictNames ? this.atom(this.listed.has(n) ? 'term' : 'label', m) : m
       }
-      if (g.word !== undefined && this.typeOf(n) === 'person' && !/^\p{Lu}/u.test(m) && !/[\s,]/.test(n)) return m
+      const left = g.word !== undefined && this.typeOf(n) === 'person' ? this.asWord(m, n) : null
+      if (left) {
+        if (left === 'ordinary') found.inside.push(m)
+        return m
+      }
       // a name made of nothing but roles is its own pseudonym (svc-backup)
       const out = g.fqdn !== undefined ? this.domain(m) : (this.word(m) ?? m)
       if (out === m) return m
