@@ -12,6 +12,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
 from forensic.access import permission
+from services import scopes
 from services.analysis.attachments.magic import DANGEROUS_EXT
 from services.parsers.mail.common import MAIL_WEIGHTS, STRONG_FLAGS
 from services.reference import eventids, flags
@@ -109,5 +110,6 @@ def meta(request):
             "rules": bundled_rules(settings.RULES_DIR),
             "packs": packs.list_packs(),
             "measures": measures.summary(),
+            "scopes": scopes.describe(),
         }
     )

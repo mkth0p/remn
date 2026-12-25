@@ -88,6 +88,7 @@ def build(version: str, root: Path = ROOT) -> dict:
     components = (
         _python(root / "backend" / "requirements.txt", "backend")
         + _python(root / "backend" / "requirements-optional.txt", "backend-optional")
+        + _python(root / "backend" / "requirements-disk.txt", "backend-optional")
         + _npm(root / "frontend" / "package-lock.json")
         + _cargo(root / "frontend" / "wasm" / "evtx" / "Cargo.lock")
         + _hayabusa(root / "Dockerfile")

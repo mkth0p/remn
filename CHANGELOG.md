@@ -49,6 +49,14 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   reading only, with pseudonyms in place of the organisation's names unless turned off, no
   lookup by a third party, and proposals only on request and into a copy of the case. See
   docs/cli.md.
+- Disk images are read. A server-store case can take an E01, raw, VMDK, VHD, VHDX, QCOW2, VDI or
+  ISO image from a folder of the server (`FORENSIC_EVIDENCE_DIRS`): the Evidence page shows its
+  volumes, then the server hashes it where it lies, compares it with the hash stored at acquisition
+  and reads the Windows or Linux artifacts in it into the case, with a line for each volume and
+  artifact saying how far it was read. ISO, IMG, VHD and VHDX files that arrive by mail or in a
+  package are listed file by file, and the shortcuts in them have their targets read. Each kind of
+  evidence is now declared in one place, so another can be added without touching the rest. The
+  Linux and FAT file systems are an optional install (`backend/requirements-disk.txt`).
 - What goes to a model can carry pseudonyms in place of the organisation's names (Settings → AI:
   when the model is outside the organisation, which is the default and means Claude Code; always;
   never). A gateway between the agent and the transport rewrites the question, the tool results,

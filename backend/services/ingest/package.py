@@ -7,6 +7,7 @@ import io
 import itertools
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -17,6 +18,7 @@ from typing import Any
 
 from forensic.build import VERSION
 from services.analysis import hayabusa
+from services.analysis.attachments.magic import DANGEROUS_EXT, extension_of
 from services.ingest import staging
 from services.ingest.pipeline import (
     REST_OF_ARCHIVE,
@@ -34,7 +36,7 @@ from services.ingest.pipeline import (
 )
 from services.ingest.reconcile import reconcile
 from services.ingest.staging import size_text
-from services.parsers import collection, evtx_parser, m365, native, triage, weblog
+from services.parsers import collection, evtx_parser, images, m365, native, triage, weblog
 from services.parsers.mail.common import ParseContext
 
 MAX_FILES = 20_000
@@ -75,6 +77,11 @@ BUDGET_SPENT = f"native decoding budget for this package is spent ({MAX_NATIVE_D
 MAX_MEMBER = 4 * 1024**3
 MAX_TOTAL = 16 * 1024**3
 MAX_STRUCTURED = 64 * 1024**2
+# how long the listing of one small disk image may take, and the most files copied out of it to read
+MAX_IMAGE_SECONDS = 120.0
+MAX_IMAGE_COPIES = 5_000
+# the files of an image looked into as an attachment would be (macros, scripts, YARA)
+MAX_IMAGE_LOOKS = 40
 
 
 def request_budget(claim: bool = False) -> dict[str, Any]:
@@ -104,6 +111,58 @@ def _unlink(path: str | None) -> None:
             pass
 
 
+_WINDOWS = re.compile(r"^(?:windows|winnt)/system32/config/", re.I)
+
+
+def _look(f: dict[str, Any], folder: str, looks: int) -> tuple[dict[str, Any] | None, int]:
+    """What the attachment analysers say of a file of an image that can run something, for the
+    first MAX_IMAGE_LOOKS of them, and how many have been looked into."""
+    if not f.get("kept") or looks >= MAX_IMAGE_LOOKS or f["size"] > MAX_STRUCTURED:
+        return None, looks
+    if DANGEROUS_EXT.get(extension_of(f["path"])) in (None, "text", "data", "archive", "disk_image", "mail"):
+        with open(os.path.join(folder, str(f["f"])), "rb") as fh:
+            if not fh.read(2) == b"MZ":
+                return None, looks
+    from services.analysis.attachments.analyzer import analyze_attachment
+
+    with open(os.path.join(folder, str(f["f"])), "rb") as fh:
+        return analyze_attachment(PurePosixPath(f["path"]).name, fh.read(), None, depth=2), looks + 1
+
+
+def _image_row(f: dict[str, Any], volume: dict[str, Any], details: dict[str, Any] | None, context: dict[str, Any]) -> dict[str, Any]:
+    path = str(f["path"])
+    data = {k: f[k] for k in ("path", "size", "modified", "hidden", "kind", "sha256", "md5", "note", "error") if f.get(k) not in (None, False, "")}
+    data["volume"] = {k: volume.get(k) for k in ("format", "label", "offset")}
+    row: dict[str, Any] = {
+        "recordKind": "observation",
+        "artifactType": "image-file",
+        "eventId": None,
+        "ts": None,
+        "observedAt": collection.timestamp(context.get("collectedAt")) if context.get("collectedAt") else None,
+        "parserVersion": images.VERSION,
+        "provider": "REMN Image",
+        "category": "collection:image-file",
+        "path": path,
+        "name": PurePosixPath(path).name,
+        "hashes": ",".join(f"{a.upper()}={f[a]}" for a in ("sha256", "md5") if f.get(a)) or None,
+        "data": data,
+    }
+    said = f"image file: {path}"
+    if details:
+        data.update(realType=details.get("realExt"), risk=details.get("risk"), flags=details.get("flags"))
+        lnk = (details.get("details") or {}).get("lnk")
+        if lnk and lnk.get("commandLine"):
+            data["shortcut"] = {k: v for k, v in lnk.items() if k != "strings"}
+            row.update(commandLine=lnk["commandLine"], image=lnk.get("target"))
+            said += f" starts {lnk['commandLine']}"
+    if f.get("hidden"):
+        said += " (hidden)"
+    if str(f.get("note") or "").startswith("only in"):
+        said += " (a name Windows does not show)"
+    row["summary"] = said[:2000]
+    return row
+
+
 class PackageSource:
     def __init__(
         self,
@@ -122,6 +181,8 @@ class PackageSource:
         self.name, self.path, self.data = name, path, data
         self.tmp_dir, self.ctx, self.include_raw = tmp_dir, ctx, include_raw
         self.package_id = package_id
+        # the digest of the disk image this package is, for the rows of its files
+        self.image_sha256: str | None = package_id or None
         self.format = "investigation-package"
         self.files: list[dict[str, Any]] = []
         self.context: dict[str, Any] = {}
@@ -173,6 +234,9 @@ class PackageSource:
         # it, and what reading their dates came to across every member (shared with nested packages)
         self.dates: m365.DateSetting | None = None
         self.cloud_counts: dict[str, int] = dict.fromkeys(m365.DATE_COUNTS, 0)
+        # a disk image is listed once, by its own worker, which copies out the files to read: the
+        # context that holds the copies, what was listed, their folder and the bytes they take
+        self._image: tuple[Any, images.Listing, str, int] | None = None
         self.evtx_held: dict[str, tuple[dict[str, Any], str]] = {}
         # event logs that came after the hold was full: parsed, but never seen by the engines
         self.not_scanned = 0
@@ -409,6 +473,94 @@ class PackageSource:
                 pass
             yield Member(name, size, lambda p=real: open(p, "rb")), None
 
+    def _members_image(self, every: bool = False) -> Iterator[tuple[Member, str | None]]:
+        """The files of a small disk image (ISO, IMG, VHD, VHDX). They are listed once and those
+        there is room for copied out, each under its number, so no name in the image is a path here."""
+        if self._image is None:
+            path, staged = self.path, None
+            if path is None:
+                with tempfile.NamedTemporaryFile(dir=self.tmp_dir, suffix=".member", delete=False) as out:
+                    out.write(self.data or b"")
+                    path = staged = out.name
+            # each copy is copied once more to be read, so half the room is for the copies
+            room = max(0, min(self.budget["heldCap"] - self.budget["held"], MAX_TOTAL - self.budget["bytes"])) // 2
+            seconds = max(1.0, min(MAX_IMAGE_SECONDS, MAX_NATIVE_SECONDS - self.budget["decodeSeconds"]))
+            started = time.monotonic()
+            held = images.listing(
+                path, self.tmp_dir, read=2 * room, keep=room, each=min(self.budget["memberCap"], room), files=MAX_IMAGE_COPIES, seconds=seconds
+            )
+            try:
+                found, folder = held.__enter__()
+            finally:
+                self.budget["decodeSeconds"] += time.monotonic() - started
+                self.budget["decodes"] += 1
+                _unlink(staged)
+            copied = sum(f["size"] for f in found.files if f.get("kept"))
+            self.budget["held"] += copied
+            self._image = (held, found, folder, copied)
+        _held, found, folder, _copied = self._image
+        files = [f for f in found.files if f["kind"] != "dir"]
+        for i, f in enumerate(files):
+            if i >= MAX_FILES and not every:
+                self.inventory_complete = False
+                break
+            # a name an image gives may start at its root or climb out of it; it is only a label here
+            name = str(f["path"]).lstrip("/\\") or f"(file {f['f']})"
+            copy = os.path.join(folder, str(f["f"]))
+            if f.get("kept"):
+                yield Member(name, f["size"], lambda copy=copy: open(copy, "rb")), None
+            elif f["kind"] == "file" and f["size"] == 0 and not f.get("error"):
+                yield Member(name, 0, lambda: io.BytesIO(b"")), None
+            else:
+                why = (
+                    "a link"
+                    if f["kind"] == "link"
+                    else f.get("error")
+                    or ("listed and hashed; no room was left to read it" if f.get("sha256") else "listed only: past what is read of one image")
+                )
+                yield Member(name, f["size"], lambda: io.BytesIO(b"")), why
+
+    def _release_image(self) -> None:
+        if self._image is not None:
+            held, _found, _folder, copied = self._image
+            self._image = None
+            self._unstage(copied)
+            held.__exit__(None, None, None)
+
+    def _image_rows(self) -> Iterator[dict[str, Any]]:
+        """One observation a file of the image, with its hashes and, for a shortcut, what it starts;
+        and an entry a volume in the coverage table, so a volume that could not be read is said."""
+        if self._image is None:
+            return
+        _held, found, folder, _copied = self._image
+        for i, volume in enumerate(found.volumes):
+            entry: dict[str, Any] = {
+                "name": f"image!/volume {i + 1}",
+                "size": volume.get("size") or 0,
+                "memberIndex": -1,
+                "status": "unsupported" if volume.get("reason") else "parsed",
+                "count": 0,
+                "format": volume.get("format"),
+                "sha256": self.image_sha256,
+            }
+            if volume.get("reason"):
+                entry["reason"] = str(volume["reason"])[:300]
+            said = [str(n) for n in volume.get("notes") or []]
+            if any(f["v"] == volume["volume"] and _WINDOWS.search(f["path"]) for f in found.files):
+                said.insert(0, "holds a Windows installation, read here as a list of files: add it as a disk image on the server to read its artifacts")
+            if said:
+                entry["note"] = "; ".join(said)[:300]
+            self.files.append(entry)
+            looks = 0
+            for f in found.files:
+                if f["v"] != volume["volume"] or f["kind"] == "dir":
+                    continue
+                details, looks = _look(f, folder, looks)
+                yield from self._emit(entry, str(f["path"]).lstrip("/\\"), f["f"], [("event", _image_row(f, volume, details, self.context))])
+        if found.stopped:
+            self.inventory_complete = False
+            self.files.append({"name": "image!/listing", "size": 0, "memberIndex": -1, "status": "error", "count": 0, "reason": found.stopped})
+
     def _release_evtx(self) -> None:
         for tmp_path, (entry, _name) in list(self.evtx_held.items()):
             self.budget["deferredBytes"] = max(0, self.budget["deferredBytes"] - int(entry.get("size") or 0))
@@ -595,6 +747,8 @@ class PackageSource:
                     # cannot even list the members after it
                     self.inventory_complete = False
                     yield Member(REST_OF_ARCHIVE, 0, lambda: io.BytesIO(b"")), f"{exc}; the members after this point were not listed"
+        elif images.is_image_file(self.path) if self.path else images.is_image_bytes(self.data or b""):
+            yield from self._members_image(every)
         else:
             yield (
                 Member(
@@ -615,6 +769,7 @@ class PackageSource:
             for held_path in list(self.deferred):
                 self._release(held_path)
             self._release_evtx()
+            self._release_image()
             if self._extracted:
                 shutil.rmtree(self._extracted, ignore_errors=True)
                 self._extracted = None
@@ -686,7 +841,8 @@ class PackageSource:
                 with open(tmp_path, "rb") as fh:
                     head = fh.read(SNIFF_BYTES)
                 low = member.name.lower()
-                if detect_archive(member.name, head) or head.startswith(b"MSCF"):
+                image = None if head.startswith(b"MSCF") else images.is_image_file(tmp_path)
+                if image or detect_archive(member.name, head) or head.startswith(b"MSCF"):
                     if self.depth >= 3:
                         raise ValueError("nested archive depth exceeds 3")
                     decoded = None
@@ -727,6 +883,7 @@ class PackageSource:
                             depth=self.depth + 1,
                             inherited_context=inherited,
                         )
+                        nested.image_sha256 = entry["sha256"] if image else None
                         nested.engines = list(self.engines)
                         nested.filesystem = self.filesystem
                         nested.run_engine = self.run_engine
@@ -756,7 +913,7 @@ class PackageSource:
                                 self.ranges[k]["firstTs"] = min(x for x in [self.ranges[k]["firstTs"], v["firstTs"]] if x is not None)
                                 self.ranges[k]["lastTs"] = max(x for x in [self.ranges[k]["lastTs"], v["lastTs"]] if x is not None)
                         self.inventory_complete &= nested.inventory_complete
-                        entry.update(status="parsed", format="cab" if decoded else "archive", count=sum(nested.counts.values()))
+                        entry.update(status="parsed", format="cab" if decoded else image or "archive", count=sum(nested.counts.values()))
                         if nested_error:
                             raise nested_error
                     finally:
@@ -849,6 +1006,10 @@ class PackageSource:
                     # a message file sits in no mail folder of its own: the directory that holds it is one, as in a mail archive
                     folder = member.name.rpartition("/")[0] if source.format in ("eml", "msg") else ""
                     rows = (("mail", {**r, "folder": r.get("folder") or folder}) for r in source)
+                elif self._image is not None:
+                    # a program in an image is what the image is about: its row says what it is
+                    entry.update(status="metadata", reason="listed and hashed")
+                    continue
                 else:
                     entry.update(status="unsupported", reason="no parser for this member; inventoried and hashed")
                     continue
@@ -957,6 +1118,7 @@ class PackageSource:
                     self._unstage(size)
                 _unlink(tmp_path)
 
+        yield from self._image_rows()
         yield from self._drain_native()
         yield from self._drain_triage()
         self._drain_engines()

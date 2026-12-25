@@ -521,6 +521,19 @@ a job is read, followed and cancelled only with its case's key, and no answer ab
 carries the key. Reading a store (an export included) never creates one: a key nobody wrote
 to is a 404.
 
+### Disk images
+
+A disk image is read in place, in a folder the operator named (`FORENSIC_EVIDENCE_DIRS`), and never
+written to. The page sends a path; the server resolves it, links included, and refuses one outside
+those folders. Anyone who may add evidence to a case can open every image in them.
+
+The parse process above does not open the image itself. It starts a second process, the only one
+that loads the disk libraries, with memory and time limits of its own, and talks to it in JSON. An
+audit hook in that process refuses to open any file but the image and its working folder. The hook
+stops a library led astray by a hostile image (a virtual disk that names `/etc/shadow` as its base,
+for example); it does not hold code that has taken the process over, for which the limits of the
+parse process are the boundary.
+
 ## Text in the evidence that addresses the model
 
 The analyst agent reads tool results, the triage pass reads item summaries, and the

@@ -151,6 +151,12 @@ stopped it. What each operating system enforces is on the
 [security page](security.md#each-parse-in-a-process-of-its-own). Starting it costs about 0.2 s
 per file.
 
+**Scopes.** Each kind of evidence is a scope: a folder under `backend/services/scopes/` that
+declares what it recognises, how the evidence arrives, the class that reads it in the parse
+process, the tables its rows go to and what it can never show (`scopes/base.py`). Adding one is
+its folder and one line in `scopes/__init__.py`; `tests/backend/test_scopes.py` does it with a
+stub. `GET /api/meta` lists them.
+
 **Job slots.** Server-store ingests, rule runs and rescores are jobs: a thread of the server
 process each, at most two running at once, the others queued. The parse a job starts is a parse
 process like any other, so a job's parse and its writes to the store run on two cores. Jobs are

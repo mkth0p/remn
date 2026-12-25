@@ -1,6 +1,7 @@
 /**
  * Read queries over IndexedDB used by the views and by the AI tools.
  */
+import { holdsFiles } from './packageCoverage'
 import Dexie from 'dexie'
 import { getDb, type EventRow, type Facet, type MailBody, type MailRow } from '../db/schema'
 import { compileFilter, extractEventIds, getPath, type Filter, type SettingsLike } from '../rules/filter'
@@ -605,7 +606,7 @@ export async function caseSummary(caseId: number): Promise<Record<string, unknow
   for (const e of evidence) {
     const s = e.stats as { firstTs?: number; lastTs?: number; eventRange?: { firstTs?: number; lastTs?: number }; mailRange?: { firstTs?: number; lastTs?: number } } | undefined
     if (!s) continue
-    if (e.kind === 'package') {
+    if (holdsFiles(e)) {
       for (const [range, target] of [
         [s.eventRange, evRange],
         [s.mailRange, mailRange],
@@ -620,7 +621,17 @@ export async function caseSummary(caseId: number): Promise<Record<string, unknow
     if (s.lastTs != null) tgt.last = tgt.last == null ? s.lastTs : Math.max(tgt.last, s.lastTs)
   }
   return {
-    evidence: evidence.map((e) => ({ id: e.id, name: e.name, kind: e.kind, format: e.format, size: e.size, count: e.count, sha256: e.sha256Client, integrity: e.integrity, status: e.status })),
+    evidence: evidence.map((e) => ({
+      id: e.id,
+      name: e.name,
+      kind: e.kind,
+      format: e.format,
+      size: e.size,
+      count: e.count,
+      sha256: e.sha256Client ?? e.sha256Server,
+      integrity: e.integrity,
+      status: e.status,
+    })),
     counts: { events, mails, findings: findings.length, iocs },
     eventsTimeRange: { firstIso: evRange.first ? new Date(evRange.first).toISOString() : null, lastIso: evRange.last ? new Date(evRange.last).toISOString() : null },
     mailsTimeRange: { firstIso: mailRange.first ? new Date(mailRange.first).toISOString() : null, lastIso: mailRange.last ? new Date(mailRange.last).toISOString() : null },

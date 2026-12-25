@@ -1,6 +1,6 @@
 from django.urls import path
 
-from api.views import access, ai, chains, enrich, health, ingest, meta, relationships, reputation, rules, sessions, store, stories, upload, webserver
+from api.views import access, ai, chains, enrich, health, images, ingest, meta, relationships, reputation, rules, sessions, store, stories, upload, webserver
 
 urlpatterns = [
     path("health", health.health),
@@ -39,6 +39,9 @@ urlpatterns = [
     path("store/<str:key>", store.store_root),
     path("store/<str:key>/evidence/<int:evidence_id>", store.delete_evidence),
     path("store/<str:key>/ingest", store.ingest),
+    path("store/<str:key>/images", images.browse),
+    path("store/<str:key>/images/probe", images.probe),
+    path("store/<str:key>/images/register", images.register),
     path("store/<str:key>/import", store.import_rows),
     path("store/<str:key>/export", store.export_rows),
     path("store/<str:key>/search", store.search),

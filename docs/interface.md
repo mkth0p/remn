@@ -116,6 +116,11 @@ it does not take a number another browser already gave. Two files added from two
 same moment can still be given one number; the server refuses the second (409), and its error
 says to add the file again, which then takes the next free number.
 
+In a server case, "Add a disk image from the server" browses the server's evidence folders, opens
+an image to show its volumes, and reads it into the case. The job goes on when the page is closed
+and is taken up again when the case is opened. The detail of the evidence shows, for each volume,
+what was read of each artifact and why not more ([disk images](sources.md#disk-images)).
+
 ## Events and Mails
 
 Events and Mails share one query bar (search, time range, conditions, business hours,

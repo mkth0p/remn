@@ -213,6 +213,8 @@ FLAGS: dict[str, str] = {
     "unsupported_archive_format": "Archive format not fully parsed (rar/7z/cab): names sniffed only.",
     "disk_image_contains_executable": "Disk image contains an executable.",
     "disk_image_contains_shortcut": "Disk image contains a shortcut.",
+    "disk_image_hidden_payload": "Disk image hides a program, script or shortcut from the folder view (hidden attribute, or a name only one of its file trees holds).",
+    "disk_image_unreadable": "The files of the disk image could not be listed; the names found in its bytes are given instead.",
     "html_attachment": "HTML attachment (phishing page / smuggling carrier).",
     "html_smuggling": "HTML smuggling: the page reconstructs and drops a file in the browser.",
     "html_smuggling_possible": "Some HTML smuggling techniques present.",

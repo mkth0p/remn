@@ -238,8 +238,9 @@ as an error with that reason. These versions are checked on prefetch files Windo
 wrote (`tests/fixtures/real/prefetch/`). Registry last-write times remain metadata;
 no transaction-log replay or deleted-key recovery is performed. In-transaction hives
 are identified in the original fields. Services and Run/RunOnce values become
-configuration observations. Memory/disk images and arbitrary collector schemas
-still require exported records or additional adapters.
+configuration observations. Memory images and arbitrary collector schemas still
+require exported records or additional adapters; disk images are read from the server
+([Data sources](sources.md#disk-images)).
 
 CAB supports uncompressed and MSZIP members; LZX/Quantum and duplicate-name CABs
 produce explicit errors. A CAB expands to at most 256 MiB across at most 20,000

@@ -115,6 +115,9 @@ once. Both are off on a private server and on in browser-only mode; see
 | DELETE | `/api/store/<key>` | own | closed |
 | DELETE | `/api/store/<key>/evidence/<evidence_id>` | write | closed |
 | POST | `/api/store/<key>/ingest` | write | closed |
+| GET | `/api/store/<key>/images` | write | closed |
+| POST | `/api/store/<key>/images/probe` | write | closed |
+| POST | `/api/store/<key>/images/register` | write | closed |
 | POST | `/api/store/<key>/import` | write | closed |
 | GET | `/api/store/<key>/export` | read | closed |
 | POST | `/api/store/<key>/search` | read | closed |
@@ -158,7 +161,8 @@ Hayabusa are available), `engines`, `providers`, `ollama` (reachable, models, de
 `accounts` (whether accounts are on) and `account` (the name and role of the caller). A full
 server also gives its paths, platform and Python version; a browser-only one leaves them out.
 
-**`GET /api/meta`.** Reference data for the page: event id descriptions, logon types, status
+**`GET /api/meta`.** The kinds of evidence the server reads (`scopes`: transports, limits, and why
+one is unavailable). Reference data for the page: event id descriptions, logon types, status
 codes, flag descriptions, the mail score weights, the bundled rules (`rules`, each with its
 file, YAML text and measure), the community pack manifests (`packs`) and a summary of the rule
 measure (`measures`).
@@ -310,6 +314,24 @@ in the case, and the browser removes that evidence once the job is done. Respons
 `sha256Server`, `integrity` (`verified` when the browser's and the server's digests agree,
 `mismatch` when they differ), Hayabusa's `findings` and `engineSummaries`. 409 (`evidenceId`)
 when the case already holds another file under that evidence number.
+
+**`GET /api/store/<key>/images?dir=`.** The folders and disk images of the server's evidence
+folders (`FORENSIC_EVIDENCE_DIRS`): `{"dir", "parent", "entries": [{"name", "path", "kind":
+"dir" | "image", "size"}], "truncated"}`. Without `dir`, the evidence folders themselves. 409
+`diskImages` when the server reads no disk image, with the reason. A path outside the folders,
+through a link included, is refused.
+
+**`POST /api/store/<key>/images/probe`.** `{"path"}`: opens an image and lists what is on it,
+as a job that writes nothing to the case. Response `{"jobId"}`; the job's result is `{"path",
+"files", "size", "layout"}`, the layout naming the container, the hash it stores, the operating
+system and each volume with its file system, encryption and shadow copies.
+
+**`POST /api/store/<key>/images/register`.** Hashes an image where it lies and reads it into the
+case, as a job: `{"path", "evidence": {"id", "addedAt"}, "options": {"includeRaw", "fileSystem",
+"verify", "dates"}}`. `fileSystem` adds the `$MFT` and the USN journal; `verify` compares the disk
+with the hash its acquisition stored. Response `{"jobId"}`; the result is that of `ingest`, with
+the layout, the coverage of each volume and extractor and the integrity under `stats.image`. 409
+(`evidenceId`) when the case already holds another file under that number.
 
 **`POST /api/store/<key>/import`.** Rows already parsed, as NDJSON lines `{"type": "evidence"
 | "event" | "mail", ...}`: how a browser case moves to the server store, and how a bundle is

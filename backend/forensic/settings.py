@@ -184,6 +184,10 @@ if FORENSIC_PARSE_UID and not FORENSIC_PARSE_UID.isdigit() and os.name == "posix
         raise ImproperlyConfigured(f"FORENSIC_PARSE_UID: no account named {FORENSIC_PARSE_UID!r} on this system") from None
 # Advisory threshold (MB) above which the UI suggests the server store instead of IndexedDB.
 FORENSIC_STORE_THRESHOLD_MB = _env_int("FORENSIC_STORE_THRESHOLD_MB", 150)
+# Folders of this server whose disk images can be added to a case by their path, read in place and
+# never written to, separated as in PATH (":" on Linux and macOS, ";" on Windows). Everyone who may
+# write to a case can read every image in them. Empty leaves disk images off.
+FORENSIC_EVIDENCE_DIRS = [d.strip() for d in os.environ.get("FORENSIC_EVIDENCE_DIRS", "").split(os.pathsep) if d.strip()]
 # Files smaller than this are handled fully in memory by the parsers.
 FORENSIC_IN_MEMORY_MB = _env_int("FORENSIC_IN_MEMORY_MB", 256)
 

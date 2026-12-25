@@ -6,6 +6,7 @@
 import { getDb, type Case, type EventRow, type MailRow } from '../../db/schema'
 import type { Condition, Filter } from '../../rules/filter'
 import { loadEvidenceGaps } from '../evidenceGaps'
+import { holdsFiles } from '../packageCoverage'
 import { getSource, type DataSource } from '../source'
 import { folderLeaf, idKey, OPERATIONS, readAccess, type Access } from './accesses'
 import { actorOf, addressIn, type AttackerInput } from './attacker'
@@ -181,7 +182,7 @@ export async function loadExposure(kase: Case, input: AttackerInput, signal?: Ab
   // the messages the records name
   const ids = [...new Set([...mine.flatMap((a) => (a.kind === 'read' || a.kind === 'sent' || a.kind === 'handled' ? a.ids : [])), ...traces.map((t) => t.messageId)].map(idKey))]
   const mails = new Map<string, MailRef[]>()
-  const files = evidence.filter((e) => e.id != null && (e.kind === 'mail' || e.kind === 'package'))
+  const files = evidence.filter((e) => e.id != null && (e.kind === 'mail' || holdsFiles(e)))
   const total = files.length ? await source.countMails({}, signal) : 0
   if (total)
     for (let i = 0; i < ids.length; i += IDS_PER_QUERY) {

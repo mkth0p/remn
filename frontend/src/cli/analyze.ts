@@ -7,7 +7,7 @@
 import { existsSync, lstatSync, openAsBlob, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { buildReportDocx } from '../data/reportDocx'
-import { packageCoverageIssues } from '../data/packageCoverage'
+import { holdsFiles, packageCoverageIssues } from '../data/packageCoverage'
 import { buildReportHtml, evidenceIssue } from '../data/reportHtml'
 import { reportText, type ReportLanguage } from '../data/reportText'
 import { effectiveSeverity, SEVERITIES } from '../data/review'
@@ -159,7 +159,7 @@ export async function summarise(kase: Case, stories: StoryResult, files: string[
       ...evidence
         .filter((e) => e.status === 'done')
         .flatMap((e) => {
-          const issue = e.kind === 'package' ? packageCoverageIssues(e, en).join('; ') : evidenceIssue(e, en)
+          const issue = holdsFiles(e) ? packageCoverageIssues(e, en).join('; ') : evidenceIssue(e, en)
           return issue ? [`${e.name}: ${issue}`] : []
         }),
       ...evidence.filter((e) => e.integrity === 'mismatch').map((e) => `${e.name}: the bytes parsed are not the bytes of the file`),

@@ -49,8 +49,8 @@ Everything becomes rows of two tables, events and mails. See [Data sources](sour
 
 - It does not collect evidence: it installs nothing on the machines under investigation and
   acquires nothing remotely. It reads exports and collections made with other tools.
-- It does not read disk images, memory images, network captures, or Linux and macOS logs. The
-  Sigma converter skips rules for products other than Windows.
+- It does not read memory images or network captures. Disk images are read by the server only,
+  within [stated limits](sources.md#disk-images). The Sigma converter skips rules for products other than Windows.
 - It does not open or run attachments. They are analysed statically (structure, macros, PDF
   content, archives, YARA when installed), and their bytes are not kept.
 - It does not contain, block or remediate anything on the machines under investigation.
