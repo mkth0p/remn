@@ -22,6 +22,7 @@ import { appendLedger } from '../ai/ledger'
 import { fetchAiMeta, type AiMeta } from '../ai/meta'
 import { caseShape, runTool, TOOL_GROUPS, toolNamesFor, type ToolOutput } from '../ai/tools'
 import { SeenSet } from '../ai/evidence'
+import { getSource } from '../data/source'
 import type { Case } from '../db/schema'
 import { useStore } from '../state/store'
 import { sha256Hex } from '../util/export'
@@ -44,6 +45,28 @@ export interface McpTool {
   description: string
   inputSchema: Record<string, unknown>
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean }
+}
+
+/**
+ * Where a case names its people. The gateway learns a name from the first record it sends that tells
+ * it; an agent may ask first for the row where that name is only part of a path or a sentence, and
+ * then it would leave. So these fields are read whole before the first answer.
+ */
+const PEOPLE: ['events' | 'mails', string][] = [
+  ['events', 'userId'],
+  ['events', 'user'],
+  ['mails', 'fromAddr'],
+  ['mails', 'fromName'],
+]
+const PEOPLE_MAX = 5000
+
+async function learnPeople(kase: Case, shield: Shield): Promise<void> {
+  const ds = getSource(kase)
+  for (const [source, field] of PEOPLE) {
+    const { groups } = source === 'events' ? await ds.aggregateEvents({}, field, PEOPLE_MAX) : await ds.aggregateMails({}, field, PEOPLE_MAX)
+    for (const g of groups) if (typeof g.value === 'string') shield.a.learn('row', { [field]: g.value })
+  }
+  shield.a.finish()
 }
 
 const PROPOSE = new Set<string>(TOOL_GROUPS.propose)
@@ -93,6 +116,7 @@ export class McpCase {
         annotations: { readOnlyHint: !PROPOSE.has(f.name), destructiveHint: false, idempotentHint: !PROPOSE.has(f.name), openWorldHint: false },
       }))
     const shield = o.pseudonyms ? await shieldFor(kase) : null
+    if (shield) await learnPeople(kase, shield)
     await appendLedger(kase.id!, 'run', 'case served to an outside agent', { transport: 'mcp', pseudonyms: o.pseudonyms, tools: tools.length })
     return new McpCase(kase, tools, instructions(meta, o), o, shield)
   }
@@ -268,8 +292,9 @@ export class McpServer {
 const MAX_LINE = 8 * 1024 * 1024
 
 /** Answer the messages of `input`, one per line, until it ends. */
-export async function serve(server: McpServer, input: AsyncIterable<Buffer | string>, write: (line: string) => void, working?: (id: string | null) => void): Promise<void> {
-  const open = new Set<Promise<void>>()
+export async function serve(server: McpServer, input: AsyncIterable<Buffer | string>, write: (line: string) => void, working?: (ids: unknown[]) => void): Promise<void> {
+  const open = new Map<Promise<void>, unknown>()
+  const tell = () => working?.([...open.values()].filter((id) => id !== undefined))
   const answer = (line: string) => {
     let message: unknown
     try {
@@ -278,13 +303,13 @@ export async function serve(server: McpServer, input: AsyncIterable<Buffer | str
       write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'not JSON' } })}\n`)
       return
     }
-    if (isObject(message) && message.id !== undefined) working?.(JSON.stringify(message.id))
     const p = server.handle(message).then((reply) => {
       if (reply) write(`${JSON.stringify(reply)}\n`)
       open.delete(p)
-      if (!open.size) working?.(null)
+      tell()
     })
-    open.add(p)
+    open.set(p, isObject(message) ? message.id : undefined)
+    tell()
   }
   const decoder = new TextDecoder()
   let rest = ''
@@ -299,5 +324,5 @@ export async function serve(server: McpServer, input: AsyncIterable<Buffer | str
     if (rest.length > MAX_LINE) throw new Error('a message is longer than 8 MiB')
   }
   if (rest.trim()) answer(rest.trim())
-  await Promise.all(open)
+  await Promise.all(open.keys())
 }

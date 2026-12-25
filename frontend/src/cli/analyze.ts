@@ -7,8 +7,9 @@
 import { existsSync, lstatSync, openAsBlob, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { buildReportDocx } from '../data/reportDocx'
-import { buildReportHtml } from '../data/reportHtml'
-import type { ReportLanguage } from '../data/reportText'
+import { packageCoverageIssues } from '../data/packageCoverage'
+import { buildReportHtml, evidenceIssue } from '../data/reportHtml'
+import { reportText, type ReportLanguage } from '../data/reportText'
 import { effectiveSeverity, SEVERITIES } from '../data/review'
 import { startCase } from '../data/cases'
 import { DEFAULT_DETECTION_LEVEL } from '../data/detectionLevel'
@@ -143,6 +144,7 @@ export async function summarise(kase: Case, stories: StoryResult, files: string[
   const evidence = await db.evidence.where('caseId').equals(kase.id!).toArray()
   const findings = await db.findings.where('caseId').equals(kase.id!).toArray()
   const { errors } = await findingsStaleness(kase.id!)
+  const en = reportText('en')
   const { events, mails } = useStore.getState().counts
   return {
     case: kase.name,
@@ -153,6 +155,13 @@ export async function summarise(kase: Case, stories: StoryResult, files: string[
     problems: [
       ...skipped.map((n) => `${n}: not read, its kind is unknown`),
       ...evidence.filter((e) => e.status !== 'done').map((e) => `${e.name}: ${e.error ?? 'not read'}`),
+      // what the report's evidence table calls incomplete
+      ...evidence
+        .filter((e) => e.status === 'done')
+        .flatMap((e) => {
+          const issue = e.kind === 'package' ? packageCoverageIssues(e, en).join('; ') : evidenceIssue(e, en)
+          return issue ? [`${e.name}: ${issue}`] : []
+        }),
       ...evidence.filter((e) => e.integrity === 'mismatch').map((e) => `${e.name}: the bytes parsed are not the bytes of the file`),
       ...errors.map((e) => `rule ${e}`),
     ],

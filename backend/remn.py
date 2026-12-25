@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import atexit
 import json
+import logging
 import os
 import re
 import secrets
@@ -176,7 +177,6 @@ def serve(stores: Path, work: Path) -> tuple[str, str]:
             "FORENSIC_DEBUG": "0",
         }
     )
-    # a case store asked for before it exists is a 404, which is normal and logged as a warning
     os.environ.setdefault("FORENSIC_LOG_LEVEL", "ERROR")
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import django
@@ -188,8 +188,11 @@ def serve(stores: Path, work: Path) -> tuple[str, str]:
     django.setup()
     from waitress import create_server
 
+    # sets the logging up again, so what follows comes after it
     from forensic.wsgi import application
 
+    # a case store asked for before it exists is a 404, which is normal here and logged as a warning
+    logging.getLogger("django.request").setLevel(logging.ERROR)
     tempfile.tempdir = str(work)
     server = create_server(
         application,
