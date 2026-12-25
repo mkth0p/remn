@@ -5,6 +5,14 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- Django 6.1.4 and pypdf 7.4, which close published vulnerabilities of the versions installed so far
+  (CVE-2026-132092, CVE-2026-124827, CVE-2026-150312).
+- The stolen sessions of the Sessions page can be taken as the attacker's on the Mailbox exposure
+  page: the analyst adds one or all, and corrects them before the exposure is worked out.
+- The pages that each examine one kind of evidence (Sessions, Mailbox exposure, Web server, Hosts)
+  have a part of the sidebar of their own, and the sidebar fits the window of a laptop.
+- The owner, organisation, domain and logon server that `systeminfo` prints, the computer a shortcut
+  was made on, and the surname in an account such as `p.martin` are replaced by pseudonyms too.
 - IIS logs in the W3C extended format (`u_ex*.log`, a `W3SVC*` folder, or any log with the IIS
   `#Software` or `#Fields` header) are read in a package or on their own: one event per request,
   in UTC, with the client, the server, the method, the path and query, the status and every other
