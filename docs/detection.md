@@ -337,15 +337,9 @@ machines a quarter less, half when it fired on every one of them
 
 Mail rules are calibrated on mail corpora instead (below).
 
-The committed measure was taken on 2026-09-25; the 116 rules whose logic changed on 2026-11-19
-(12 of REMN's own, and 104 of the SigmaHQ packs, converted again with the case of a regex kept
-and keywords written as events hold them) were measured again that day on the same versions, and
-94 rules on 2026-11-20 with `--rules`: the 92 that had no measure (the directory, other-product,
-PowerShell-command and technique-gap rules of 2026-09-26, the discovery burst, and eight
-Microsoft 365 rules) and two whose patterns were bounded that day, which detect what they
-detected before. Every rule was
-measured again on 2026-12-25, when the Entra audit logs above became readable and 27 rules had no
-measure. The 18 of those that read web server logs have no recording here to be measured on. In
+The committed measure was taken on 2026-12-25, every rule at once, after the Entra audit logs above
+became readable and with the rules on web server logs and the sequence rules in. The 18 rules on web
+server logs have no recording here to be measured on. In
 it, 1,042 of the 3,128 event rules measured fire on a recording of what they look for, 2,083 are
 leads and 3 cannot run without a case setting; 457 of the 457 SigmaHQ rules with a sample fire
 on it; on the clean machines 170 of
@@ -360,10 +354,11 @@ yet and is shown as unmeasured, and a rule changed since as changed;
 `tests/backend/test_rule_measures.py` warns while any rule is in either state.
 Measuring found SigmaHQ rules that could never fire (the AppX deployment channel, comparisons
 with true) and PowerShell rules blind to PowerShell 7's log, since fixed in the converter.
-EVTX-to-MITRE-Attack, added as a source on 2026-09-25, gave 52 leads their first recorded
-attack, seven of them REMN's own (AS-REP roasting, Kerberos pre-authentication brute force, audit
+EVTX-to-MITRE-Attack, added as a source on 2026-09-25, gave 55 leads their first recorded
+attack, ten of them REMN's own (AS-REP roasting, Kerberos pre-authentication brute force, audit
 policy and firewall changes, the system time changed, a ticket asked for with RC4, WMI command
-output read through the admin share); attack_data's Windows datasets, added the
+output read through the admin share, and three sequence rules: ransomware preparation, a network
+session that deploys, a file written to a share then run as a service); attack_data's Windows datasets, added the
 same day, gave 145, 12 of them REMN's own (Kerberoasting, password spraying, a suspicious DNS
 query, a member added to a security group, and eight of the rules measured on 2026-11-20:
 directory permissions and server objects, an account's security weakened, a CA backup, SQL
