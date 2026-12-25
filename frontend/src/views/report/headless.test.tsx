@@ -7,6 +7,11 @@ import { useStore } from '../../state/store'
 vi.mock('../../api/client', () => ({ apiPost: vi.fn(), apiGet: vi.fn(), API_HEADERS: {} }))
 import { ReportView } from '../ReportView'
 import { buildReportHtml } from '../../data/reportHtml'
+import { saveAttackerInput } from '../../data/exposure/attacker'
+import { loadExposure } from '../../data/exposure/load'
+import { saveExposureReport } from '../../data/exposure/report'
+import { scanMessages } from '../../data/exposure/scan'
+import { getSource } from '../../data/source'
 import { headlessReport } from './headless'
 
 const kase: Case = { id: 1, name: 'Lab', storage: 'browser', createdAt: 1, updatedAt: 1, settings: defaultSettings() }
@@ -82,3 +87,32 @@ it('and in the language asked for, without changing the settings of the case', a
   expect(html).not.toContain('Finding 1')
   expect(await db.kv.get('report-settings-1')).toBeUndefined()
 })
+
+it('with what the case adds to it: the mailbox exposure and the coverage of the evidence', async () => {
+  await db.events.add({
+    caseId: 1,
+    evidenceId: 1,
+    ts: 5000,
+    provider: 'Microsoft 365 Unified Audit Log',
+    channel: 'M365 Exchange',
+    operation: 'Send',
+    user: 'jdoe@contoso.example',
+    targetUser: 'jdoe@contoso.example',
+    ipAddress: '203.0.113.9',
+    data: { MailboxOwnerUPN: 'jdoe@contoso.example', 'Item.InternetMessageId': '<m1@contoso.example>' },
+  } as never)
+  const input = { sessions: [], addresses: ['203.0.113.9'], apps: [], ownerSessions: [], ownerAddresses: [] }
+  await saveAttackerInput(1, input)
+  const exposure = await loadExposure(kase, input)
+  await saveExposureReport(1, input, exposure, await scanMessages(getSource(kase), exposure.messages, new Map()), true)
+  await act(async () => {
+    render(<ReportView />)
+  })
+  const page = () => (document.querySelector('iframe[title="report preview"]') as HTMLIFrameElement).getAttribute('srcdoc') ?? ''
+  const data = await headlessReport(kase)
+  expect(data.exposure?.result).toBeTruthy()
+  expect(data.coverage).toBeTruthy()
+  const headless = buildReportHtml(data)
+  expect(headless).toContain('ailbox exposure')
+  await waitFor(() => expect(page()).toBe(headless), { timeout: 8000 })
+}, 30_000)

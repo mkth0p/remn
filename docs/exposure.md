@@ -25,6 +25,11 @@ attacker's, the owner's or neither. An address decides before a session, and a s
 application: a stolen session keeps its owner's session id, so only the address tells the two
 apart. Networks are written as CIDR. A time window can limit the attacker's accesses.
 
+When the [Sessions](sessions.md) page found stolen sessions, the tab lists them and the analyst adds
+one, or all, as the attacker's; none is added alone. A session only the intruder used is added by its
+id and its addresses. One the owner used too is added by the intruder's addresses only, and an address
+that an owner used in any session is left out and named. What was already set as the owner's stays so.
+
 What is set as neither is not counted, and the mailbox's answer says how many records are open.
 Records without an address, a session or an application are the service's own; they are not listed.
 

@@ -177,6 +177,9 @@ const HOST_KEYS = new Set([
   'callercomputername',
   'targetservername',
   'dnshostname',
+  'logonserver',
+  // the computer a shortcut was made on
+  'machineid',
   'hosts',
 ])
 const DOMAIN_KEYS = new Set([
@@ -191,7 +194,7 @@ const DOMAIN_KEYS = new Set([
   'userdomain',
   'netbiosdomain',
 ])
-const PERSON_KEYS = new Set(['analyst', 'displayname', 'userdisplayname', 'fullname', 'vipnames', 'orgdisplaynames', 'givenname', 'surname'])
+const PERSON_KEYS = new Set(['analyst', 'displayname', 'userdisplayname', 'fullname', 'vipnames', 'orgdisplaynames', 'givenname', 'surname', 'registeredowner'])
 const GUID_KEYS = new Set([
   'tenantid',
   'organizationid',
@@ -209,7 +212,7 @@ const GUID_KEYS = new Set([
   'useroid',
   'azureaddeviceid',
 ])
-const TERM_KEYS = new Set(['brands'])
+const TERM_KEYS = new Set(['brands', 'registeredorganization'])
 /** fields that hold an external domain or URL host, learnt only when `external` is set */
 const EXTERNAL_DOMAIN_KEYS = new Set(['fromdomain', 'fromregistrable', 'domain', 'host', 'query', 'queryname', 'destinationhostname', 'originrdns', 'originhelo', 'returnpath'])
 const MAX_CANDIDATES = 200_000
@@ -579,6 +582,9 @@ export class Anonymizer {
     // jean.dupont is a person's two names, in one order or the other: the accounts they usually give are known too
     const dotted = norm(raw).split('.')
     if (dotted.length === 2 && dotted.every((x) => x.length >= 2 && /^\p{L}+$/u.test(x) && !GENERIC_PARTS.has(x) && !WELL_KNOWN.has(x))) this.people.push([dotted[0], dotted[1]])
+    // m.dupont, dupont.m: one name and an initial, and the name is found alone in free text too
+    const [one, other] = [...dotted].sort((x, y) => y.length - x.length)
+    if (dotted.length === 2 && /^\p{L}$/u.test(other) && /^\p{L}{4,}$/u.test(one) && !GENERIC_PARTS.has(one) && !WELL_KNOWN.has(one)) this.addWord(one, 'person')
   }
 
   /** The parts of one name, and for each the first letters of the others: what tells jdupont is Jean Dupont's. */
@@ -621,6 +627,9 @@ export class Anonymizer {
         if (this.words.get(norm(m[1])) === 'label') this.addAccount(m[2])
         else if (this.accountCandidates.length < MAX_CANDIDATES) this.accountCandidates.push([norm(m[1]), m[2]])
       }
+    // the text of systeminfo names its owner and its organisation on lines of their own
+    for (const m of s.matchAll(/(?:Registered Owner|Propri\u00e9taire enregistr\u00e9)\s{0,8}:[ \t]{0,60}([^\r\n]{2,80})/g)) if (!/windows/i.test(m[1])) this.addPerson(m[1].trim())
+    for (const m of s.matchAll(/(?:Registered Organization|Organisation enregistr\u00e9e)\s{0,8}:[ \t]{0,60}([^\r\n]{2,80})/g)) this.addWord(m[1].trim(), 'term')
     if (s.includes('@')) for (const m of s.matchAll(/(?<![\p{L}\p{N}._%+'-])[\p{L}\p{N}._%+'-]+@((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})/gu)) this.emailCandidates.add(m[0])
     // every name written as a domain: one of them may imitate the organisation's (read in finish)
     if (s.includes('.') && this.domainCandidates.size < MAX_CANDIDATES)

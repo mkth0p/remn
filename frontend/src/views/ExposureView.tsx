@@ -202,7 +202,7 @@ export function ExposureView() {
         />
       </div>
       {tab === 'attacker' ? (
-        <AttackerPanel input={input} onChange={setInput} exposure={exposure} findings={findings} busy={!!progress} changed={stale || !ready} onRun={() => void run(input, true)} />
+        <AttackerPanel caseId={caseId} input={input} onChange={setInput} exposure={exposure} findings={findings} busy={!!progress} changed={stale || !ready} onRun={() => void run(input, true)} />
       ) : !ready ? (
         <Empty
           title={progress ? 'Working out the exposure…' : 'Nothing worked out'}

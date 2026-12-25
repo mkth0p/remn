@@ -127,3 +127,32 @@ def test_packages_side_by_side_in_one_archive_keep_their_own_host(tmp_path):
     rows, _source = package(tmp_path, {"a.zip": inner(english(), "one"), "b.zip": inner(FRENCH.splitlines(), "two")})
 
     assert {(r["serviceName"], r["computer"]) for r in rows if r["artifactType"] == "service"} == {("one", "WEB01"), ("two", "WEB02")}
+
+
+def test_who_the_computer_belongs_to_is_read_by_its_place_whatever_the_language():
+    lines = [
+        "",
+        "Hostname: SRV-7",
+        "Betriebssystemname: Microsoft Windows Server 2022",
+        "Betriebssystemversion: 10.0.20348 N/A Build 20348",
+        "Hersteller: Microsoft Corporation",
+        "Konfiguration: Mitgliedsserver",
+        "Buildtyp: Multiprocessor Free",
+        "Registrierter Besitzer:   Ada Example",
+        "Registrierte Organisation:   Northstar",
+        "Produkt-ID: 00454-00000-00001-AA000",
+        "Installationsdatum: 14.03.2025, 09:12:44",
+        "Domäne: north.lan",
+        "Anmeldeserver: \\\\NSDC01",
+    ]
+    record = systeminfo.parse(lines)
+    assert [record[k] for k in ("RegisteredOwner", "RegisteredOrganization", "DomainName", "LogonServer")] == [
+        "Ada Example",
+        "Northstar",
+        "north.lan",
+        "NSDC01",
+    ]
+    # nothing is made up when the lines are not all there, or say no name
+    assert "RegisteredOwner" not in systeminfo.parse(FRENCH.splitlines())
+    lines[7], lines[8] = "Registrierter Besitzer:   Windows-Benutzer", "Registrierte Organisation:"
+    assert not {"RegisteredOwner", "RegisteredOrganization"} & systeminfo.parse(lines).keys()

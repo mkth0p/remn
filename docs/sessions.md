@@ -78,6 +78,8 @@ It cites the attacker's sign-ins, which is where a story of that account starts.
 a stolen session to stay or to hide is a second finding, at the phase of its own technique. The
 findings are replaced at each reading; the analyst's decisions on them are kept.
 
+The [Mailbox exposure](exposure.md) page takes the stolen sessions from here once the analyst adds them.
+
 ## The network an address belongs to
 
 `backend/services/reference/ip_networks.xz` is the IPtoASN table (https://iptoasn.com), in the

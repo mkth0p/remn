@@ -64,3 +64,34 @@ it('counts personal data without showing any, and exports the list and the draft
   expect(await screen.findByText('Attribution (changed)', {}, WAIT)).toBeTruthy()
   expect((screen.getByText('article 33 draft') as HTMLButtonElement).disabled).toBe(true)
 })
+
+it('takes the stolen sessions of the Sessions page when the analyst adds them, and works nothing out before that', async () => {
+  const [attacker] = answer.attacker.addresses
+  const session = {
+    id: 's1',
+    sessionId: 'stolen-sid',
+    user: 'alice@contoso.example',
+    verdict: 'attacker',
+    howLabel: 'used by someone else',
+    start: 1,
+    since: 1,
+    until: 2,
+    places: [
+      { role: 'owner', ips: ['192.0.2.200'], ipCount: 1 },
+      { role: 'attacker', ips: [attacker], ipCount: 1 },
+    ],
+    steps: [],
+  }
+  await db.kv.put({ key: `sessions-${kase.id}`, value: { sessions: [session], quiet: [], stats: {}, limits: [] } })
+  render(<ExposureView />)
+  const add = await screen.findByText("add the 1 stolen as the attacker's", {}, WAIT)
+  expect((screen.getByText('work out the exposure') as HTMLButtonElement).disabled).toBe(true)
+  expect((await loadAttackerInput(kase.id!)).addresses).toEqual([])
+  fireEvent.click(add)
+  expect(await screen.findByText('added')).toBeTruthy()
+  await waitFor(() => expect((screen.getByText('work out the exposure') as HTMLButtonElement).disabled).toBe(false), WAIT)
+  fireEvent.click(screen.getByText('work out the exposure'))
+  await screen.findByLabelText('alice@contoso.example', {}, WAIT)
+  // the owner's id stays out: the session was theirs before it was stolen
+  expect(await loadAttackerInput(kase.id!)).toMatchObject({ addresses: [attacker], sessions: [] })
+})

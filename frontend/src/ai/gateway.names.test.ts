@@ -119,4 +119,11 @@ describe("people's names in lower case", () => {
     const { wire } = await send('ask will about it', [{ displayName: 'Will Grant' }])
     expect(wire.messages[0].content).toMatch(/^ask name-[0-9a-f]{6} about it$/)
   })
+
+  it('are known from an account that gives one of them and an initial, and from what systeminfo prints', async () => {
+    const info = 'Registered Owner:          Odile Vasseur\r\nRegistered Organization:   Northstar Marine\r\nProduct ID:                00454-00000-00001-AA000'
+    const { wire } = await send('has garnier, vasseur or northstar marine been here?', [{ user: 'p.garnier@acme-corp.fr' }, { data: { Text: info, LogonServer: 'NSDC01' }, summary: 'from NSDC01' }])
+    const sent = `${wire.messages[0].content}\n${JSON.stringify(wire.messages)}`
+    expect(sent).not.toMatch(/garnier|vasseur|odile|northstar|nsdc01/i)
+  })
 })

@@ -17,6 +17,10 @@ from typing import Any
 MAX_LINES = 2000
 MAX_TEXT = 256 * 1024
 # a label at the start of the line, then the value in its column; French puts a no-break space before the colon
+_ANY_FIELD = re.compile(r"^[^\s:][^:]{0,60}:(.*)$")
+_PRODUCT = re.compile(r"^[0-9]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}$")
+# what Windows writes when no one gave a name, and the maker's own line when the two fields are not printed
+_NO_NAME = re.compile(r"windows|^n/a$|^microsoft|^workgroup$", re.I)
 _FIELD = re.compile(r"^(?P<label>[^\s:][^:]{0,60}):\s{1,60}(?P<value>\S.*)$")
 _UPDATE = re.compile(r"^\s*\[\d{1,4}\]\s*:\s*(KB\d{6,8})\b", re.I)
 _VERSION = re.compile(r"\b(\d{1,2}\.\d)\.(\d{4,5})\b")
@@ -86,6 +90,21 @@ def _day_first(dates: list[str], locale: str | None) -> bool | None:
     return None
 
 
+def _names(lines: list[str]) -> dict[str, str]:
+    """Who the computer belongs to, as fields of their own. In a sentence of the text they would be
+    names nothing knows as names, and pass in clear to a model or into an anonymized bundle. The
+    labels change with the language and the order does not: the owner and the organisation are the
+    seventh and eighth lines, before the product number, and the domain comes before the logon server."""
+    said = [m.group(1).strip() for line in lines if (m := _ANY_FIELD.match(line))]
+    out: dict[str, str] = {}
+    if len(said) > 8 and _PRODUCT.match(said[8]):
+        out["RegisteredOwner"], out["RegisteredOrganization"] = said[6], said[7]
+    server = next((i for i, value in enumerate(said) if value.startswith("\\\\")), 0)
+    if server:
+        out["DomainName"], out["LogonServer"] = said[server - 1], said[server].lstrip("\\")
+    return {k: v for k, v in out.items() if v and not _NO_NAME.search(v)}
+
+
 def parse(lines: Iterable[str]) -> dict[str, Any] | None:
     """The record, or None when the text is not systeminfo's."""
     kept: list[str] = []
@@ -108,6 +127,7 @@ def parse(lines: Iterable[str]) -> dict[str, Any] | None:
             out["OSVersion"] = value
             out["OSBuild"] = int(version.group(2))
             break
+    out.update(_names(kept))
     dates = [(label, value) for label, value in fields if _DATE.match(value)]
     locale = next((m.group(1).lower() for _label, value in fields if (m := _LOCALE.match(value))), None)
     zone = next((m for _label, value in fields if (m := _ZONE.search(value))), None)

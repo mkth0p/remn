@@ -55,6 +55,11 @@ export interface McpTool {
 const PEOPLE: ['events' | 'mails', string][] = [
   ['events', 'userId'],
   ['events', 'user'],
+  // what systeminfo prints of the computer's owner (backend/services/parsers/systeminfo.py)
+  ['events', 'data.RegisteredOwner'],
+  ['events', 'data.RegisteredOrganization'],
+  ['events', 'data.DomainName'],
+  ['events', 'data.LogonServer'],
   ['mails', 'fromAddr'],
   ['mails', 'fromName'],
 ]
@@ -64,7 +69,7 @@ async function learnPeople(kase: Case, shield: Shield): Promise<void> {
   const ds = getSource(kase)
   for (const [source, field] of PEOPLE) {
     const { groups } = source === 'events' ? await ds.aggregateEvents({}, field, PEOPLE_MAX) : await ds.aggregateMails({}, field, PEOPLE_MAX)
-    for (const g of groups) if (typeof g.value === 'string') shield.a.learn('row', { [field]: g.value })
+    for (const g of groups) if (typeof g.value === 'string') shield.a.learn('row', { [field.replace('data.', '')]: g.value })
   }
   shield.a.finish()
 }

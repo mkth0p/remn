@@ -4,6 +4,7 @@ import { actorOf, hasAttacker, markSource, type Actor, type AttackerInput } from
 import type { AccessSource, Exposure } from '../../data/exposure/exposure'
 import type { Finding } from '../../db/schema'
 import { fmtNum, fmtTs } from '../../util/format'
+import { SessionSources } from './SessionSources'
 
 const SHOWN = 200
 const LISTS: { key: 'addresses' | 'sessions' | 'apps' | 'ownerAddresses' | 'ownerSessions'; label: string; placeholder: string }[] = [
@@ -21,6 +22,7 @@ const ownerOf = (s: AccessSource, input: AttackerInput): Actor => actorOf({ ts: 
 
 /** Who reached the mailboxes, and whose each source is. Nothing here is decided for the analyst. */
 export function AttackerPanel({
+  caseId,
   input,
   onChange,
   exposure,
@@ -29,6 +31,7 @@ export function AttackerPanel({
   changed,
   onRun,
 }: {
+  caseId: number
   input: AttackerInput
   onChange: (next: AttackerInput) => void
   exposure: Exposure | null
@@ -80,6 +83,7 @@ export function AttackerPanel({
           </div>
         </div>
       </div>
+      <SessionSources caseId={caseId} input={input} onChange={onChange} />
       <div className="panel">
         <div className="panel-h">
           Sources in the mailbox audit records ({fmtNum(rows.length)})
