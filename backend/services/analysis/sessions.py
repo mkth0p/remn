@@ -626,13 +626,13 @@ class _History:
     (``bad``), so a second visit from the same place is not made normal by the first."""
 
     def __init__(self, recs: list[Rec], settings: dict[str, Any], bad: set[Any]) -> None:
-        self.uses: dict[tuple[str, str], list[tuple[int, str]]] = defaultdict(list)
+        self.uses: dict[tuple[str, str], dict[tuple[int, str], int]] = defaultdict(dict)  # (day, session) -> first time
         self.trusted: set[tuple[str, str]] = set()
         self.countries: dict[tuple[str, str], int] = {}
         self.first: dict[str, int] = {}
         self.days: dict[str, set[int]] = defaultdict(set)
         self.device_signins: dict[str, list[tuple[int, bool]]] = defaultdict(list)
-        self.by_net: dict[str, dict[str, set[int]]] = defaultdict(lambda: defaultdict(set))
+        by_net: dict[str, dict[str, list[int]]] = defaultdict(dict)  # an account's first two days on a network
         self.expected = {str(c).strip().upper() for c in settings.get("expected_countries") or settings.get("expectedCountries") or [] if c}
         self.internal = []
         for v in settings.get("internal_ips") or settings.get("internalIps") or []:
@@ -648,8 +648,10 @@ class _History:
                 continue
             key, day = net_key(r), r.ts // DAY
             self.days[r.user].add(day)
-            self.uses[(r.user, key)].append((r.ts, r.ids["session"][0] if "session" in r.ids else ""))
-            self.by_net[key][r.user].add(day)
+            self.uses[(r.user, key)].setdefault((day, r.ids["session"][0] if "session" in r.ids else ""), r.ts)
+            seen = by_net[key].setdefault(r.user, [day])
+            if len(seen) == 1 and seen[0] != day:
+                seen.append(day)
             if r.country:
                 k = (r.user, r.country)
                 self.countries[k] = min(self.countries.get(k, r.ts), r.ts)
@@ -657,6 +659,9 @@ class _History:
                 self.device_signins[r.user].append((r.ts, r.managed))
                 if r.managed:
                     self.trusted.add((r.user, key))
+
+        # the day each account came to a network for the second time, the earliest first
+        self.second_day = {key: sorted((days[1], user) for user, days in users.items() if len(days) == 2) for key, users in by_net.items()}
 
     def short(self, user: str, before: int) -> bool:
         """Whether the evidence holds too few days of the account before a time to know its habits."""
@@ -673,15 +678,16 @@ class _History:
                 return "an address the case settings list as internal"
         if (user, key) in self.trusted:
             return "a managed or joined device of the account signed in from it"
-        uses = self.uses.get((user, key), ())
-        days = {t // DAY for t, other in uses if t < before and other != (sid or "-")}
+        uses = self.uses.get((user, key), {})
+        days = {day for (day, other), t in uses.items() if t < before and other != (sid or "-")}
         if len(days) >= 2:
             return f"the account used it on {len(days)} earlier days"
-        others = sum(1 for u, ds in self.by_net[key].items() if u != user and sum(d < before // DAY for d in ds) >= 2) if key in self.by_net else 0
+        seconds = self.second_day.get(key, [])
+        others = sum(1 for _, u in seconds[: bisect_left(seconds, (before // DAY, ""))] if u != user) if len(seconds) >= 3 else 0
         if others >= 3:
             return f"{others} other accounts used it on earlier days"
         if self.short(user, before):
-            here = {t // DAY for t, other in uses if other != (sid or "-")}
+            here = {day for day, other in uses if other != (sid or "-")}
             if len(here) >= 2 and 2 * len(here) >= len(self.days[user]):
                 return f"the account used it on {len(here)} of its {len(self.days[user])} days in the evidence"
         return ""
