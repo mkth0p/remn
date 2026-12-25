@@ -177,7 +177,8 @@ The other generators in `samples/synthetic/` serve narrower purposes: `make_m365
 (a business email compromise scenario in the four export formats), `make_big.py`
 (multi-gigabyte inputs for the heavy tests), `rule_samples.py` and
 `mail_calibration.py` (rule and scoring fixtures), `scale_test.py` (query and rule
-timings), `ai_repro.py` (replay of a model turn).
+timings), `make_scale.py` (event logs of many hosts, to millions of events, with an intrusion in one
+host of eight), `ai_repro.py` (replay of a model turn).
 
 ## Public datasets you can drop in
 

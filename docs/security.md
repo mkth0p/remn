@@ -493,6 +493,13 @@ package, whose parsers take longer to load. On an archive of 90,000 synthetic
 events the browser-store stream was 7% slower and the server-store ingest 25% shorter, because
 the parse and the writes to the store then run side by side on two cores.
 
+A parse of a long event log into a server store starts decoder processes of its own
+(`FORENSIC_PARSE_WORKERS`). They inherit what confines it: the account, the network namespace, an
+environment without the server's keys, and the processor-time limit, which each has to itself. The
+parse's memory limit is divided between them, 512 MiB each at the least, so with its decoders a
+parse may hold about twice its limit. They are stopped with it. The server checks every block of
+rows it is sent, as it checks every row: a block of the wrong shape ends the parse with an error.
+
 `FORENSIC_PARSE_ISOLATION=0` parses inside the server process, as before. It is for debugging a
 parser, and it gives up everything above: the parser then runs with the token, the keys and every
 case store in reach, without a memory or a processor-time limit, without a network namespace or
