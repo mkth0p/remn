@@ -52,7 +52,8 @@ export function branches(where: RuleCond): RuleCond[] {
 /** Every row a filter matches in these evidence items: a search that returns its limit is split by evidence until each part fits. */
 async function readAll(source: DataSource, conditions: Condition[], evidenceIds: number[], from: number | null, signal?: AbortSignal): Promise<{ rows: EventRow[]; capped: Set<number> }> {
   const filter: Filter = { conditions: [...conditions, { field: 'evidenceId', op: 'in', value: evidenceIds }], ...(from != null ? { timeRange: { from } } : {}) }
-  const r = await source.searchEvents(filter, PAGE, signal)
+  // whole rows: a test may read a field the server leaves out of its lists, and would then find nothing
+  const r = await source.searchEvents(filter, PAGE, signal, true)
   if (!r.truncated) return { rows: r.rows, capped: new Set() }
   if (evidenceIds.length === 1) return { rows: r.rows, capped: new Set(evidenceIds) }
   const half = evidenceIds.length >> 1
