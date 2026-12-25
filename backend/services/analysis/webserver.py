@@ -516,11 +516,16 @@ def _candidate(a, r, start, end, known, files, flagged, few) -> dict[str, Any]:
     data, path = _data(r), _path(r)
     why: list[str] = []
     score, content = 0, False
+    # a request for the very file being written reads it, it did not write it; WebDAV's own methods do
+    reads = a["kind"] == "file" and _same_file(a["detail"], path)[0] and str(r.get("operation") or "").upper() not in ("PUT", "MOVE", "COPY")
+    if reads:
+        score -= 60
+        why.append("it asked for the file itself, which had to be written before it could answer")
     if a["kind"] == "process" and (held := holds_command(r, a["processes"])):
         content = True
         score += 100
         why.append(f"the request carries the command that ran: {held[:200]}")
-    if a["kind"] == "file":
+    if a["kind"] == "file" and not reads:
         name = _base(a["detail"])
         if len(name) >= 5 and name in str(data.get("decodedUrl") or "").lower():
             content = True
@@ -538,7 +543,7 @@ def _candidate(a, r, start, end, known, files, flagged, few) -> dict[str, Any]:
         score += 100
         why.append("the application's error names this address")
     planted = next((f for f in files if f["ts"] and f["ts"] <= a["ts"] + SLACK_MS and _same_file(f["path"], path)[0]), None)
-    if planted:
+    if planted and not reads:
         score += 50
         why.append(f"it asked for {_base(planted['path'])}, a script written to the site {'by the web server itself' if planted['byServer'] else 'earlier'}")
     flags = flagged.get(_ref(r), [])
@@ -577,8 +582,8 @@ def _candidate(a, r, start, end, known, files, flagged, few) -> dict[str, Any]:
         "userAgent": str(data.get("userAgent") or "")[:300] or None,
         "findings": flags,
         "content": content,
-        "planted": bool(planted),
-        "static": static and not flags,
+        "planted": bool(planted) and not reads,
+        "static": (static and not flags) or reads,
         "score": score,
         "why": why,
     }
