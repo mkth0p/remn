@@ -14,7 +14,9 @@ and what it said about the cut. A few rules read values longer than their regula
 A few rules take the paths a large case takes (more rows than a per-row rule keeps apart, groups
 whose other entities differ from row to row, bursts), and scale.json records every field of their
 findings that the detection level's folding reads, so that a server case folds as a browser case
-does. The Sublime pack runs on the mails and on a few of their own (sublime.json).
+does. The Sublime pack runs on the mails and on a few of their own (sublime.json). What the rows cover
+(services/store/coverage.py), for these events and for rows of their own, goes to coverage.json for
+frontend/src/data/coverage/scan.parity.test.ts.
 
     .venv\\Scripts\\python.exe tools\\parity_fixture.py        # rewrite the fixture after changing an engine or a rule
 """
@@ -45,6 +47,7 @@ from services.rules import packs  # noqa: E402
 from services.store import queries as Q  # noqa: E402
 from services.store import rules as R  # noqa: E402
 from services.store.casestore import StoreRegistry  # noqa: E402
+from services.store.coverage import coverage  # noqa: E402
 from services.store.writers import EventWriter, MailWriter  # noqa: E402
 
 OUT = ROOT / "tests" / "fixtures" / "parity"
@@ -139,6 +142,15 @@ def mails() -> list[dict[str, Any]]:
     return rows
 
 
+# What the coverage map asks of a store (frontend/src/data/coverage/registry.ts has the real lists).
+COVERAGE_REQUEST: dict[str, list[str]] = {
+    "sources": ["Security", "System", "Microsoft-Windows-Sysmon/Operational"],
+    "audited": ["Security", "Microsoft-Windows-Sysmon/Operational", "Microsoft-Windows-PowerShell/Operational"],
+    "operations": ["MailItemsAccessed", "Send", "UserLoggedIn"],
+    "accounts": ["Quiet@contoso.com"],
+}
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     ev_rows = events()
@@ -179,6 +191,7 @@ def main() -> None:
                 stored_ev = store._con.execute('SELECT id, "eventId", ts FROM events ORDER BY id').fetchall()
                 stored_ml = store._con.execute("SELECT id, subject FROM mails ORDER BY id").fetchall()
             res = R.run_rules(store, bundled, SETTINGS)
+            covered = coverage(store, **COVERAGE_REQUEST)
             stacks = [{"field": f, "filter": flt, "order": o, "stack": Q.stack(store, flt, f, o, 500, SETTINGS)} for f, flt, o in STACKS]
         finally:
             reg.close_all()
@@ -224,6 +237,7 @@ def main() -> None:
     long_case()
     scale_case()
     sublime_case(ml_rows)
+    coverage_case(covered)
 
 
 # Rules past their cap, each a different way of choosing what to keep. The rows are invented: first
@@ -487,6 +501,87 @@ def scale_case() -> None:
         encoding="utf-8",
     )
     print(f"{len(SCALE_RULES)} rules on the paths of a large case: {', '.join(f'{k} found {len(v)}' for k, v in sorted(findings.items()))}")
+
+
+def coverage_rows() -> list[dict[str, Any]]:
+    """A host whose process auditing is off, one whose Security log was cleared and falls silent, a Defender for
+    Endpoint timeline, snapshots, rows without a time or a computer, and a tenant's records. All invented."""
+    hour = 3_600_000
+    t0 = 1788300000000
+    sec = {"channel": "Security", "provider": "Microsoft-Windows-Security-Auditing"}
+    sys_ = {"channel": "System", "provider": "Microsoft-Windows-Eventlog"}
+    rows: list[dict[str, Any]] = []
+    for i in range(72):
+        rows.append({**sys_, "eventId": 7036, "computer": "SRV01.contoso.com", "ts": t0 + i * hour})
+        # the Security log of SRV01 says nothing from hour 20 to hour 60
+        if not 20 <= i < 60:
+            rows.append({**sec, "eventId": 4624, "computer": "srv01.contoso.com", "targetUser": "amy", "ts": t0 + i * hour + 5})
+    # process creation as Windows writes it at its own start, audited or not; and one more on the other host
+    for i, name in enumerate([r"C:\Windows\System32\smss.exe", "Registry", r"C:\Windows\System32\CSRSS.exe"]):
+        rows.append({**sec, "eventId": 4688, "computer": "SRV01.contoso.com", "processName": name, "ts": t0 + i})
+        rows.append({**sec, "eventId": 4688, "computer": "WS02", "processName": name, "ts": t0 + i})
+    rows.append(
+        {**sec, "eventId": 4688, "computer": "WS02", "processName": r"C:\Windows\System32\cmd.exe", "commandLine": "cmd /c whoami", "ts": t0 + 9 * hour}
+    )
+    ps = {"channel": "Microsoft-Windows-PowerShell/Operational", "provider": "Microsoft-Windows-PowerShell", "eventId": 4104}
+    rows.append({**ps, "computer": "WS02", "level": 3, "ts": t0 + hour})
+    rows.append({**ps, "computer": "WS02", "level": 5, "ts": t0 + 2 * hour})
+    rows.append({**ps, "computer": "WS02", "ts": t0 + 3 * hour})
+    rows.append({**sec, "provider": "Microsoft-Windows-Eventlog", "eventId": 1102, "computer": "SRV01.contoso.com", "subjectUser": "amy", "ts": t0 + 60 * hour})
+    rows.append({**sys_, "eventId": 104, "computer": "WS02", "subjectUser": "bob", "ts": t0 + 4 * hour, "data": {"Channel": "Application"}})
+    rows.append(
+        {
+            **sec,
+            "eventId": 4719,
+            "computer": "WS02",
+            "subjectUser": "bob",
+            "ts": t0 + 10 * hour,
+            "data": {"SubcategoryGuid": "0CCE922B-69AE-11D9-BED3-505054503030", "AuditPolicyChanges": "%%8448"},
+        }
+    )
+    rows.append({**sys_, "provider": "Microsoft-Windows-Kernel-General", "eventId": 13, "computer": "WS02", "ts": t0 + 11 * hour})
+    # a timeline's rows are named after the logs they read like, and are not those logs
+    mde = {"channel": "Security", "provider": "Microsoft-Windows-Security-Auditing via Defender for Endpoint", "computer": "10.0.0.7"}
+    rows.append({**mde, "eventId": 4624, "ts": t0 + 5 * hour})
+    rows.append({**mde, "eventId": None, "category": "file created", "ts": t0 + 6 * hour})
+    snap = {"recordKind": "observation", "observedAt": t0 + 80 * hour, "category": "collection:service", "artifactType": "service"}
+    rows.append({**snap, "computer": "WS02", "serviceName": "One"})
+    rows.append({**snap, "computer": "WS02", "serviceName": "Two", "observedAt": t0 + 81 * hour})
+    rows.append({**snap, "serviceName": "Nowhere"})
+    rows.append({**sec, "eventId": 4625, "ts": t0})
+    cloud = {"channel": "Exchange", "category": "M365 Exchange"}
+    for i in range(4):
+        rows.append({**cloud, "operation": "MailItemsAccessed", "subjectUser": "Amy@contoso.com", "ts": t0 + i * 7 * hour})
+    rows.append({**cloud, "operation": "New-InboxRule", "subjectUser": "amy@contoso.com", "ts": t0 + 30 * hour})
+    rows.append({**cloud, "operation": "Send", "upn": "bob@contoso.com", "subjectUser": "S-1-5-21-1", "ts": t0 + 31 * hour})
+    rows.append({"channel": "Entra SignIn", "category": "sign-in", "operation": "SignIn", "subjectUser": "quiet@contoso.com", "ts": t0 + 32 * hour})
+    rows.append({"channel": "Entra SignIn", "category": "sign-in", "operation": "SignIn", "ts": t0 + 33 * hour})
+    return rows
+
+
+def coverage_case(of_events: dict[str, Any]) -> None:
+    """What the rows cover, of the parity events and of rows of their own (services/store/coverage.py)."""
+    rows = coverage_rows()
+    with tempfile.TemporaryDirectory() as tmp:
+        reg = StoreRegistry()
+        reg.configure(Path(tmp) / "cases")
+        store = reg.get(str(uuid.uuid4()))
+        try:
+            w = EventWriter(store, 1)
+            for r in rows:
+                w.add(dict(r))
+            w.flush()
+            found = coverage(store, **COVERAGE_REQUEST)
+        finally:
+            reg.close_all()
+    for i, r in enumerate(rows, 1):
+        r["id"] = i
+    (OUT / "coverage.json").write_text(
+        json.dumps({"request": COVERAGE_REQUEST, "rows": rows, "own": found, "events": of_events}, indent=1, sort_keys=True, default=str), encoding="utf-8"
+    )
+    print(
+        f"coverage of {len(rows)} rows: {len(found['hosts'])} hosts, {len(found['logs'])} logs, {len(found['marks'])} marks, {len(found['accounts'])} account lines"
+    )
 
 
 # Mails of their own for the Sublime pack, besides the parity mails: the rules whose matching keeps

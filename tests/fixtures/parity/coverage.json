@@ -1,0 +1,2619 @@
+{
+ "events": {
+  "accounts": [
+   {
+    "account": "admin@contoso.com",
+    "category": "Entra audit",
+    "count": 1,
+    "first": 1788336000000,
+    "last": 1788336000000,
+    "operation": null,
+    "source": "Entra Audit"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "M365 Entra",
+    "count": 2,
+    "first": 1788256920000,
+    "last": 1788339600000,
+    "operation": null,
+    "source": "AzureActiveDirectory"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "M365 Entra",
+    "count": 7,
+    "first": 1788246000000,
+    "last": 1788254400000,
+    "operation": "UserLoggedIn",
+    "source": "AzureActiveDirectory"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "Entra audit",
+    "count": 4,
+    "first": 1788257112481,
+    "last": 1788257790000,
+    "operation": null,
+    "source": "Entra Audit"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "Entra risk",
+    "count": 2,
+    "first": 1788256700000,
+    "last": 1788258300000,
+    "operation": null,
+    "source": "Entra RiskDetection"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "Entra risk",
+    "count": 1,
+    "first": 1788262800000,
+    "last": 1788262800000,
+    "operation": null,
+    "source": "Entra RiskyUser"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "Entra sign-in",
+    "count": 18,
+    "first": 1788244200000,
+    "last": 1788256800000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "M365 Exchange",
+    "count": 2,
+    "first": 1788255060000,
+    "last": 1788255600000,
+    "operation": null,
+    "source": "Exchange"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "M365 Exchange",
+    "count": 30,
+    "first": 1788254700000,
+    "last": 1788255222000,
+    "operation": "MailItemsAccessed",
+    "source": "Exchange"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "Exchange message trace",
+    "count": 1,
+    "first": 1788258662000,
+    "last": 1788258662000,
+    "operation": null,
+    "source": "Exchange MessageTrace"
+   },
+   {
+    "account": "alice@contoso.com",
+    "category": "M365 SharePoint",
+    "count": 6,
+    "first": 1788246600000,
+    "last": 1788251100000,
+    "operation": null,
+    "source": "SharePoint"
+   },
+   {
+    "account": "bob@contoso.com",
+    "category": "Entra risk",
+    "count": 1,
+    "first": 1788124445000,
+    "last": 1788124445000,
+    "operation": null,
+    "source": "Entra RiskDetection"
+   },
+   {
+    "account": "bob@contoso.com",
+    "category": "Entra risk",
+    "count": 1,
+    "first": 1788163200000,
+    "last": 1788163200000,
+    "operation": null,
+    "source": "Entra RiskyUser"
+   },
+   {
+    "account": "bob@contoso.com",
+    "category": "Entra sign-in",
+    "count": 5,
+    "first": 1788244800000,
+    "last": 1788249600000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "bob@contoso.com",
+    "category": "Exchange message trace",
+    "count": 1,
+    "first": 1788260520000,
+    "last": 1788260520000,
+    "operation": null,
+    "source": "Exchange MessageTrace"
+   },
+   {
+    "account": "mail sync helper",
+    "category": "Entra audit",
+    "count": 1,
+    "first": 1788257880000,
+    "last": 1788257880000,
+    "operation": null,
+    "source": "Entra Audit"
+   },
+   {
+    "account": "offers@bulk.example",
+    "category": "Exchange message trace",
+    "count": 1,
+    "first": 1788261300000,
+    "last": 1788261300000,
+    "operation": null,
+    "source": "Exchange MessageTrace"
+   },
+   {
+    "account": "supplier@fabrikam.example",
+    "category": "Exchange message trace",
+    "count": 6,
+    "first": 1788259200000,
+    "last": 1788259205310,
+    "operation": null,
+    "source": "Exchange MessageTrace"
+   },
+   {
+    "account": "user0@contoso.com",
+    "category": "Entra sign-in",
+    "count": 1,
+    "first": 1788253800000,
+    "last": 1788253800000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "user1@contoso.com",
+    "category": "Entra sign-in",
+    "count": 1,
+    "first": 1788253830000,
+    "last": 1788253830000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "user2@contoso.com",
+    "category": "Entra sign-in",
+    "count": 1,
+    "first": 1788253860000,
+    "last": 1788253860000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "user3@contoso.com",
+    "category": "Entra sign-in",
+    "count": 1,
+    "first": 1788253890000,
+    "last": 1788253890000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "user4@contoso.com",
+    "category": "Entra sign-in",
+    "count": 1,
+    "first": 1788253920000,
+    "last": 1788253920000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "user5@contoso.com",
+    "category": "Entra sign-in",
+    "count": 1,
+    "first": 1788253950000,
+    "last": 1788253950000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "user6@contoso.com",
+    "category": "Entra sign-in",
+    "count": 1,
+    "first": 1788253980000,
+    "last": 1788253980000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "user7@contoso.com",
+    "category": "Entra sign-in",
+    "count": 1,
+    "first": 1788254010000,
+    "last": 1788254010000,
+    "operation": null,
+    "source": "Entra SignIn"
+   },
+   {
+    "account": "user8@contoso.com",
+    "category": "Entra sign-in",
+    "count": 1,
+    "first": 1788254040000,
+    "last": 1788254040000,
+    "operation": null,
+    "source": "Entra SignIn"
+   }
+  ],
+  "accountsTotal": 15,
+  "events": [
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4704,
+    "first": 1788255137000,
+    "host": "dc01",
+    "last": 1788255137000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 2,
+    "commands": 0,
+    "count": 2,
+    "eventId": 4738,
+    "first": 1788255132000,
+    "host": "dc01",
+    "last": 1788255132500,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4739,
+    "first": 1788255136000,
+    "host": "dc01",
+    "last": 1788255136000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4742,
+    "first": 1788255133000,
+    "host": "dc01",
+    "last": 1788255133000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4768,
+    "first": 1788255421000,
+    "host": "dc01",
+    "last": 1788255421000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 26,
+    "commands": 0,
+    "count": 26,
+    "eventId": 4769,
+    "first": 1788255422000,
+    "host": "dc01",
+    "last": 1788255464000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4908,
+    "first": 1788255136500,
+    "host": "dc01",
+    "last": 1788255136500,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 5,
+    "commands": 0,
+    "count": 5,
+    "eventId": 5136,
+    "first": 1788255133500,
+    "host": "dc01",
+    "last": 1788255402000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 5137,
+    "first": 1788255135500,
+    "host": "dc01",
+    "last": 1788255135500,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4876,
+    "first": 1788255204000,
+    "host": "pki01",
+    "last": 1788255204000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4882,
+    "first": 1788255201000,
+    "host": "pki01",
+    "last": 1788255201000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4885,
+    "first": 1788255203000,
+    "host": "pki01",
+    "last": 1788255203000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4886,
+    "first": 1788255200000,
+    "host": "pki01",
+    "last": 1788255200000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4899,
+    "first": 1788255202000,
+    "host": "pki01",
+    "last": 1788255202000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 12,
+    "commands": 12,
+    "count": 12,
+    "eventId": 4103,
+    "first": 1788255200000,
+    "host": "ws01",
+    "last": 1788255211000,
+    "source": "Microsoft-Windows-PowerShell/Operational",
+    "warnings": 0
+   },
+   {
+    "beyond": 7,
+    "commands": 0,
+    "count": 7,
+    "eventId": 4104,
+    "first": 1788255140000,
+    "host": "ws01",
+    "last": 1788255432000,
+    "source": "Microsoft-Windows-PowerShell/Operational",
+    "warnings": 0
+   },
+   {
+    "beyond": 12,
+    "commands": 12,
+    "count": 12,
+    "eventId": 1,
+    "first": 1788255100000,
+    "host": "ws01",
+    "last": 1788255590000,
+    "source": "Microsoft-Windows-Sysmon/Operational",
+    "warnings": 0
+   },
+   {
+    "beyond": 16,
+    "commands": 0,
+    "count": 16,
+    "eventId": 3,
+    "first": 1788255101000,
+    "host": "ws01",
+    "last": 1788255498000,
+    "source": "Microsoft-Windows-Sysmon/Operational",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 7,
+    "first": 1788255425000,
+    "host": "ws01",
+    "last": 1788255425000,
+    "source": "Microsoft-Windows-Sysmon/Operational",
+    "warnings": 0
+   },
+   {
+    "beyond": 7,
+    "commands": 0,
+    "count": 7,
+    "eventId": 11,
+    "first": 1788255103000,
+    "host": "ws01",
+    "last": 1788255428000,
+    "source": "Microsoft-Windows-Sysmon/Operational",
+    "warnings": 0
+   },
+   {
+    "beyond": 5,
+    "commands": 0,
+    "count": 5,
+    "eventId": 13,
+    "first": 1788255403000,
+    "host": "ws01",
+    "last": 1788255435000,
+    "source": "Microsoft-Windows-Sysmon/Operational",
+    "warnings": 0
+   },
+   {
+    "beyond": 2,
+    "commands": 0,
+    "count": 2,
+    "eventId": 22,
+    "first": 1788255102000,
+    "host": "ws01",
+    "last": 1788255400000,
+    "source": "Microsoft-Windows-Sysmon/Operational",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 1102,
+    "first": 1788255110000,
+    "host": "ws01",
+    "last": 1788255110000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 3,
+    "commands": 0,
+    "count": 3,
+    "eventId": 4624,
+    "first": 1788080000000,
+    "host": "ws01",
+    "last": 1788255070000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 12,
+    "commands": 0,
+    "count": 12,
+    "eventId": 4625,
+    "first": 1788255000000,
+    "host": "ws01",
+    "last": 1788255055000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 2,
+    "commands": 0,
+    "count": 2,
+    "eventId": 4663,
+    "first": 1788255413000,
+    "host": "ws01",
+    "last": 1788255436000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 7,
+    "commands": 7,
+    "count": 7,
+    "eventId": 4688,
+    "first": 1788255090000,
+    "host": "ws01",
+    "last": 1788255419000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4720,
+    "first": 1788255130000,
+    "host": "ws01",
+    "last": 1788255130000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4722,
+    "first": 1788255137500,
+    "host": "ws01",
+    "last": 1788255137500,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4732,
+    "first": 1788255131000,
+    "host": "ws01",
+    "last": 1788255131000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4781,
+    "first": 1788255411000,
+    "host": "ws01",
+    "last": 1788255411000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 5145,
+    "first": 1788255420000,
+    "host": "ws01",
+    "last": 1788255420000,
+    "source": "Security",
+    "warnings": 0
+   }
+  ],
+  "hosts": [
+   {
+    "host": "dc01",
+    "name": "DC01",
+    "runs": [
+     [
+      1788255132000,
+      1788255464000,
+      43
+     ]
+    ]
+   },
+   {
+    "host": "fs01",
+    "name": "FS01",
+    "runs": [
+     [
+      1788255190000,
+      1788255194000,
+      5
+     ]
+    ]
+   },
+   {
+    "host": "pki01",
+    "name": "PKI01",
+    "runs": [
+     [
+      1788255200000,
+      1788255204000,
+      5
+     ]
+    ]
+   },
+   {
+    "host": "sql01",
+    "name": "SQL01",
+    "runs": [
+     [
+      1788255150000,
+      1788255181000,
+      12
+     ]
+    ]
+   },
+   {
+    "host": "ws01",
+    "name": "WS01",
+    "runs": [
+     [
+      1788080000000,
+      1788080000000,
+      1
+     ],
+     [
+      1788226200000,
+      1788226200000,
+      1
+     ],
+     [
+      1788255000000,
+      1788255590000,
+      94
+     ]
+    ]
+   },
+   {
+    "host": "ws02",
+    "name": "WS02",
+    "runs": []
+   },
+   {
+    "host": "ws03",
+    "name": "ws03",
+    "runs": []
+   }
+  ],
+  "logs": [
+   {
+    "category": null,
+    "count": 3,
+    "first": 1788255206000,
+    "host": "dc01",
+    "last": 1788255208000,
+    "observed": null,
+    "runs": [],
+    "source": "Microsoft-Windows-DNSServer/Audit",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 39,
+    "first": 1788255132000,
+    "host": "dc01",
+    "last": 1788255464000,
+    "observed": null,
+    "runs": [
+     [
+      1788255132000,
+      1788255464000,
+      39
+     ]
+    ],
+    "source": "Security",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 1,
+    "first": 1788255205000,
+    "host": "dc01",
+    "last": 1788255205000,
+    "observed": null,
+    "runs": [
+     [
+      1788255205000,
+      1788255205000,
+      1
+     ]
+    ],
+    "source": "System",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 5,
+    "first": 1788255190000,
+    "host": "fs01",
+    "last": 1788255194000,
+    "observed": null,
+    "runs": [],
+    "source": "OpenSSH/Operational",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 5,
+    "first": 1788255200000,
+    "host": "pki01",
+    "last": 1788255204000,
+    "observed": null,
+    "runs": [
+     [
+      1788255200000,
+      1788255204000,
+      5
+     ]
+    ],
+    "source": "Security",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 12,
+    "first": 1788255150000,
+    "host": "sql01",
+    "last": 1788255181000,
+    "observed": null,
+    "runs": [],
+    "source": "Application",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 2,
+    "first": 1788255210000,
+    "host": "ws01",
+    "last": 1788255211000,
+    "observed": null,
+    "runs": [],
+    "source": "Microsoft-Windows-BitLocker/BitLocker Management",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 19,
+    "first": 1788255140000,
+    "host": "ws01",
+    "last": 1788255432000,
+    "observed": null,
+    "runs": [],
+    "source": "Microsoft-Windows-PowerShell/Operational",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 43,
+    "first": 1788255100000,
+    "host": "ws01",
+    "last": 1788255590000,
+    "observed": null,
+    "runs": [
+     [
+      1788255100000,
+      1788255590000,
+      43
+     ]
+    ],
+    "source": "Microsoft-Windows-Sysmon/Operational",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 30,
+    "first": 1788080000000,
+    "host": "ws01",
+    "last": 1788255436000,
+    "observed": null,
+    "runs": [
+     [
+      1788080000000,
+      1788080000000,
+      1
+     ],
+     [
+      1788226200000,
+      1788226200000,
+      1
+     ],
+     [
+      1788255000000,
+      1788255436000,
+      28
+     ]
+    ],
+    "source": "Security",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 1,
+    "first": 1788255120000,
+    "host": "ws01",
+    "last": 1788255120000,
+    "observed": null,
+    "runs": [
+     [
+      1788255120000,
+      1788255120000,
+      1
+     ]
+    ],
+    "source": "System",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 1,
+    "first": 1788255220000,
+    "host": "ws01",
+    "last": 1788255220000,
+    "observed": null,
+    "runs": [],
+    "source": "Windows PowerShell",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 2,
+    "first": null,
+    "host": "ws02",
+    "last": null,
+    "observed": null,
+    "runs": [],
+    "source": "",
+    "undated": 2
+   },
+   {
+    "category": null,
+    "count": 1,
+    "first": null,
+    "host": "ws03",
+    "last": null,
+    "observed": null,
+    "runs": [],
+    "source": "",
+    "undated": 1
+   },
+   {
+    "category": null,
+    "count": 9,
+    "first": 1788948000000,
+    "host": null,
+    "last": 1788948000000,
+    "observed": null,
+    "runs": [
+     [
+      1788948000000,
+      1788948000000,
+      1
+     ]
+    ],
+    "source": "",
+    "undated": 8
+   },
+   {
+    "category": "M365 Entra",
+    "count": 9,
+    "first": 1788246000000,
+    "host": null,
+    "last": 1788339600000,
+    "observed": null,
+    "runs": [
+     [
+      1788246000000,
+      1788256920000,
+      8
+     ],
+     [
+      1788339600000,
+      1788339600000,
+      1
+     ]
+    ],
+    "source": "AzureActiveDirectory",
+    "undated": 0
+   },
+   {
+    "category": "Entra audit",
+    "count": 6,
+    "first": 1788257112481,
+    "host": null,
+    "last": 1788336000000,
+    "observed": null,
+    "runs": [
+     [
+      1788257112481,
+      1788257880000,
+      5
+     ],
+     [
+      1788336000000,
+      1788336000000,
+      1
+     ]
+    ],
+    "source": "Entra Audit",
+    "undated": 0
+   },
+   {
+    "category": "Entra risk",
+    "count": 3,
+    "first": 1788124445000,
+    "host": null,
+    "last": 1788258300000,
+    "observed": null,
+    "runs": [
+     [
+      1788124445000,
+      1788124445000,
+      1
+     ],
+     [
+      1788256700000,
+      1788258300000,
+      2
+     ]
+    ],
+    "source": "Entra RiskDetection",
+    "undated": 0
+   },
+   {
+    "category": "Entra risk",
+    "count": 2,
+    "first": 1788163200000,
+    "host": null,
+    "last": 1788262800000,
+    "observed": null,
+    "runs": [
+     [
+      1788163200000,
+      1788163200000,
+      1
+     ],
+     [
+      1788262800000,
+      1788262800000,
+      1
+     ]
+    ],
+    "source": "Entra RiskyUser",
+    "undated": 0
+   },
+   {
+    "category": "Entra sign-in",
+    "count": 32,
+    "first": 1788244200000,
+    "host": null,
+    "last": 1788256800000,
+    "observed": null,
+    "runs": [
+     [
+      1788244200000,
+      1788256800000,
+      32
+     ]
+    ],
+    "source": "Entra SignIn",
+    "undated": 0
+   },
+   {
+    "category": "M365 Exchange",
+    "count": 32,
+    "first": 1788254700000,
+    "host": null,
+    "last": 1788255600000,
+    "observed": null,
+    "runs": [
+     [
+      1788254700000,
+      1788255600000,
+      32
+     ]
+    ],
+    "source": "Exchange",
+    "undated": 0
+   },
+   {
+    "category": "Exchange message trace",
+    "count": 9,
+    "first": 1788258662000,
+    "host": null,
+    "last": 1788261300000,
+    "observed": null,
+    "runs": [
+     [
+      1788258662000,
+      1788261300000,
+      9
+     ]
+    ],
+    "source": "Exchange MessageTrace",
+    "undated": 0
+   },
+   {
+    "category": "M365 SharePoint",
+    "count": 6,
+    "first": 1788246600000,
+    "host": null,
+    "last": 1788251100000,
+    "observed": null,
+    "runs": [
+     [
+      1788246600000,
+      1788251100000,
+      6
+     ]
+    ],
+    "source": "SharePoint",
+    "undated": 0
+   }
+  ],
+  "marks": [
+   {
+    "channel": "Security",
+    "eventId": 1102,
+    "host": "ws01",
+    "id": 93,
+    "provider": "Microsoft-Windows-Eventlog",
+    "subjectUser": "alice",
+    "ts": 1788255110000
+   }
+  ],
+  "truncated": false
+ },
+ "own": {
+  "accounts": [
+   {
+    "account": "amy@contoso.com",
+    "category": "M365 Exchange",
+    "count": 1,
+    "first": 1788408000000,
+    "last": 1788408000000,
+    "operation": null,
+    "source": "Exchange"
+   },
+   {
+    "account": "amy@contoso.com",
+    "category": "M365 Exchange",
+    "count": 4,
+    "first": 1788300000000,
+    "last": 1788375600000,
+    "operation": "MailItemsAccessed",
+    "source": "Exchange"
+   },
+   {
+    "account": "bob@contoso.com",
+    "category": "M365 Exchange",
+    "count": 1,
+    "first": 1788411600000,
+    "last": 1788411600000,
+    "operation": "Send",
+    "source": "Exchange"
+   },
+   {
+    "account": "quiet@contoso.com",
+    "category": "sign-in",
+    "count": 1,
+    "first": 1788415200000,
+    "last": 1788415200000,
+    "operation": null,
+    "source": "Entra SignIn"
+   }
+  ],
+  "accountsTotal": 3,
+  "events": [
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4624,
+    "first": 1788318000000,
+    "host": "10.0.0.7",
+    "last": 1788318000000,
+    "source": "Defender for Endpoint timeline",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 1102,
+    "first": 1788516000000,
+    "host": "srv01",
+    "last": 1788516000000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 32,
+    "commands": 0,
+    "count": 32,
+    "eventId": 4624,
+    "first": 1788300000005,
+    "host": "srv01",
+    "last": 1788555600005,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 0,
+    "commands": 0,
+    "count": 3,
+    "eventId": 4688,
+    "first": null,
+    "host": "srv01",
+    "last": null,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 3,
+    "commands": 0,
+    "count": 3,
+    "eventId": 4104,
+    "first": 1788307200000,
+    "host": "ws02",
+    "last": 1788310800000,
+    "source": "Microsoft-Windows-PowerShell/Operational",
+    "warnings": 1
+   },
+   {
+    "beyond": 1,
+    "commands": 1,
+    "count": 4,
+    "eventId": 4688,
+    "first": 1788332400000,
+    "host": "ws02",
+    "last": 1788332400000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4719,
+    "first": 1788336000000,
+    "host": "ws02",
+    "last": 1788336000000,
+    "source": "Security",
+    "warnings": 0
+   },
+   {
+    "beyond": 1,
+    "commands": 0,
+    "count": 1,
+    "eventId": 4625,
+    "first": 1788300000000,
+    "host": null,
+    "last": 1788300000000,
+    "source": "Security",
+    "warnings": 0
+   }
+  ],
+  "hosts": [
+   {
+    "host": "10.0.0.7",
+    "name": "10.0.0.7",
+    "runs": [
+     [
+      1788318000000,
+      1788321600000,
+      2
+     ]
+    ]
+   },
+   {
+    "host": "srv01",
+    "name": "SRV01.contoso.com",
+    "runs": [
+     [
+      1788300000000,
+      1788555600005,
+      108
+     ]
+    ]
+   },
+   {
+    "host": "ws02",
+    "name": "WS02",
+    "runs": [
+     [
+      1788300000000,
+      1788339600000,
+      10
+     ]
+    ]
+   }
+  ],
+  "logs": [
+   {
+    "category": null,
+    "count": 1,
+    "first": 1788318000000,
+    "host": "10.0.0.7",
+    "last": 1788318000000,
+    "observed": null,
+    "runs": [],
+    "source": "Defender for Endpoint timeline",
+    "undated": 0
+   },
+   {
+    "category": "file created",
+    "count": 1,
+    "first": 1788321600000,
+    "host": "10.0.0.7",
+    "last": 1788321600000,
+    "observed": null,
+    "runs": [],
+    "source": "Defender for Endpoint timeline",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 36,
+    "first": 1788300000000,
+    "host": "srv01",
+    "last": 1788555600005,
+    "observed": null,
+    "runs": [
+     [
+      1788300000000,
+      1788368400005,
+      23
+     ],
+     [
+      1788516000000,
+      1788555600005,
+      13
+     ]
+    ],
+    "source": "Security",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 72,
+    "first": 1788300000000,
+    "host": "srv01",
+    "last": 1788555600000,
+    "observed": null,
+    "runs": [
+     [
+      1788300000000,
+      1788555600000,
+      72
+     ]
+    ],
+    "source": "System",
+    "undated": 0
+   },
+   {
+    "category": "collection:service",
+    "count": 2,
+    "first": null,
+    "host": "ws02",
+    "last": null,
+    "observed": 1788591600000,
+    "runs": [],
+    "source": "",
+    "undated": 2
+   },
+   {
+    "category": null,
+    "count": 3,
+    "first": 1788303600000,
+    "host": "ws02",
+    "last": 1788310800000,
+    "observed": null,
+    "runs": [],
+    "source": "Microsoft-Windows-PowerShell/Operational",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 5,
+    "first": 1788300000000,
+    "host": "ws02",
+    "last": 1788336000000,
+    "observed": null,
+    "runs": [
+     [
+      1788300000000,
+      1788300000002,
+      3
+     ],
+     [
+      1788332400000,
+      1788336000000,
+      2
+     ]
+    ],
+    "source": "Security",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 2,
+    "first": 1788314400000,
+    "host": "ws02",
+    "last": 1788339600000,
+    "observed": null,
+    "runs": [
+     [
+      1788314400000,
+      1788314400000,
+      1
+     ],
+     [
+      1788339600000,
+      1788339600000,
+      1
+     ]
+    ],
+    "source": "System",
+    "undated": 0
+   },
+   {
+    "category": "collection:service",
+    "count": 1,
+    "first": null,
+    "host": null,
+    "last": null,
+    "observed": 1788588000000,
+    "runs": [],
+    "source": "",
+    "undated": 1
+   },
+   {
+    "category": "sign-in",
+    "count": 2,
+    "first": 1788415200000,
+    "host": null,
+    "last": 1788418800000,
+    "observed": null,
+    "runs": [
+     [
+      1788415200000,
+      1788418800000,
+      2
+     ]
+    ],
+    "source": "Entra SignIn",
+    "undated": 0
+   },
+   {
+    "category": "M365 Exchange",
+    "count": 6,
+    "first": 1788300000000,
+    "host": null,
+    "last": 1788411600000,
+    "observed": null,
+    "runs": [
+     [
+      1788300000000,
+      1788300000000,
+      1
+     ],
+     [
+      1788325200000,
+      1788325200000,
+      1
+     ],
+     [
+      1788350400000,
+      1788350400000,
+      1
+     ],
+     [
+      1788375600000,
+      1788375600000,
+      1
+     ],
+     [
+      1788408000000,
+      1788411600000,
+      2
+     ]
+    ],
+    "source": "Exchange",
+    "undated": 0
+   },
+   {
+    "category": null,
+    "count": 1,
+    "first": 1788300000000,
+    "host": null,
+    "last": 1788300000000,
+    "observed": null,
+    "runs": [
+     [
+      1788300000000,
+      1788300000000,
+      1
+     ]
+    ],
+    "source": "Security",
+    "undated": 0
+   }
+  ],
+  "marks": [
+   {
+    "channel": "System",
+    "cleared": "Application",
+    "eventId": 104,
+    "host": "ws02",
+    "id": 116,
+    "provider": "Microsoft-Windows-Eventlog",
+    "subjectUser": "bob",
+    "ts": 1788314400000
+   },
+   {
+    "channel": "Security",
+    "eventId": 1102,
+    "host": "srv01",
+    "id": 115,
+    "provider": "Microsoft-Windows-Eventlog",
+    "subjectUser": "amy",
+    "ts": 1788516000000
+   },
+   {
+    "changes": "%%8448",
+    "channel": "Security",
+    "eventId": 4719,
+    "host": "ws02",
+    "id": 117,
+    "provider": "Microsoft-Windows-Security-Auditing",
+    "subcategory": "0CCE922B-69AE-11D9-BED3-505054503030",
+    "subjectUser": "bob",
+    "ts": 1788336000000
+   },
+   {
+    "channel": "System",
+    "eventId": 13,
+    "host": "ws02",
+    "id": 118,
+    "provider": "Microsoft-Windows-Kernel-General",
+    "subjectUser": null,
+    "ts": 1788339600000
+   }
+  ],
+  "truncated": false
+ },
+ "request": {
+  "accounts": [
+   "Quiet@contoso.com"
+  ],
+  "audited": [
+   "Security",
+   "Microsoft-Windows-Sysmon/Operational",
+   "Microsoft-Windows-PowerShell/Operational"
+  ],
+  "operations": [
+   "MailItemsAccessed",
+   "Send",
+   "UserLoggedIn"
+  ],
+  "sources": [
+   "Security",
+   "System",
+   "Microsoft-Windows-Sysmon/Operational"
+  ]
+ },
+ "rows": [
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 1,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788300000000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 2,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788300000005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 3,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788303600000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 4,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788303600005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 5,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788307200000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 6,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788307200005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 7,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788310800000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 8,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788310800005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 9,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788314400000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 10,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788314400005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 11,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788318000000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 12,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788318000005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 13,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788321600000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 14,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788321600005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 15,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788325200000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 16,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788325200005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 17,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788328800000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 18,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788328800005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 19,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788332400000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 20,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788332400005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 21,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788336000000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 22,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788336000005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 23,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788339600000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 24,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788339600005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 25,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788343200000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 26,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788343200005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 27,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788346800000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 28,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788346800005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 29,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788350400000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 30,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788350400005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 31,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788354000000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 32,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788354000005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 33,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788357600000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 34,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788357600005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 35,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788361200000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 36,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788361200005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 37,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788364800000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 38,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788364800005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 39,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788368400000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 40,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788368400005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 41,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788372000000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 42,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788375600000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 43,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788379200000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 44,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788382800000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 45,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788386400000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 46,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788390000000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 47,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788393600000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 48,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788397200000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 49,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788400800000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 50,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788404400000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 51,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788408000000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 52,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788411600000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 53,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788415200000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 54,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788418800000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 55,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788422400000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 56,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788426000000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 57,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788429600000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 58,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788433200000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 59,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788436800000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 60,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788440400000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 61,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788444000000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 62,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788447600000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 63,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788451200000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 64,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788454800000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 65,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788458400000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 66,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788462000000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 67,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788465600000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 68,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788469200000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 69,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788472800000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 70,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788476400000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 71,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788480000000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 72,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788483600000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 73,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788487200000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 74,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788490800000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 75,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788494400000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 76,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788498000000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 77,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788501600000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 78,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788505200000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 79,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788508800000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 80,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788512400000
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 81,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788516000000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 82,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788516000005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 83,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788519600000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 84,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788519600005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 85,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788523200000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 86,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788523200005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 87,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788526800000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 88,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788526800005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 89,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788530400000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 90,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788530400005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 91,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788534000000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 92,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788534000005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 93,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788537600000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 94,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788537600005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 95,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788541200000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 96,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788541200005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 97,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788544800000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 98,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788544800005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 99,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788548400000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 100,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788548400005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 101,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788552000000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 102,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788552000005
+  },
+  {
+   "channel": "System",
+   "computer": "SRV01.contoso.com",
+   "eventId": 7036,
+   "id": 103,
+   "provider": "Microsoft-Windows-Eventlog",
+   "ts": 1788555600000
+  },
+  {
+   "channel": "Security",
+   "computer": "srv01.contoso.com",
+   "eventId": 4624,
+   "id": 104,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "targetUser": "amy",
+   "ts": 1788555600005
+  },
+  {
+   "channel": "Security",
+   "computer": "SRV01.contoso.com",
+   "eventId": 4688,
+   "id": 105,
+   "processName": "C:\\Windows\\System32\\smss.exe",
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "ts": 1788300000000
+  },
+  {
+   "channel": "Security",
+   "computer": "WS02",
+   "eventId": 4688,
+   "id": 106,
+   "processName": "C:\\Windows\\System32\\smss.exe",
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "ts": 1788300000000
+  },
+  {
+   "channel": "Security",
+   "computer": "SRV01.contoso.com",
+   "eventId": 4688,
+   "id": 107,
+   "processName": "Registry",
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "ts": 1788300000001
+  },
+  {
+   "channel": "Security",
+   "computer": "WS02",
+   "eventId": 4688,
+   "id": 108,
+   "processName": "Registry",
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "ts": 1788300000001
+  },
+  {
+   "channel": "Security",
+   "computer": "SRV01.contoso.com",
+   "eventId": 4688,
+   "id": 109,
+   "processName": "C:\\Windows\\System32\\CSRSS.exe",
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "ts": 1788300000002
+  },
+  {
+   "channel": "Security",
+   "computer": "WS02",
+   "eventId": 4688,
+   "id": 110,
+   "processName": "C:\\Windows\\System32\\CSRSS.exe",
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "ts": 1788300000002
+  },
+  {
+   "channel": "Security",
+   "commandLine": "cmd /c whoami",
+   "computer": "WS02",
+   "eventId": 4688,
+   "id": 111,
+   "processName": "C:\\Windows\\System32\\cmd.exe",
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "ts": 1788332400000
+  },
+  {
+   "channel": "Microsoft-Windows-PowerShell/Operational",
+   "computer": "WS02",
+   "eventId": 4104,
+   "id": 112,
+   "level": 3,
+   "provider": "Microsoft-Windows-PowerShell",
+   "ts": 1788303600000
+  },
+  {
+   "channel": "Microsoft-Windows-PowerShell/Operational",
+   "computer": "WS02",
+   "eventId": 4104,
+   "id": 113,
+   "level": 5,
+   "provider": "Microsoft-Windows-PowerShell",
+   "ts": 1788307200000
+  },
+  {
+   "channel": "Microsoft-Windows-PowerShell/Operational",
+   "computer": "WS02",
+   "eventId": 4104,
+   "id": 114,
+   "provider": "Microsoft-Windows-PowerShell",
+   "ts": 1788310800000
+  },
+  {
+   "channel": "Security",
+   "computer": "SRV01.contoso.com",
+   "eventId": 1102,
+   "id": 115,
+   "provider": "Microsoft-Windows-Eventlog",
+   "subjectUser": "amy",
+   "ts": 1788516000000
+  },
+  {
+   "channel": "System",
+   "computer": "WS02",
+   "data": {
+    "Channel": "Application"
+   },
+   "eventId": 104,
+   "id": 116,
+   "provider": "Microsoft-Windows-Eventlog",
+   "subjectUser": "bob",
+   "ts": 1788314400000
+  },
+  {
+   "channel": "Security",
+   "computer": "WS02",
+   "data": {
+    "AuditPolicyChanges": "%%8448",
+    "SubcategoryGuid": "0CCE922B-69AE-11D9-BED3-505054503030"
+   },
+   "eventId": 4719,
+   "id": 117,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "subjectUser": "bob",
+   "ts": 1788336000000
+  },
+  {
+   "channel": "System",
+   "computer": "WS02",
+   "eventId": 13,
+   "id": 118,
+   "provider": "Microsoft-Windows-Kernel-General",
+   "ts": 1788339600000
+  },
+  {
+   "channel": "Security",
+   "computer": "10.0.0.7",
+   "eventId": 4624,
+   "id": 119,
+   "provider": "Microsoft-Windows-Security-Auditing via Defender for Endpoint",
+   "ts": 1788318000000
+  },
+  {
+   "category": "file created",
+   "channel": "Security",
+   "computer": "10.0.0.7",
+   "eventId": null,
+   "id": 120,
+   "provider": "Microsoft-Windows-Security-Auditing via Defender for Endpoint",
+   "ts": 1788321600000
+  },
+  {
+   "artifactType": "service",
+   "category": "collection:service",
+   "computer": "WS02",
+   "id": 121,
+   "observedAt": 1788588000000,
+   "recordKind": "observation",
+   "serviceName": "One"
+  },
+  {
+   "artifactType": "service",
+   "category": "collection:service",
+   "computer": "WS02",
+   "id": 122,
+   "observedAt": 1788591600000,
+   "recordKind": "observation",
+   "serviceName": "Two"
+  },
+  {
+   "artifactType": "service",
+   "category": "collection:service",
+   "id": 123,
+   "observedAt": 1788588000000,
+   "recordKind": "observation",
+   "serviceName": "Nowhere"
+  },
+  {
+   "channel": "Security",
+   "eventId": 4625,
+   "id": 124,
+   "provider": "Microsoft-Windows-Security-Auditing",
+   "ts": 1788300000000
+  },
+  {
+   "category": "M365 Exchange",
+   "channel": "Exchange",
+   "id": 125,
+   "operation": "MailItemsAccessed",
+   "subjectUser": "Amy@contoso.com",
+   "ts": 1788300000000
+  },
+  {
+   "category": "M365 Exchange",
+   "channel": "Exchange",
+   "id": 126,
+   "operation": "MailItemsAccessed",
+   "subjectUser": "Amy@contoso.com",
+   "ts": 1788325200000
+  },
+  {
+   "category": "M365 Exchange",
+   "channel": "Exchange",
+   "id": 127,
+   "operation": "MailItemsAccessed",
+   "subjectUser": "Amy@contoso.com",
+   "ts": 1788350400000
+  },
+  {
+   "category": "M365 Exchange",
+   "channel": "Exchange",
+   "id": 128,
+   "operation": "MailItemsAccessed",
+   "subjectUser": "Amy@contoso.com",
+   "ts": 1788375600000
+  },
+  {
+   "category": "M365 Exchange",
+   "channel": "Exchange",
+   "id": 129,
+   "operation": "New-InboxRule",
+   "subjectUser": "amy@contoso.com",
+   "ts": 1788408000000
+  },
+  {
+   "category": "M365 Exchange",
+   "channel": "Exchange",
+   "id": 130,
+   "operation": "Send",
+   "subjectUser": "S-1-5-21-1",
+   "ts": 1788411600000,
+   "upn": "bob@contoso.com"
+  },
+  {
+   "category": "sign-in",
+   "channel": "Entra SignIn",
+   "id": 131,
+   "operation": "SignIn",
+   "subjectUser": "quiet@contoso.com",
+   "ts": 1788415200000
+  },
+  {
+   "category": "sign-in",
+   "channel": "Entra SignIn",
+   "id": 132,
+   "operation": "SignIn",
+   "ts": 1788418800000
+  }
+ ]
+}
