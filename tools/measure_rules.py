@@ -47,7 +47,7 @@ Recorded attacks:
 - EVTX-ATTACK-SAMPLES, with the rules reviewed as identifying each file
   (tests/fixtures/evtx-attack-samples/expected.json);
 - Splunk attack_data's Office 365 and Entra ID (azure:monitor:aad) datasets, each labelled with
-  its ATT&CK technique; the Entra audit logs among them are a format REMN does not read;
+  its ATT&CK technique; the other Azure Monitor records among them are a format REMN does not read;
 - Splunk attack_data's Windows datasets (attackDataWindows): the event logs of its attack range,
   kept as XmlWinEventLog, one recording per dataset labelled with its techniques. No rule was
   written against them before they were first measured (2026-09-25);

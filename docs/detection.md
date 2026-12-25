@@ -293,10 +293,10 @@ Recorded attacks, at the versions measured:
   converted from): 459 recordings, each made by a rule's author for that rule;
 - EVTX-ATTACK-SAMPLES (`4ceed2f`): 278 recordings, with the rules reviewed as
   identifying each (`tests/fixtures/evtx-attack-samples/expected.json`);
-- the Office 365 and Entra ID datasets of Splunk attack_data (`7a5e9d5`): 67
-  recordings, each labelled with its ATT&CK technique. 25 more are Entra directory
-  audit logs in the Azure Monitor form, other Azure Monitor records and Splunk search
-  exports, which REMN does not read;
+- the Office 365 and Entra ID datasets of Splunk attack_data (`7a5e9d5`): 86
+  recordings, each labelled with its ATT&CK technique. 19 of them are Entra directory audit logs
+  in the Azure Monitor form, read since 2026-12-25; 6 more are other Azure Monitor records and
+  Splunk search exports, which REMN does not read;
 - EVTX-to-MITRE-Attack (`4748560`): 279 recordings, each labelled with the ATT&CK technique of
   the folder it is filed in. No rule was written against it before it was first measured
   ([the head-to-head](reviews/2026-09-25-head-to-head.md)); the rules written since after
@@ -343,11 +343,13 @@ and keywords written as events hold them) were measured again that day on the sa
 94 rules on 2026-11-20 with `--rules`: the 92 that had no measure (the directory, other-product,
 PowerShell-command and technique-gap rules of 2026-09-26, the discovery burst, and eight
 Microsoft 365 rules) and two whose patterns were bounded that day, which detect what they
-detected before. In
-it, 1,038 of the 3,101 event rules measured fire on a recording of what they look for, 2,060 are
+detected before. Every rule was
+measured again on 2026-12-25, when the Entra audit logs above became readable and 27 rules had no
+measure. The 18 of those that read web server logs have no recording here to be measured on. In
+it, 1,042 of the 3,128 event rules measured fire on a recording of what they look for, 2,083 are
 leads and 3 cannot run without a case setting; 457 of the 457 SigmaHQ rules with a sample fire
 on it; on the clean machines 170 of
-the 2,852 rules whose log sources they have fired at least once. A recording counts as detected
+the 2,858 rules whose log sources they have fired at least once. A recording counts as detected
 when a rule of its technique raises a finding of any severity anywhere in the file; whether that
 finding is on the attack's own events is not checked. Counted that way, the rules enabled by
 default (the core rules and the two default SigmaHQ packs) detect 249 of the 535 attack_data
