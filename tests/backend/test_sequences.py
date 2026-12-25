@@ -53,7 +53,11 @@ ABC = [step(1), step(2), step(3)]
 def test_steps_in_order_are_one_finding_that_cites_the_rows_of_each_step(store):
     found = run(store, rule(ABC), [ev(1, 0), ev(9, 5), ev(2, 10), ev(3, 20)])
     assert [(f["refs"], f["count"], f["ts"], f["tsEnd"]) for f in found] == [([1, 3, 4], 3, T0, T0 + 20000)]
-    assert found[0]["steps"] == [{"name": "step 1", "rows": 1, "ts": T0}, {"name": "step 2", "rows": 1, "ts": T0 + 10000}, {"name": "step 3", "rows": 1, "ts": T0 + 20000}]
+    assert found[0]["steps"] == [
+        {"name": "step 1", "rows": 1, "ts": T0},
+        {"name": "step 2", "rows": 1, "ts": T0 + 10000},
+        {"name": "step 3", "rows": 1, "ts": T0 + 20000},
+    ]
     assert found[0]["entities"] == {"computer": "WS01"}
 
 
@@ -116,7 +120,13 @@ def test_a_distinct_count_counts_values_without_regard_to_case(store):
 
 def test_a_link_compares_a_field_of_one_step_with_another_field_of_the_next(store):
     r = rule([step(1), step(2, link=["targetFilename=image"])], by=[])
-    rows = [ev(1, 0, "A", targetFilename="C:\\x.exe"), ev(1, 1, "B", targetFilename="C:\\y.exe"), ev(2, 5, "A", image="c:\\X.EXE"), ev(2, 6, "A", image="c:\\z.exe"), ev(2, 7, "A")]
+    rows = [
+        ev(1, 0, "A", targetFilename="C:\\x.exe"),
+        ev(1, 1, "B", targetFilename="C:\\y.exe"),
+        ev(2, 5, "A", image="c:\\X.EXE"),
+        ev(2, 6, "A", image="c:\\z.exe"),
+        ev(2, 7, "A"),
+    ]
     assert [f["refs"] for f in run(store, r, rows)] == [[1, 3]]
 
 
@@ -192,7 +202,9 @@ def test_the_matcher_finds_a_group_exactly_when_some_combination_of_its_rows_fit
     rng = random.Random(3)
     hits = 0
     for _ in range(3000):
-        r = rule([step(1), step(2, **({"within": "4s"} if rng.random() < 0.5 else {})), step(3, **({"link": ["a"]} if rng.random() < 0.5 else {}))], within="8s")
+        r = rule(
+            [step(1), step(2, **({"within": "4s"} if rng.random() < 0.5 else {})), step(3, **({"link": ["a"]} if rng.random() < 0.5 else {}))], within="8s"
+        )
         assert R.rule_problem(r) is None
         gap, linked = r["sequence"]["steps"][1].get("within"), bool(r["sequence"]["steps"][2].get("link"))
         # rows tied in time, or rows that meet two steps; with both, a chain may take the row a later
@@ -203,11 +215,18 @@ def test_the_matcher_finds_a_group_exactly_when_some_combination_of_its_rows_fit
         rows = []
         for rid, second in enumerate(times):
             t, value = second * 1000, rng.choice(["x", "y"])
-            rows += [S.Row(rid, t, s, value if s == 2 and linked else None, value if s == 1 and linked else None, None) for s in rng.sample(range(3), 1 if tied else rng.choice([1, 1, 2]))]
+            rows += [
+                S.Row(rid, t, s, value if s == 2 and linked else None, value if s == 1 and linked else None, None)
+                for s in rng.sample(range(3), 1 if tied else rng.choice([1, 1, 2]))
+            ]
         rows.sort(key=lambda x: (x.ts, x.step, x.id))
         by_step = [[x for x in rows if x.step == s] for s in range(3)]
         fits = any(
-            a.ts <= b.ts <= c.ts and c.ts - a.ts <= 8000 and len({a.id, b.id, c.id}) == 3 and (not gap or b.ts - a.ts <= 4000) and (not linked or b.out == c.into)
+            a.ts <= b.ts <= c.ts
+            and c.ts - a.ts <= 8000
+            and len({a.id, b.id, c.id}) == 3
+            and (not gap or b.ts - a.ts <= 4000)
+            and (not linked or b.out == c.into)
             for a, b, c in itertools.product(*by_step)
         )
         found = S.matches(rows, S.plan(r, R.parse_duration))

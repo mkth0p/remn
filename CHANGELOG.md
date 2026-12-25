@@ -15,6 +15,13 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   from an assistant outside REMN; a new preflight check stays open when a text holds a
   pseudonym the case does not know, or an address that is one of its pseudonyms. A pseudonym a
   model writes back with typographic or escaped hyphens is read back too.
+- Rules can find a sequence: several events in order, or several different ones in any order,
+  within a time window, joined on the host, session, account, process or file, each step counted
+  if need be (`sequence`, docs/rules.md). A finding lists the records behind each step. The server
+  and the browser give the same findings. Nine rules ship with it, among them ransomware
+  preparation on a Windows host and mailbox takeover in Microsoft 365. They were kept out of thirty
+  candidates; what they find, their noise and what was left out are in
+  docs/reviews/2026-12-25-sequence-rules.md.
 - What goes to a model can carry pseudonyms in place of the organisation's names (Settings → AI:
   when the model is outside the organisation, which is the default and means Claude Code; always;
   never). A gateway between the agent and the transport rewrites the question, the tool results,

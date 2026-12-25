@@ -65,17 +65,19 @@ describe('engine parity with the SQL engine', () => {
 })
 
 describe('engine parity on sequences', () => {
-  // rows drawn at random (tools/parity_fixture.py sequence_case): ties in time, rows meeting two steps, empty values
-  const seq = JSON.parse(readFileSync(join(FIX, 'sequence.json'), 'utf-8')) as { rows: Row[]; rules: unknown[]; findings: Record<string, Finding[]>; details: Record<string, string> }
+  // rows drawn at random (tools/parity_fixture.py sequence_case): ties in time, rows meeting two steps, empty
+  // values; and the shipped sequence rules on their samples and near misses (samples/synthetic/sequence_samples.py)
+  type Sequences = { rows: Row[]; rules: unknown[]; findings: Record<string, Finding[]>; details: Record<string, string> }
+  const seq = JSON.parse(readFileSync(join(FIX, 'sequence.json'), 'utf-8')) as Sequences & { shipped: Sequences }
 
-  it.each(seq.rules.map((r) => [(r as Rule).id, r]))('%s gives the same findings, steps, rows and reasons', (id, r) => {
+  it.each([seq, seq.shipped].flatMap((s) => s.rules.map((r) => [(r as Rule).id, r, s] as const)))('%s gives the same findings, steps, rows and reasons', (id, r, s) => {
     const v = validateRule(r)
     if (!v.ok) throw new Error(v.error)
     const diags: RuleDiag[] = []
-    const got = runRule(v.rule, { rows: seq.rows, onDiag: (d) => diags.push(d) }).map((f) => ({ ...f, escalation: null }))
-    const want = seq.findings[id as string]
+    const got = runRule(v.rule, { rows: s.rows, onDiag: (d) => diags.push(d) }).map((f) => ({ ...f, escalation: null }))
+    const want = s.findings[id]
     expect(got.map((f) => Object.fromEntries(Object.keys(want[0] ?? {}).map((k) => [k, (f as Record<string, unknown>)[k]])))).toEqual(want)
-    expect(diags.map((d) => d.detail)).toEqual(seq.details[id as string] ? [seq.details[id as string]] : [])
+    expect(diags.map((d) => d.detail)).toEqual(s.details[id] ? [s.details[id]] : [])
   })
 })
 

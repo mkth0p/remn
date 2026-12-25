@@ -101,6 +101,8 @@ def test_rules_have_no_duplicate_keys_and_valid_shape():
                 _walk_cond(d[key], rid)
         if "then" in d:
             _walk_cond(d["then"]["where"], rid)
+        for step in (d.get("sequence") or {}).get("steps", []):
+            _walk_cond(step["where"], rid)
         if "threshold" in d:
             assert re.match(r"^\s*(>=|<=|==|=|>|<|!=)?\s*\d+\s*$", str(d["threshold"])), f"{rid}: bad threshold"
         if "window" in d:

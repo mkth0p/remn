@@ -22,8 +22,8 @@ does. The Sublime pack runs on the mails and on a few of their own (sublime.json
 from __future__ import annotations
 
 import json
-import random
 import os
+import random
 import sys
 import tempfile
 import uuid
@@ -37,6 +37,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "forensic.settings")
 
 import make_m365  # noqa: E402
 import rule_samples as RS  # noqa: E402
+import sequence_samples  # noqa: E402
 from mail_calibration import examples, message  # noqa: E402
 
 from api.views.meta import load_rules  # noqa: E402
@@ -575,7 +576,11 @@ def sequence_rows() -> list[dict[str, Any]]:
     for i in range(SEQUENCE_ROWS):
         t += rng.choice([0, 0, 0, 1, 1, 2, 3, 30])
         event_id = rng.choice([4624, 4624, 4625, 4625, 4625, 4697, 4697, 1102])
-        row: dict[str, Any] = {"eventId": event_id, "computer": rng.choice(["WS01", "ws02", "WS03", "WS04"]), "ipAddress": rng.choice(["192.0.2.1", "192.0.2.2", ""])}
+        row: dict[str, Any] = {
+            "eventId": event_id,
+            "computer": rng.choice(["WS01", "ws02", "WS03", "WS04"]),
+            "ipAddress": rng.choice(["192.0.2.1", "192.0.2.2", ""]),
+        }
         if event_id in (4624, 4625):
             row["targetUser"] = rng.choice(users)
         else:
@@ -590,9 +595,8 @@ def sequence_rows() -> list[dict[str, Any]]:
     return rows
 
 
-def sequence_case() -> None:
-    rules = [{"title": r["id"], "severity": "high", "source": "events", **r} for r in SEQUENCE_RULES]
-    rows = sequence_rows()
+def _sequence_findings(rules: list[dict[str, Any]], rows: list[dict[str, Any]], never: str | None = None) -> dict[str, Any]:
+    """What the SQL engine finds with sequence rules on rows, and what it says of `never`, the rule meant to find nothing."""
     with tempfile.TemporaryDirectory() as tmp:
         reg = StoreRegistry()
         reg.configure(Path(tmp) / "cases")
@@ -604,8 +608,8 @@ def sequence_case() -> None:
             w.flush()
             with store.lock:
                 stored = [x[0] for x in store._con.execute("SELECT id FROM events ORDER BY id").fetchall()]
-            res = R.run_rules(store, [r for r in rules if r["id"] != "sequence-never"], {})
-            never = R.diagnose_zero(store, rules[-1], {})
+            res = R.run_rules(store, [r for r in rules if r["id"] != never], {})
+            diagnostics = [*res["diagnostics"], *(R.diagnose_zero(store, r, {}) for r in rules if r["id"] == never)]
         finally:
             reg.close_all()
     assert stored == list(range(1, len(rows) + 1)), "event ids are not sequential"
@@ -615,12 +619,16 @@ def sequence_case() -> None:
     findings: dict[str, list[dict[str, Any]]] = {r["id"]: [] for r in rules}
     for f in res["findings"]:
         findings[f["ruleId"]].append({k: f.get(k) for k in (*SCALE_FIELDS, "steps")})
-    assert all(v for k, v in findings.items() if k != "sequence-never"), {k: len(v) for k, v in findings.items()}
-    details = {d["ruleId"]: d["detail"] for d in [*res["diagnostics"], never]}
-    (OUT / "sequence.json").write_text(
-        json.dumps({"rows": rows, "rules": rules, "findings": findings, "details": details}, indent=1, sort_keys=True, default=str), encoding="utf-8"
-    )
+    assert all(v for k, v in findings.items() if k != never), {k: len(v) for k, v in findings.items()}
     print(f"{len(rules)} sequence rules: {', '.join(f'{k} found {len(v)}' for k, v in sorted(findings.items()))}")
+    return {"rows": rows, "rules": rules, "findings": findings, "details": {d["ruleId"]: d["detail"] for d in diagnostics}}
+
+
+def sequence_case() -> None:
+    rules = [{"title": r["id"], "severity": "high", "source": "events", **r} for r in SEQUENCE_RULES]
+    shipped = [x["rule"] for x in load_rules(ROOT / "rules") if "sequence" in x.get("rule", {})]
+    out = {**_sequence_findings(rules, sequence_rows(), "sequence-never"), "shipped": _sequence_findings(shipped, sequence_samples.rows())}
+    (OUT / "sequence.json").write_text(json.dumps(out, indent=1, sort_keys=True, default=str), encoding="utf-8")
 
 
 # Mails of their own for the Sublime pack, besides the parity mails: the rules whose matching keeps

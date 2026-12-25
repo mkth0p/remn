@@ -447,4 +447,3 @@ def not_applicable(rule: dict[str, Any], why: Callable[[dict[str, Any]], str | N
     """Why too few steps can match in this evidence, or None: `why` answers for a condition alone."""
     reasons = [w for s in steps_of(rule) if (w := why(_step_where(rule, s)))]
     return reasons[0] if len(steps_of(rule)) - len(reasons) < needed(rule) else None
-
