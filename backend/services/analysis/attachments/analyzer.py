@@ -10,11 +10,13 @@ from typing import Any
 
 from services.analysis.attachments import archive as _archive
 from services.analysis.attachments import html as _html
+from services.analysis.attachments import lnk as _shortcut
 from services.analysis.attachments import office as _office
 from services.analysis.attachments import pdf as _pdf
 from services.analysis.attachments import yara_scan
 from services.analysis.attachments.magic import DANGEROUS_EXT, EXEC_CATEGORIES, analyze_name, extension_matches, identify
 from services.common import md5_bytes, sha256_bytes
+from services.parsers import images
 
 log = logging.getLogger(__name__)
 
@@ -96,6 +98,8 @@ WEIGHTS: dict[str, int] = {
     "unsupported_archive_format": 35,
     "disk_image_contains_executable": 90,
     "disk_image_contains_shortcut": 90,
+    "disk_image_hidden_payload": 90,
+    "disk_image_unreadable": 35,
     "archive_partially_analyzed": 5,
     "html_smuggling": 90,
     "html_smuggling_possible": 45,
@@ -318,6 +322,7 @@ def analyze_attachment(
                 "cab",
                 "iso",
                 "img",
+                "udf",
                 "vhd",
                 "vhdx",
                 "one",
@@ -332,11 +337,12 @@ def analyze_attachment(
                     flags.update(arc["flags"])
                     if real_category == "archive" or category == "archive":
                         flags.add("archive")
-            elif category == "archive" and real_ext not in ("zip", "jar"):
+            elif (category == "archive" or f".{ext}" in images.EXTENSIONS) and real_ext not in ("zip", "jar"):
                 arc = _archive.analyze_archive(data, ext, real_ext or ext, analyze_nested=_nested, depth=depth)
                 details["archive"] = arc
                 flags.update(arc["flags"])
-                flags.add("archive")
+                if category == "archive":
+                    flags.add("archive")
             if real_ext in ("html", "svg", "xhtml", "mht", "mhtml") or ext in ("html", "htm", "shtml", "xhtml", "svg", "mht", "mhtml"):
                 if not (data[:2] == b"PK" or data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
                     h = _html.analyze_html(data, ext or real_ext)
@@ -432,8 +438,12 @@ def _onenote(data: bytes) -> dict[str, Any]:
 
 
 def _lnk(data: bytes) -> dict[str, Any]:
-    """Very small LNK parser: flags, target/args strings (UTF-16 or ANSI)."""
+    """What a shortcut starts (lnk.py), and every readable string in it."""
     out: dict[str, Any] = {"strings": []}
+    try:
+        out.update(_shortcut.parse(data))
+    except Exception as exc:  # noqa: BLE001
+        out["structureError"] = str(exc)[:100]
     try:
         import struct
 

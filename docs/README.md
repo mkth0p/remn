@@ -18,10 +18,16 @@ Using REMN:
 - [Investigation packages](packages.md): mixed archives, triage collections, adapters, coverage and limits
 - [Detection](detection.md): bundled and community rules, Hayabusa, the measured rules, the detection level, mail risk scoring, sender baseline, the two engines
 - [Stories](stories.md): one story per person or host incident, with who is who, sessions, hops and process trees, phases, campaigns, where a story stops
+- [Microsoft 365 sessions](sessions.md): records put back into the sign-in session each one states, how a stolen session is told from its owner's, what each link rests on, the offline network table
 - [Attack chains](chains.md): how a phishing chain is built and scored, and how it relates to findings and stories
+- [Web servers](webservers.md): access logs tied to what the web server's process did on the host, planted scripts, and what the logs cannot show
 - [Explore: the relationship graph](relationship-intelligence.md): identity and link semantics of the graph Explore browses
+- [Hosts](fleet.md): one row per host against one vulnerability, what each status means, the report, writing a check
 - [Interface](interface.md): the pages, the review workflow, the report, the tests that cover them
+- [Evidence coverage](coverage.md): what was recorded for each host and account, the limits it sets, what to collect next, adding a source
 - [Investigative questions](questions.md): the case as DFIQ's investigative questions and REMN's own, what answers each, whether the case holds the evidence, the analyst's answers in the report
+- [Command line and MCP server](cli.md): evidence to findings, stories and a report without the web interface; a case served to an outside agent, read-only and with pseudonyms
+- [Mailbox exposure](exposure.md): which messages an attacker read, sent, synchronised or had forwarded, by which records, what the records cannot tell, and the personal data counted for an article 33 notification
 - [AI analyst](ai.md): the investigating agent, playbooks, the approval inbox and ledger, the four transports, what leaves the machine
 
 Extending and checking:

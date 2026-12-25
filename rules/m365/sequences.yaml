@@ -1,0 +1,73 @@
+# Sequences in Microsoft 365 audit and sign-in rows: several events of one account within a time window
+# (docs/rules.md, Sequences). Measured on one public tenant only; no clean tenant is public, so their
+# noise is not known (docs/reviews/2026-12-25-sequence-rules.md).
+id: m365-seq-mailbox-takeover
+title: Mailbox takeover - several ways to keep, hide or take mail set up by one account
+description: One account does two or more of these within 24 hours, in any order - an inbox rule that deletes, marks read or files away mail, forwarding by a rule or on the mailbox, a new sign-in method, consent to an application, or a run of twenty messages sent in half an hour. Together they are what an intruder sets up to keep a mailbox, hide the replies and use it. Compare the addresses of the steps with the usual sign-ins of the account. Benign causes are a person setting up a new phone and tidying the mailbox on the same day.
+severity: high
+source: events
+attack: [T1564.008, T1114.003, T1098.005, T1528]
+tags: [m365, bec, exchange, sequence]
+sequence:
+  by: [subjectUser]
+  within: 24h
+  ordered: false
+  min_steps: 2
+  steps:
+    - name: inbox rule that hides mail
+      where:
+        operation|in: [New-InboxRule, Set-InboxRule, UpdateInboxRules]
+        any_of:
+          - data.DeleteMessage|in: ["True", "true"]
+          - data.SoftDeleteMessage|in: ["True", "true"]
+          - data.MarkAsRead|in: ["True", "true"]
+          - data.MoveToFolder|re: "(?i)rss|archive|deleted|junk|conversation history|notes"
+    - name: inbox rule or mailbox forwarding to another address
+      where:
+        any_of:
+          - operation|in: [New-InboxRule, Set-InboxRule, UpdateInboxRules]
+            any_of:
+              - data.ForwardTo|exists: true
+              - data.ForwardAsAttachmentTo|exists: true
+              - data.RedirectTo|exists: true
+          - operation: Set-Mailbox
+            any_of:
+              - data.ForwardingSmtpAddress|exists: true
+              - data.ForwardingAddress|exists: true
+    - name: sign-in method added
+      where: { operation|in: ["User registered security info.", "User registered all required security info.", "User changed default security info.", "User updated security info.", "Add Passkey (device-bound).", "Add passwordless phone sign-in credential.", "Register device."] }
+    - name: application consented to
+      where: { operation|in: ["Consent to application.", "Add OAuth2PermissionGrant.", "Add delegated permission grant."] }
+    - name: run of messages sent
+      where: { operation|in: [Send, SendAs, SendOnBehalf] }
+      count: 20
+      window: 30m
+entities: [subjectUser, ipAddress, objectName]
+---
+id: m365-seq-guessed-password-then-persistence
+title: Failed sign-ins, a sign-in, then the account sets up persistence
+description: Five failed sign-ins within an hour, a successful one within two hours, then an inbox rule, forwarding, a mailbox permission, a new sign-in method or an application consent by the same account within 24 hours. The password was probably guessed and the intruder has settled in. Benign causes are a person who forgot the password, then sets up a new device.
+severity: high
+source: events
+attack: [T1110, T1078.004, T1564.008]
+tags: [m365, bec, entra, sequence]
+sequence:
+  by: [upn]
+  within: 24h
+  steps:
+    - name: failed sign-ins
+      where:
+        any_of:
+          - { category: Entra sign-in, status|in: ["50126", "50053", "500121"] }
+          - { operation: UserLoginFailed }
+      count: 5
+      window: 1h
+    - name: successful sign-in
+      within: 2h
+      where:
+        any_of:
+          - { category: Entra sign-in, status: "0" }
+          - { operation: UserLoggedIn }
+    - name: persistence set up
+      where: { operation|in: [New-InboxRule, Set-InboxRule, UpdateInboxRules, Set-Mailbox, Add-MailboxPermission, "User registered security info.", "User registered all required security info.", "User changed default security info.", "Register device.", "Consent to application.", "Add OAuth2PermissionGrant."] }
+entities: [upn, ipAddress, objectName]

@@ -8,14 +8,18 @@ import { chainSeverity, effectiveSeverity, stepVisible } from './review'
 import { HOST_FIELDS, USER_FIELDS, type Incident } from '../rules/incidents'
 import { ruleAuthorOf, ruleAuthors } from '../rules/authors'
 import type { RelationshipReview } from './relationshipReviews'
-import { packageCoverageIssues } from './packageCoverage'
+import { holdsFiles, packageCoverageIssues } from './packageCoverage'
 import { defang, escapeHtml, isPublicIp, renderMarkdown } from '../util/format'
 import { userKey } from './findingPriority'
 import { hostKey } from './stories'
 import type { FacetItem } from './source'
+import type { CoverageMap } from './coverage/analyse'
+import { coverageText } from './coverage/text'
 import type { GapStatement } from './evidenceGaps'
 import { isLead, type MeasureReading } from './ruleMeasures'
 import { CHECKED_ROWS, type ClaimCheck, type ReportClaims, type TextStatus } from './claims'
+import { exposureBlocks, type ExposureReport } from './exposure/report'
+import { exposureWords } from './exposure/words'
 import type { ReportQuestion, ReportQuestions } from './questions/answers'
 // every word, number and time the report prints comes from the dictionary of its language; every time is UTC
 import { EN, logoImage, reportText, type ReportText } from './reportText'
@@ -87,6 +91,8 @@ export interface ReportData {
   ai?: AiUsage
   /** what the evidence cannot show (data/evidenceGaps.ts), printed first under "Where it stops" */
   gaps?: GapStatement[]
+  /** what the evidence covers, host by host (data/coverage): its own section, and its limits under "Where it stops" */
+  coverage?: CoverageMap
   /** each rule's measure (data/ruleMeasures.ts): a finding of a rule never seen to detect what it looks for is marked a lead */
   measures?: Record<string, MeasureReading>
   /** what the rules were measured on, in a sentence */
@@ -117,6 +123,8 @@ export interface ReportData {
   storyDecisionsOrphaned?: number
   /** the investigative questions chosen for the case and the analyst's answers (data/questions/answers.ts questionsForReport) */
   questions?: ReportQuestions
+  /** what the attacker reached in the mailboxes, as last worked out (data/exposure/report.ts), and whether that is out of date */
+  exposure?: { result: ExposureReport; stale: boolean }
   /** the hosts and accounts the evidence's records name, for the scope when the analyst wrote none */
   scope?: EvidenceScope
   /** the author each rule names, by rule id (ruleAuthors): the Detection Rule License of the Sigma rules asks that a match keeps it */
@@ -349,10 +357,10 @@ export function computeConfidence(d: ReportData, t: ReportText = EN): Confidence
   if (d.undecided) reasons.push(w.undecided(d.undecided))
   const unverified = d.evidence.filter((e) => e.integrity !== 'verified').length
   if (unverified) reasons.push(w.unverified(unverified))
-  const issues = d.evidence.filter((e) => e.kind === 'package').flatMap((e) => packageCoverageIssues(e, t))
+  const issues = d.evidence.filter((e) => holdsFiles(e)).flatMap((e) => packageCoverageIssues(e, t))
   if (issues.length) reasons.push(w.packages(issues.length))
   // a parse that failed, stopped at a limit, or skipped members read less than the file holds
-  const incomplete = d.evidence.filter((e) => e.kind !== 'package' && evidenceIssue(e)).length
+  const incomplete = d.evidence.filter((e) => !holdsFiles(e) && evidenceIssue(e)).length
   if (incomplete) reasons.push(w.incomplete(incomplete))
   if (d.coverageWarnings?.length) reasons.push(w.chains(d.coverageWarnings.length))
   const rules = d.rules
@@ -478,7 +486,7 @@ export function evidencePeriod(evidence: Evidence[]): { from: number | null; to:
   for (const e of evidence) {
     const s = e.stats as { firstTs?: number; lastTs?: number; eventRange?: { firstTs?: number; lastTs?: number }; mailRange?: { firstTs?: number; lastTs?: number } } | undefined
     if (!s) continue
-    if (e.kind === 'package') {
+    if (holdsFiles(e)) {
       take(s.eventRange)
       take(s.mailRange)
     } else take(s)
@@ -833,6 +841,7 @@ export function storyDecisionTexts(dec: ReportStory['decisions'], t: ReportText 
   return [
     dec.call ? w.decided(t.storyVerdict[dec.call.verdict] ?? dec.call.verdict, dec.call.reason ?? '') : '',
     ...dec.merged.map((m) => w.merged(m.title, m.orgs, m.reason)),
+    ...(dec.joined ?? []).map((j) => w.joined(j.title, t.ts(j.start), j.basis)),
     dec.split ? w.split(dec.part === 'second', dec.split.title, t.ts(dec.split.ts), dec.split.reason) : '',
     ...dec.out.map((o) => w.out(o.title, o.count, o.reason)),
     ...dec.disputed.map((x) => w.disputed(x.title, t.ts(x.ts), x.reason ?? '')),
@@ -1514,6 +1523,20 @@ export function producedLines(d: ReportData, v: Verdict, t: ReportText = EN): st
   ]
 }
 
+/** gaps the coverage map says better, with the reason: not printed twice */
+const COVERED_GAPS = new Set<string>(['log-starts-late', 'signins-start-late'])
+const MAX_COVERAGE_LIMITS = 14
+
+/** The limits of the coverage map, worst first; the page lists the rest. */
+function coverageLimits(map: CoverageMap, language: ReportSettings['language']): string[] {
+  const c = coverageText(language)
+  const left = map.limits.length - MAX_COVERAGE_LIMITS
+  return [...map.limits.slice(0, MAX_COVERAGE_LIMITS).map((l) => c.limit(l.say)), ...(left > 0 ? [c.more(left)] : [])]
+}
+
+/** The coverage section's content, when the case has a host or a tenant to say it of. */
+export const coverageSection = (d: ReportData) => (d.coverage && (d.coverage.hosts.length || d.coverage.tenant) ? coverageText(d.settings.language).report(d.coverage) : null)
+
 /**
  * Where the analysis stops, one plain sentence each: what is open before the report is final, what
  * the evidence cannot show, what does not hold against its rows, the leads, the cuts and the files
@@ -1521,7 +1544,7 @@ export function producedLines(d: ReportData, v: Verdict, t: ReportText = EN): st
  */
 export function limitLines(d: ReportData, conf: Confidence, t: ReportText = EN): string[] {
   const w = t.limit
-  const issues = d.evidence.filter((e) => e.kind === 'package').flatMap((e) => packageCoverageIssues(e, t))
+  const issues = d.evidence.filter((e) => holdsFiles(e)).flatMap((e) => packageCoverageIssues(e, t))
   const leadFindings = d.findings.filter((f) => {
     const m = d.measures?.[f.ruleId]
     return !!m && isLead(m)
@@ -1543,7 +1566,8 @@ export function limitLines(d: ReportData, conf: Confidence, t: ReportText = EN):
     ...(issue?.status === 'draft' ? [w.draft(issue.open.map((c) => `${c.label.toLowerCase()} (${c.detail})`).join('; '))] : []),
     ...(issue?.waived ?? []).map((x) => w.waived(x.label.toLowerCase(), x.reason)),
     ...clientLimits(d, computeVerdict(d, t), t),
-    ...(d.gaps ?? []).map((g) => t.gap(g.say)),
+    ...(d.coverage ? coverageLimits(d.coverage, d.settings.language) : []),
+    ...(d.gaps ?? []).filter((g) => !d.coverage || !COVERED_GAPS.has(g.say.kind)).map((g) => t.gap(g.say)),
     ...(d.questions?.counts.open ? [w.questionsOpen(d.questions.counts.open, d.questions.uncovered)] : []),
     ...(d.questions?.counts.cannot ? [w.questionsCannot(d.questions.counts.cannot)] : []),
     ...claimLimits.slice(0, 12),
@@ -1558,7 +1582,7 @@ export function limitLines(d: ReportData, conf: Confidence, t: ReportText = EN):
     d.iocsChecked ? w.iocsChecked(d.iocsChecked, d.iocsTotal ?? d.iocsChecked) : w.iocsNone,
     ...(d.rules && d.rules.lastRun == null ? [w.rulesNotRun] : []),
     ...(d.rules?.evidenceAfter ? [w.evidenceAfter(d.rules.evidenceAfter)] : []),
-    ...d.evidence.filter((e) => e.kind !== 'package' && evidenceIssue(e)).map((e) => w.file(e.name, evidenceIssue(e, t))),
+    ...d.evidence.filter((e) => !holdsFiles(e) && evidenceIssue(e)).map((e) => w.file(e.name, evidenceIssue(e, t))),
     ...conf.reasons.filter((r) => r !== t.completeness.complete).map((r) => w.completeness(r)),
   ]
 }
@@ -1582,6 +1606,23 @@ function questionRow(t: ReportText, q: ReportQuestion): string {
   const text = q.text.trim() ? `<div class="narr">${md(q.text)}</div>` : q.status === 'open' ? `<div class="cap warn">${h(t.question.unanswered)}</div>` : ''
   const cov = q.coverage && (q.status !== 'answered' || q.covered === false) ? `<div class="cap${q.covered === false ? ' warn' : ''}">${h(t.question.evidence(q.coverage))}</div>` : ''
   return `<div class="q ${h(q.status)}"><div class="q-head"><code>${h(q.id)}</code><span class="q-name">${h(q.name)}</span><span class="pill ${QUESTION_PILL[q.status] ?? 'info'}">${h(t.answer[q.status] ?? q.status)}</span></div>${text}${cites}${cov}</div>`
+}
+
+/** What the attacker reached in the mailboxes, and the personal data counted in it. */
+function exposureSection(x: NonNullable<ReportData['exposure']>, t: ReportText): string {
+  return exposureBlocks(x.result, x.stale, exposureWords(t.lang), t)
+    .map((b) => {
+      if ('h' in b) return `<h3>${h(b.h)}</h3>`
+      if ('list' in b) return `<ul>${b.list.map((l) => `<li>${h(l)}</li>`).join('')}</ul>`
+      if ('head' in b)
+        return table(
+          b.head,
+          b.rows.map((r) => r.map(h)),
+        )
+      if ('p' in b) return `<p>${h(b.p)}</p>`
+      return 'warn' in b ? `<div class="cap warn">${h(b.warn)}</div>` : `<div class="cap">${h(b.note)}</div>`
+    })
+    .join('')
 }
 
 /** What the Questions section says first: where the questions come from, and how many are answered, cannot be, and are open. */
@@ -1926,6 +1967,7 @@ export function buildReportHtml(d: ReportData): string {
       : `<div class="empty">${h(happened.decided ? t.happened.noDated : t.happened.noDecision)}</div>`,
   })
   sections.push(...client.afterHappened)
+  if (d.exposure) sections.push({ id: 'exposure', title: exposureWords(t.lang).title, count: d.exposure.result.mailboxes.length, body: exposureSection(d.exposure, t) })
   if (d.questions)
     sections.push({
       id: 'questions',
@@ -1962,7 +2004,7 @@ export function buildReportHtml(d: ReportData): string {
     body: `<p class="intro">${h(t.incident.intro)}</p>${d.incidents.length ? d.incidents.map((i) => incidentCard(t, i, d.measures, d.claims, d.ruleAuthors)).join('\n') : `<div class="empty">${h(t.incident.none)}</div>`}`,
   })
   if (settings.includeEvidence) {
-    const packages = d.evidence.filter((e) => e.kind === 'package')
+    const packages = d.evidence.filter((e) => holdsFiles(e))
     sections.push({
       id: 'evidence',
       title: t.section.evidence,
@@ -1973,13 +2015,13 @@ export function buildReportHtml(d: ReportData): string {
               t.evidence.head,
               d.evidence.map((e) => {
                 // the digest says the file is the one received; this says whether all of it was read
-                const issue = e.kind === 'package' ? packageCoverageIssues(e, t).join('; ') : evidenceIssue(e, t)
+                const issue = holdsFiles(e) ? packageCoverageIssues(e, t).join('; ') : evidenceIssue(e, t)
                 return [
                   h(e.name),
                   h(e.format || e.kind),
                   t.bytes(e.size),
                   t.num(e.count),
-                  `<code>${h(e.sha256Client ?? '')}</code>`,
+                  `<code>${h(e.sha256Client ?? e.sha256Server ?? '')}</code>`,
                   h(t.integrity[e.integrity] ?? e.integrity),
                   issue ? `<span class="warn">${h(t.evidence.incomplete(issue))}</span>` : h(t.evidence.complete),
                   `<span class="nowrap">${t.ts(e.addedAt)}</span>`,
@@ -1995,6 +2037,24 @@ export function buildReportHtml(d: ReportData): string {
           : ''),
     })
   }
+  const covered = coverageSection(d)
+  if (covered)
+    sections.push({
+      id: 'coverage',
+      title: t.section.coverage,
+      count: covered.rows.length,
+      body:
+        `<p class="intro">${h(covered.intro)}</p>${table(
+          covered.head,
+          covered.rows.map((r) => r.map(h)),
+        )}${covered.left ? `<div class="cap">${h(covered.left)}</div>` : ''}` +
+        (covered.collect.length
+          ? `<h4 class="facet">${h(covered.collectTitle)}</h4>${table(
+              covered.collectHead,
+              covered.collect.map((r) => r.map(h)),
+            )}${covered.collectLeft ? `<div class="cap">${h(covered.collectLeft)}</div>` : ''}`
+          : ''),
+    })
   const relationships = (d.relationships ?? []).filter((r) => r.status === 'accepted' && r.includeInReport)
   if (relationships.length)
     sections.push({

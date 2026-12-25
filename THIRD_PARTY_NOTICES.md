@@ -11,7 +11,8 @@ install or an image as a whole: anyone passing one on should read those licences
 
 The package tables at the end, and the licence texts after them, are written by
 `tools/third_party_notices.py` from the lock files an install or a build reads:
-`backend/requirements.txt` and `backend/requirements-optional.txt` (written by
+`backend/requirements.txt`, `backend/requirements-optional.txt` and
+`backend/requirements-disk.txt` (written by
 `tools/lock_requirements.sh`), `frontend/package-lock.json` and `frontend/wasm/evtx/Cargo.lock`.
 A Python package's licence is the one its installed metadata declares, or, where the metadata is
 vague ("BSD", "GPL"), the one its licence file states; npm licences are the ones the lock
@@ -35,7 +36,8 @@ counts is the text the package itself distributes. The bill of materials of a re
 | `rtfde` | LGPL-3.0-or-later | `backend/requirements.txt`, for extract-msg | imported by the server process to recover a `.msg` mail's HTML body from its RTF body |
 | `pcodedmp` | GPL-3.0 | `backend/requirements.txt`, for oletools | installed, not run: oletools calls it to disassemble macro P-code only for a document it reads from disk, and REMN hands oletools the document in memory |
 | `oletools`, its `thirdparty/xxxswf` folder | GPL-3.0 (the rest of oletools is BSD-2-Clause) | `backend/requirements.txt` | not imported by REMN |
-| `dissect.target`, `dissect.regf`, `dissect.eventlog`, `dissect.evidence`, `dissect.hypervisor`, `dissect.ntfs`, `dissect.volume`, `flow.record` | AGPL-3.0-or-later | `backend/requirements.txt` | imported only by `backend/services/parsers/native_worker.py`, a separate process the server starts to read registry hives, prefetch files and collections laid out like a drive |
+| `dissect.target`, `dissect.regf`, `dissect.eventlog`, `dissect.evidence`, `dissect.hypervisor`, `dissect.ntfs`, `dissect.volume`, `flow.record` | AGPL-3.0-or-later | `backend/requirements.txt` | imported only by processes the server starts for one piece of evidence: `backend/services/parsers/native_worker.py` for registry hives, prefetch files and collections laid out like a drive, `backend/services/parsers/image_worker.py` for the NTFS, exFAT and VHDX of a small disk image, `backend/services/scopes/disk/worker.py` for a disk image read in place |
+| `dissect.extfs`, `dissect.xfs`, `dissect.btrfs`, `dissect.fat` | AGPL-3.0-or-later | `backend/requirements-disk.txt` | read the Linux and FAT file systems of a disk image in those same processes, when installed |
 | `cabarchive` | LGPL-2.1-or-later | `backend/requirements.txt` | imported by the same worker process to expand `.cab` files |
 | `certifi` | MPL-2.0 | `backend/requirements.txt`, for httpx and requests | its certificate bundle verifies outbound HTTPS connections |
 | `libpff-python` | LGPL-3.0-or-later | `backend/requirements-optional.txt` | reads PST and OST mailboxes, when installed |
@@ -93,6 +95,7 @@ own questions in the same file (ids starting with 0) are REMN's.
 | Data | Where | Source | Terms |
 | --- | --- | --- | --- |
 | Tranco list V367N, the top 10,000 domains, fetched 2026-09-05 | `backend/services/reference/tranco_top10k.txt` (with `tranco.json`) on the server, and `frontend/src/reference/tranco10k.ts`, which is part of the browser application | https://tranco-list.eu; Le Pochat et al., "Tranco: A Research-Oriented Top Sites Ranking Hardened Against Manipulation", NDSS 2019 | The Tranco site states no licence for the list. The list is built from other providers' rankings, among them Cloudflare Radar (CC BY-NC 4.0, non-commercial) and the Chrome UX Report (CC BY-SA 4.0); whether their terms carry over to the list is not settled. |
+| IPtoASN, address ranges and the autonomous systems that announce them, dated 2026-06-17, taken from the npm package `@ip-location-db/iptoasn-asn` and repacked by `tools/build_ip_networks.py` | `backend/services/reference/ip_networks.xz`, on the server | https://iptoasn.com | Open Data Commons Public Domain Dedication and License 1.0 (PDDL-1.0): no condition on use or redistribution |
 
 ## Samples written by real tools, in the test fixtures (`tests/fixtures/real/`)
 
@@ -258,9 +261,9 @@ listed.
 | `win-unicode-console` | MIT | pcodedmp; Windows only |
 <!-- END generated: python -->
 
-## Optional Python packages (`backend/requirements-optional.txt`)
+## Optional Python packages (`backend/requirements-optional.txt`, `backend/requirements-disk.txt`)
 
-What the optional parsers add to the set above. They are installed only on request
+What the optional parsers and the file systems of disk images add to the set above. They are installed only on request
 (`docs/setup.md`), and in the Docker image only when it is built with `EXTRA_PIP`.
 
 <!-- BEGIN generated: python-optional -->
@@ -269,6 +272,10 @@ What the optional parsers add to the set above. They are installed only on reque
 | `backports-zstd` | PSF-2.0 | py7zr |
 | `brotli` | MIT | py7zr |
 | `brotlicffi` | MIT | py7zr; PyPy only |
+| `dissect-btrfs` | AGPL-3.0-or-later | REMN |
+| `dissect-extfs` | AGPL-3.0-or-later | REMN |
+| `dissect-fat` | AGPL-3.0-or-later | REMN |
+| `dissect-xfs` | AGPL-3.0-or-later | REMN |
 | `inflate64` | LGPL-2.1-or-later | py7zr |
 | `libpff-python` | LGPL-3.0-or-later | REMN |
 | `multivolumefile` | LGPL-2.1-or-later | py7zr |

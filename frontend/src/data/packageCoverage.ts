@@ -1,9 +1,12 @@
 import type { Evidence } from '../db/schema'
 import { EN, type ReportText } from './reportText'
 
+/** Whether an evidence is many files with a coverage list of its own: a package or a disk image. */
+export const holdsFiles = (evidence: Pick<Evidence, 'kind'>): boolean => evidence.kind === 'package' || evidence.kind === 'disk'
+
 /** What an investigation package did not read or account for, in the words of a report's language (the interface reads them in English). */
 export function packageCoverageIssues(evidence: Evidence, t: ReportText = EN): string[] {
-  if (evidence.kind !== 'package' || !evidence.stats) return []
+  if (!holdsFiles(evidence) || !evidence.stats) return []
   const stats = evidence.stats
   const w = t.packageIssue
   const messages: string[] = []

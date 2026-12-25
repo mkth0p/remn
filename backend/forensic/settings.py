@@ -171,6 +171,9 @@ FORENSIC_PARSE_MAX_MB = _env_int("FORENSIC_PARSE_MAX_MB", 1024 if FORENSIC_BROWS
 # The processor time one parse process may use, in seconds, where the system enforces it (Linux and
 # macOS). It stops a parser caught in a loop on a server without FORENSIC_INGEST_MAX_S. 0 is no limit.
 FORENSIC_PARSE_MAX_CPU_S = _env_int("FORENSIC_PARSE_MAX_CPU_S", 6 * 3600)
+# The decoders a parse of a long event log (32 MiB and more) into a server store is shared between;
+# 0 is one fewer than the processors, eight at most, and 1 reads every log in one process.
+FORENSIC_PARSE_WORKERS = _env_int("FORENSIC_PARSE_WORKERS", 0)
 # An account (name or number) the parse processes run as when the server runs as root on Linux or
 # macOS. Empty runs them as the server's own account. A name the system does not know stops the
 # server here rather than every parse later.
@@ -184,6 +187,10 @@ if FORENSIC_PARSE_UID and not FORENSIC_PARSE_UID.isdigit() and os.name == "posix
         raise ImproperlyConfigured(f"FORENSIC_PARSE_UID: no account named {FORENSIC_PARSE_UID!r} on this system") from None
 # Advisory threshold (MB) above which the UI suggests the server store instead of IndexedDB.
 FORENSIC_STORE_THRESHOLD_MB = _env_int("FORENSIC_STORE_THRESHOLD_MB", 150)
+# Folders of this server whose disk images can be added to a case by their path, read in place and
+# never written to, separated as in PATH (":" on Linux and macOS, ";" on Windows). Everyone who may
+# write to a case can read every image in them. Empty leaves disk images off.
+FORENSIC_EVIDENCE_DIRS = [d.strip() for d in os.environ.get("FORENSIC_EVIDENCE_DIRS", "").split(os.pathsep) if d.strip()]
 # Files smaller than this are handled fully in memory by the parsers.
 FORENSIC_IN_MEMORY_MB = _env_int("FORENSIC_IN_MEMORY_MB", 256)
 

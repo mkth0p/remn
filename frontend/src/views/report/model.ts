@@ -1,10 +1,23 @@
 import type { Chain } from '../../data/chains'
 import type { ReportClaims } from '../../data/claims'
 import { aiDecided, issueStatus, preflightChecks, type PreflightInput, type ReportIssue } from '../../data/reportPreflight'
+import { buildCampaignGraph } from '../../data/chainGraph'
+import { chainCoverageWarnings } from '../../data/chains'
+import { ruleAuthors, type ReportData } from '../../data/reportHtml'
 import { reportText } from '../../data/reportText'
+import { measuredOn, type MeasureSources } from '../../data/ruleMeasures'
+import { storiesStaleness } from '../../data/stories'
 import { chainSeverity, effectiveSeverity, unprintedConfirmed, type ChainReview, type ReportSettings } from '../../data/review'
-import type { CaseNote, Evidence, Finding } from '../../db/schema'
+import type { Case, CaseNote, Evidence, Finding } from '../../db/schema'
 import { buildIncidents } from '../../rules/incidents'
+import type { useReportContents } from './useReportContents'
+import type { useReportData } from './useReportData'
+
+type Values<T> = { [K in keyof T as K extends `set${Capitalize<string>}` ? never : K]: T[K] }
+/** What the report reads of a case, on the page (useReportData) and without one (headless.ts). */
+export type ReportInputs = Values<ReturnType<typeof useReportData>>
+/** What the report prints of it: useReportContents on the page, headless.ts without one. */
+export type ReportContents = ReturnType<typeof useReportContents>
 
 /** The severities from the worst, the order the report lists findings in. */
 export const ORDER = ['critical', 'high', 'medium', 'low', 'info']
@@ -78,4 +91,72 @@ export function reportFigures({
   const words = reportText(settings.language)
   const printedStatus = settings.language === 'en' ? status : issueStatus(preflightChecks(preflight, words), issue)
   return { shown, incidents, membersOf, bySev, curated, tasks, analystNotes, undecided, hiddenConfirmed, unverified, checks, status, words, printedStatus }
+}
+
+/** The report's data from what was read and what it prints; `generatedAt` is left out for a report made now. */
+export function assembleReportData(
+  kase: Case,
+  settings: ReportSettings,
+  read: ReportInputs,
+  { questions, selection, printedStories, graphs, claims }: ReportContents,
+  { shown, incidents, membersOf, curated, tasks, analystNotes, undecided, hiddenConfirmed, words, printedStatus }: ReturnType<typeof reportFigures>,
+  measureSources: MeasureSources | null | undefined,
+  generatedAt?: number,
+): ReportData {
+  const { findings, chains, reviews, storyResult, storyNow } = read
+  return {
+    kase,
+    generatedAt,
+    settings,
+    summary: read.summary,
+    summaryBy: read.summaryBy,
+    summaryAt: read.summaryAt,
+    falsePositives: buildIncidents(findings, { chains }).filter((i) => (i.kind === 'chain' && i.chain ? reviews[i.chain.id]?.verdict === 'benign' : i.status === 'false_positive')).length,
+    evidence: read.evidence,
+    chains: selection.chains,
+    reviews,
+    // the page reads these in English; the report says them in its own language
+    coverageWarnings: chainCoverageWarnings(read.chainStats, words),
+    relationships: read.relationships,
+    membersOf,
+    graphs,
+    campaignInsights:
+      settings.includeGraphs && selection.chains.length > 1
+        ? buildCampaignGraph(selection.chains)
+            .insights.slice(0, 8)
+            .map((x) => words.chain.appears(words.chain.node[x.what] ?? x.what, x.label, x.chains))
+        : [],
+    incidents,
+    findings: shown,
+    iocs: read.iocs,
+    timeline: curated,
+    tasks,
+    notes: analystNotes,
+    undecided,
+    unprintedConfirmed: hiddenConfirmed,
+    issue: { status: printedStatus.status, finalAt: printedStatus.finalAt, open: printedStatus.open, waived: printedStatus.waived },
+    rules: read.rulesState,
+    iocsTotal: read.iocCounts.total,
+    iocsChecked: read.iocCounts.checked,
+    fontData: read.fontData,
+    ai: read.aiUsage,
+    gaps: read.gaps,
+    coverage: read.coverage,
+    measures: read.measures,
+    measuredOn: measuredOn(measureSources, words),
+    claims,
+    stories: printedStories.stories,
+    storiesLeft: printedStories.left,
+    storyIncidents: storyResult?.incidents,
+    storyStats: storyResult?.stats,
+    storiesStale: storyResult && storyNow ? storiesStaleness(storyResult, storyNow, words) : [],
+    storyNotesOrphaned: printedStories.orphans,
+    decidedStories: printedStories.decided,
+    storiesDismissed: printedStories.dismissed,
+    storyDecisionsOrphaned: printedStories.decisionsOrphaned,
+    questions,
+    exposure: read.exposure,
+    scope: read.scope,
+    ruleAuthors: ruleAuthors(read.ruleMap.values()),
+  }
 }

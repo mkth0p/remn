@@ -18,6 +18,7 @@ import {
   type SettingsLike,
 } from './filter'
 import type { Finding, Severity } from '../db/schema'
+import { linkPairs, ruleScope, sequenceFields, sequenceMatches, sequenceProblem, stepsNeeded, stepsOf, stepWhere, type Sequence, type SequenceMatch, type StepRow } from './sequence'
 
 export interface RuleThen {
   where?: RuleCond
@@ -49,6 +50,8 @@ export interface Rule {
   threshold?: string | number
   distinct?: string
   then?: RuleThen
+  /** several steps within a time window (rules/sequence.ts) */
+  sequence?: Sequence
   time?: RuleTime
   exclude?: RuleCond
   entities?: string[]
@@ -250,7 +253,7 @@ export function regexFields(rule: Rule): string[] {
         else if (/\|(re|not_re|re_cs)$/.test(k)) out.add(k.split('|')[0])
       }
   }
-  for (const c of [rule.where, rule.exclude, rule.any_in_group]) walk(c)
+  for (const c of [rule.where, rule.exclude, rule.any_in_group, ...stepsOf(rule).flatMap((s) => [s.where, s.exclude])]) walk(c)
   return [...out]
 }
 
@@ -336,6 +339,7 @@ export function runRule(rule: Rule, opts: RunOptions): Omit<Finding, 'caseId' | 
     opts.onDiag?.({ ruleId: rule.id, reason: 'missing_setting', detail: `setting "${rule.require_setting}" is empty`, matched: 0, afterExclude: 0, afterTime: 0 })
     return []
   }
+  if (rule.sequence) return runSequence(rule, opts)
   const missingSettings = emptyPositiveSettings(rule.where, settings)
   const where = compileCond(rule.where, settings)
   const exclude = rule.exclude ? compileCond(rule.exclude, settings) : null
@@ -589,6 +593,103 @@ export function runRule(rule: Rule, opts: RunOptions): Omit<Finding, 'caseId' | 
   return findings
 }
 
+/** A rule with `sequence`: its steps matched in each group of rows, one finding for matches close in time. */
+function runSequence(rule: Rule, opts: RunOptions): Omit<Finding, 'caseId' | 'createdAt' | 'status'>[] {
+  const tsField = rule.source === 'mails' ? 'date' : 'ts'
+  const steps = stepsOf(rule)
+  const joined = (row: Row, fields: string[]): string | null => {
+    const values = fields.map((f) => str(getPath(row, f)).toLowerCase())
+    return values.length && values.every(Boolean) ? values.join('\u0001') : null
+  }
+  const read = steps.map((s, i) => {
+    const where = compileCond(stepWhere(rule, s), opts.settings)
+    const excludes = [rule.exclude, s.exclude].filter((c): c is RuleCond => !!c).map((c) => compileCond(c, opts.settings))
+    return {
+      meets: (row: Row) => where(row) && !excludes.some((x) => x(row)),
+      by: s.by ?? rule.sequence!.by ?? [],
+      into: linkPairs(s).map(([, b]) => b),
+      out: linkPairs(steps[i + 1]).map(([a]) => a),
+      value: s.distinct ? [s.distinct] : [],
+    }
+  })
+  const groups = new Map<string, StepRow[]>()
+  const met = steps.map(() => 0)
+  const long = longRegexValue(rule)
+  let nLong = 0
+  for (const row of opts.rows) {
+    if (long && long(row)) nLong++
+    const t = row[tsField]
+    if (t == null || Number.isNaN(Number(t))) continue
+    read.forEach((s, step) => {
+      if (!s.meets(row)) return
+      const key = s.by.length ? joined(row, s.by) : ''
+      const into = joined(row, s.into)
+      if (key == null || (s.into.length && into == null)) return
+      met[step]++
+      const r: StepRow = { row, id: Number(row[opts.idField ?? 'id']), ts: Number(t), step, into, out: joined(row, s.out), value: joined(row, s.value) }
+      const g = groups.get(key)
+      if (g) g.push(r)
+      else groups.set(key, [r])
+    })
+  }
+  const total = met.reduce((a, b) => a + b, 0)
+  if (nLong) opts.onDiag?.({ ruleId: rule.id, reason: 'values_cut', detail: valuesCutDetail(nLong), matched: total, afterExclude: total, afterTime: total, longValues: nLong })
+  const need = stepsNeeded(rule)
+  const found: { key: string; m: SequenceMatch }[] = []
+  for (const key of [...groups.keys()].sort()) {
+    const rows = groups.get(key)!
+    if (new Set(rows.map((r) => r.step)).size < need) continue
+    rows.sort((a, b) => a.ts - b.ts || a.step - b.step || a.id - b.id)
+    for (const m of sequenceMatches(rule, rows, parseDuration)) found.push({ key, m })
+  }
+  if (!found.length) {
+    const absent = steps.filter((_, i) => !met[i]).map((s) => s.name)
+    const few = steps.length - absent.length < need
+    const detail = few
+      ? `no row for: ${absent.join(', ')}`
+      : `rows matched its steps, but never ${rule.sequence!.ordered !== false ? 'in this order ' : ''}for the same values within ${rule.sequence!.within}`
+    opts.onDiag?.({ ruleId: rule.id, reason: few ? 'no_selector_match' : 'below_threshold', detail, matched: total, afterExclude: total, afterTime: total })
+    return []
+  }
+  const cap = findingCap(rule)
+  if (found.length > cap) {
+    const n = (x: number) => x.toLocaleString('en-US')
+    const detail = `${n(found.length - cap)} of ${n(found.length)} findings left out past the cap of ${n(cap)}; kept the first ${n(cap)} sequences in the order of the shared fields`
+    opts.onDiag?.({ ruleId: rule.id, reason: 'truncated', detail, matched: cap, afterExclude: cap, afterTime: cap, dropped: found.length - cap })
+  }
+  // every step keeps some of the rows a finding cites, however many another step has
+  const room = Math.max(1, Math.floor(MAX_REFS / steps.length))
+  const fields = rule.entities?.length ? rule.entities : rule.sequence!.by?.length ? rule.sequence!.by : ['computer']
+  return found.slice(0, cap).map(({ key, m }) => {
+    const cited = m.steps.map((s) => [...s.values()].sort((a, b) => a.ts - b.ts || a.id - b.id))
+    const entities: Record<string, string> = {}
+    for (const s of cited)
+      if (s.length) {
+        // a value is the first step's that has one, read on that step's first row
+        const own = entitiesOf(s[0].row, fields)
+        for (const f of fields) if (own[f] != null && entities[f] == null) entities[f] = own[f]
+      }
+    return {
+      ruleId: rule.id,
+      title: rule.title,
+      description: rule.description,
+      severity: rule.severity,
+      confidence: rule.confidence,
+      source: rule.source,
+      attack: rule.attack ?? [],
+      tags: rule.tags ?? [],
+      key: `${rule.id}|${key}|${Math.floor(m.start / 60000)}`,
+      ts: m.start,
+      tsEnd: m.end,
+      entities,
+      count: new Set(cited.flatMap((s) => s.map((r) => r.id))).size,
+      // the rows step after step: `steps` says how many of them are each step's
+      refs: cited.flatMap((s) => s.slice(0, room).map((r) => r.id)),
+      steps: cited.flatMap((s, i) => (s.length ? [{ name: steps[i].name, rows: Math.min(s.length, room), ts: s[0].ts }] : [])),
+    }
+  })
+}
+
 /** Collect the eventIds a rule's `where` pins down (for Dexie index pre-selection). */
 export function ruleEventIds(cond: RuleCond | undefined): number[] | null {
   if (!cond) return null
@@ -679,6 +780,12 @@ export interface PresentSelectors {
  */
 export function ruleApplicable(rule: Rule, present: PresentSelectors): { ok: true } | { ok: false; detail: string } {
   if (rule.source !== 'events') return { ok: true }
+  if (rule.sequence) {
+    // each step alone: a step this evidence cannot hold leaves one fewer to match
+    const steps = stepsOf(rule)
+    const cannot = steps.map((s) => ruleApplicable({ ...rule, sequence: undefined, where: stepWhere(rule, s) }, present)).filter((a): a is { ok: false; detail: string } => !a.ok)
+    return steps.length - cannot.length < stepsNeeded(rule) ? cannot[0] : { ok: true }
+  }
   const ids = ruleEventIds(rule.where)
   if (ids && ids.length && !ids.some((id) => present.eventIds.has(id)))
     return { ok: false, detail: `no event ${ids.length === 1 ? 'id' : 'ids'} ${ids.slice(0, 6).join(', ')}${ids.length > 6 ? '…' : ''} in this evidence` }
@@ -704,8 +811,9 @@ export function ruleFields(cond: RuleCond | undefined, acc: Set<string> = new Se
  * worker keeps a row's heavy columns (raw, data) only for the fields named here, and a rule
  * grouping or counting by data.X used to get rows without data because only `where` was read. */
 export function ruleReadFields(rule: Rule): Set<string> {
-  const out = ruleFields(rule.where)
-  for (const cond of [rule.exclude, rule.any_in_group]) if (cond) ruleFields(cond, out)
+  const out = ruleFields(ruleScope(rule))
+  for (const f of sequenceFields(rule)) out.add(f)
+  for (const cond of [rule.exclude, rule.any_in_group, ...stepsOf(rule).map((s) => s.exclude)]) if (cond) ruleFields(cond, out)
   for (const f of [...(rule.group_by ?? []), ...(rule.entities ?? []), ...(rule.distinct ? [rule.distinct] : [])]) out.add(f)
   return out
 }
@@ -722,6 +830,7 @@ export function validateRule(r: unknown): { ok: true; rule: Rule } | { ok: false
     if (rule.exclude) compileCond(rule.exclude)
     if (rule.then?.where) compileCond(rule.then.where)
     if (rule.any_in_group) compileCond(rule.any_in_group)
+    for (const s of stepsOf(rule)) for (const c of [s.where, s.exclude]) if (c) compileCond(c)
   } catch (e) {
     return { ok: false, error: `${rule.id}: ${(e as Error).message}` }
   }
@@ -729,7 +838,10 @@ export function validateRule(r: unknown): { ok: true; rule: Rule } | { ok: false
   if (rule.window && !parseDuration(rule.window)) return { ok: false, error: `${rule.id}: invalid window` }
   // a key the engines would skip without a word is refused, so the author learns the rule does less than it says
   // (mirrors rule_problem in backend/services/store/rules.py)
-  if (!rule.group_by?.length && !parseThreshold(rule.threshold)) {
+  if (rule.sequence != null) {
+    const why = sequenceProblem(rule, parseDuration)
+    if (why) return { ok: false, error: `${rule.id}: ${why}` }
+  } else if (!rule.group_by?.length && !parseThreshold(rule.threshold)) {
     const unused = (['then', 'window', 'distinct', 'any_in_group'] as const).filter((k) => rule[k])
     if (unused.length) return { ok: false, error: `${rule.id}: ${unused.join(', ')} need group_by or threshold: without them the rule gives one finding per row` }
   }
@@ -750,6 +862,7 @@ export function validateRule(r: unknown): { ok: true; rule: Rule } | { ok: false
     walk(rule.exclude)
     walk(rule.then?.where)
     walk(rule.any_in_group)
+    for (const s of stepsOf(rule)) for (const c of [s.where, s.exclude]) walk(c)
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }

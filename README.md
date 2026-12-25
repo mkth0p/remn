@@ -109,6 +109,7 @@ The [documentation index](docs/README.md) lists every page. The ones to start wi
 - [Writing rules](docs/rules.md): the rule format, how a rule is checked and measured, importing Sigma and Sublime rules
 - [Stories](docs/stories.md) and [attack chains](docs/chains.md): how the case is read and scored
 - [Interface](docs/interface.md): the pages, the review workflow, the report
+- [Command line and MCP server](docs/cli.md): an analysis without the web interface, and a case served to an outside agent
 - [AI analyst](docs/ai.md): the investigating agent, the approval inbox, the AI ledger, transports
 - [API reference](docs/api.md): every route, the role it needs, its fields
 - [Validation and test data](docs/validation.md): public corpora, measured rates, test suites
@@ -118,10 +119,8 @@ The [documentation index](docs/README.md) lists every page. The ones to start wi
 
 Every event rule is measured with `tools/measure_rules.py` on public recordings of attacks
 and on the logs of seven clean Windows lab machines, at pinned versions of each source. The
-committed measure, `rules/measures.json`, was taken on 2026-09-25 (the 116 rules whose logic
-changed on 2026-11-19 were measured again that day, and the 94 that had no measure or had changed
-on 2026-11-20): of the 3,101 event rules measured then,
-1,038 fire on a recording of what they look for, and the app marks the
+committed measure, `rules/measures.json`, was taken on 2026-12-25: of the 3,128 event rules measured then,
+1,042 fire on a recording of what they look for, and the app marks the
 findings of the others as leads. A recording counts as detected when a rule of its ATT&CK
 technique raises a finding of any severity anywhere in the file; whether the finding is on
 the attack's own events is not checked. Counted that way, the rules enabled by default

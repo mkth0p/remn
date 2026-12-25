@@ -733,6 +733,8 @@ class FileSequence:
     NAMES = 20
     # clock changes and event log service starts listed
     MARKS = 500
+    # the event ids mark() reads
+    MARK_EVENT_IDS = (1, 4616, 6005)
     # EvtxECmd's default: a step back of more than a second
     BACKWARD_MS = 1000
 
@@ -759,7 +761,6 @@ class FileSequence:
         self.checksums: dict[str, Any] | None = None
 
     def add(self, record_id: Any, written: int | None, row: dict[str, Any] | None = None) -> None:
-        self.count += 1
         if row is not None:
             if row.get("channel"):
                 self.channels[row["channel"]] += 1
@@ -769,8 +770,13 @@ class FileSequence:
             if ts is not None:
                 self.first_ts = ts if self.first_ts is None else min(self.first_ts, ts)
                 self.last_ts = ts if self.last_ts is None else max(self.last_ts, ts)
-            if row.get("eventId") in (1, 4616, 6005):
-                self._mark(row)
+            if row.get("eventId") in self.MARK_EVENT_IDS:
+                self.mark(row)
+        self.number(record_id, written)
+
+    def number(self, record_id: Any, written: int | None) -> None:
+        """Count one record of the file and follow its id and write time."""
+        self.count += 1
         if not isinstance(record_id, int) or isinstance(record_id, bool) or record_id < 1:
             return
         if self.prev_id is not None and record_id == self.prev_id + 1 and written is not None and self.prev_written is not None:
@@ -783,7 +789,7 @@ class FileSequence:
         self.prev_id, self.prev_written = record_id, written
         self._cover(record_id)
 
-    def _mark(self, row: dict[str, Any]) -> None:
+    def mark(self, row: dict[str, Any]) -> None:
         eid, provider = row.get("eventId"), row.get("provider")
         if eid == 6005 and provider == "EventLog":
             if row.get("ts") is not None and len(self.log_starts) < self.MARKS:
@@ -970,6 +976,36 @@ class Lineage:
     filled in is named in the row's `enriched` field; the record itself (raw) is unchanged."""
 
     MAX = 200_000
+    # what apply() reads of a row and of its data: part() keeps these and no more
+    FIELDS = (
+        "eventId", "provider", "channel", "computer", "ts", "processGuid", "parentProcessGuid", "newProcessId", "callerProcessId",
+        "processName", "parentProcessName", "signed", "imageLoaded", "image", "signatureStatus", "signature",
+    )  # fmt: skip
+    DATA = ("User", "ParentUser", "ProcessGuid", "Signed", "Image", "SignatureStatus", "Signature", "SourceProcessGUID", "SourceProcessGuid")
+
+    @classmethod
+    def part(cls, row: dict[str, Any]) -> dict[str, Any] | None:
+        """What apply() needs of a row, when it is one apply() reads: enough for a process that holds
+        the log's order to apply it to rows another process decoded. filled() says what it filled in."""
+        eid = row.get("eventId")
+        if eid not in (1, 7, 8, 10, 4688) or (eid != 4688 and "sysmon" not in str(row.get("provider") or "").lower()):
+            return None
+        out = {k: v for k in cls.FIELDS if (v := row.get(k)) is not None}
+        if isinstance(data := row.get("data"), dict):
+            out["data"] = {k: v for k in cls.DATA if (v := data.get(k)) is not None}
+        return out
+
+    def filled(self, part: dict[str, Any]) -> dict[str, Any]:
+        """Apply the lineage to a row's part() and return what it filled in, a field of data as "data.<name>"."""
+        self.apply(part)
+        if "enriched" not in part:
+            return {}
+        out = {k: part[k] for k in ("enriched", "sourceSigner") if k in part}
+        if part["eventId"] == 4688:
+            out["parentProcessName"] = part["parentProcessName"]
+        elif part["eventId"] == 1:
+            out["data.ParentUser"] = part["data"]["ParentUser"]
+        return out
 
     def __init__(self) -> None:
         self.users: OrderedDict[str, str] = OrderedDict()
@@ -1046,19 +1082,14 @@ def _panicked(exc: BaseException) -> bool:
     return type(exc).__name__ == "PanicException"
 
 
-def iter_events(
-    path_or_file: Any, include_raw: bool = True, stats: Stats | None = None, number_of_threads: int = 0, source_file: str | None = None
-) -> Iterator[dict[str, Any]]:
-    """
-    Yield flattened rows from an EVTX file path (str/Path) or file-like object.
-    Invalid records are counted in ``stats.errors`` and skipped. With ``stats``, the file's record
-    numbering and chunk checksums are kept in ``stats.sequences`` under ``source_file``.
-    """
+def decode_records(
+    path_or_file: Any, include_raw: bool = True, stats: Stats | None = None, number_of_threads: int = 0
+) -> Iterator[tuple[Any, int | None, dict[str, Any] | None]]:
+    """The records of an EVTX file (or of a run of its chunks behind a file header), in its order:
+    each one's record id, write time and row. The row is None when its content could not be read.
+    Errors are counted in ``stats.errors``."""
     from evtx import PyEvtxParser
 
-    seq = stats.begin_file(source_file or "") if stats is not None else None
-    if seq is not None:
-        seq.checksums = chunk_checksums(path_or_file)
     try:
         try:
             parser = PyEvtxParser(path_or_file, number_of_threads=number_of_threads, indent=False)
@@ -1069,7 +1100,6 @@ def iter_events(
         if _panicked(exc):
             raise ValueError(DECODER_STOPPED) from None
         raise
-    lineage = Lineage()
     while True:
         try:
             rec = next(iterator)
@@ -1099,13 +1129,31 @@ def iter_events(
         except Exception as exc:  # noqa: BLE001
             if stats is not None:
                 stats.errors += 1
-            # the record is in the file even though its content could not be read
-            if seq is not None and isinstance(rec, dict):
-                seq.add(rec.get("event_record_id"), parse_timestamp(header_time(rec))[0])
             log.debug("flatten failed: %s", exc)
+            # the record is in the file even though its content could not be read
+            if isinstance(rec, dict):
+                yield rec.get("event_record_id"), parse_timestamp(header_time(rec))[0], None
             continue
+        yield rec.get("event_record_id"), parse_timestamp(header_time(rec))[0], row
+
+
+def iter_events(
+    path_or_file: Any, include_raw: bool = True, stats: Stats | None = None, number_of_threads: int = 0, source_file: str | None = None
+) -> Iterator[dict[str, Any]]:
+    """
+    Yield flattened rows from an EVTX file path (str/Path) or file-like object.
+    Invalid records are counted in ``stats.errors`` and skipped. With ``stats``, the file's record
+    numbering and chunk checksums are kept in ``stats.sequences`` under ``source_file``.
+    """
+    seq = stats.begin_file(source_file or "") if stats is not None else None
+    if seq is not None:
+        seq.checksums = chunk_checksums(path_or_file)
+    lineage = Lineage()
+    for record_id, written, row in decode_records(path_or_file, include_raw, stats, number_of_threads):
         if seq is not None:
-            seq.add(rec.get("event_record_id"), parse_timestamp(header_time(rec))[0], row)
+            seq.add(record_id, written, row)
+        if row is None:
+            continue
         lineage.apply(row)
         if stats is not None:
             stats.add(row)

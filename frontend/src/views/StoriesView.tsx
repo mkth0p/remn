@@ -23,7 +23,7 @@ import { useStories } from './stories/useStories'
 import { type Detail, type Mode, type Tab } from './stories/model'
 
 /**
- * Stories: one per person or host incident (backend/services/analysis/stories.py). The left list
+ * Stories: one per incident, read from the stories of its people and hosts (backend/services/analysis/stories.py). The left list
  * ranks them; the right reads the selected one along ATT&CK's phases, step by step, each step
  * saying why it is in the story and how surely, with the rule's measure on each finding, the
  * sessions, hops and process trees around it, and what the evidence cannot show. Campaigns group
@@ -67,11 +67,13 @@ export function StoriesView() {
   const shown = useMemo(
     () =>
       decided.views
-        .map((v) => v.story)
-        .filter(
-          (s) =>
-            (!kind || s.kind === kind) && (!query || `${s.title} ${s.headline} ${s.hosts.join(' ')} ${s.attackerAddresses.join(' ')} ${s.ips.join(' ')}`.toLowerCase().includes(query.toLowerCase())),
-        ),
+        .filter((v) => {
+          // a story read from several is found by any of them
+          const all = [v.story, ...v.merged.map((m) => m.story)]
+          const text = () => all.map((s) => `${s.title} ${s.headline} ${s.hosts.join(' ')} ${s.attackerAddresses.join(' ')} ${s.ips.join(' ')}`).join(' ')
+          return (!kind || all.some((s) => s.kind === kind)) && (!query || text().toLowerCase().includes(query.toLowerCase()))
+        })
+        .map((v) => v.story),
     [decided, kind, query],
   )
   const view = storyId ? (decided.byId.get(storyId) ?? null) : null
@@ -130,7 +132,7 @@ export function StoriesView() {
   }
   const identities = res?.identities ?? []
   const { saveNote, attachNote, dropNote } = storyNoteActions({ kase, story, identities, noteOf: (id) => resolved.byStory.get(id), setNotes })
-  const { decide, decideStep, stepOut, split, merge, attachDecision, dropDecision, undoCall, undoStep, dropLost, putBackOut, unsplit, unmerge } = storyDecisionActions({
+  const { decide, decideStep, stepOut, split, merge, mergeAll, apart, rejoin, attachDecision, dropDecision, undoCall, undoStep, dropLost, putBackOut, unsplit, unmerge } = storyDecisionActions({
     kase,
     identities,
     view,
@@ -141,7 +143,8 @@ export function StoriesView() {
     bump,
   })
   // the notes of the stories merged into the open one, which read as part of it
-  const mergedNotes = view?.part === 'story' ? view.merged.flatMap((m) => (resolved.byStory.has(m.story.id) ? [{ title: m.story.title, text: resolved.byStory.get(m.story.id)!.note.text }] : [])) : []
+  const mergedNotes =
+    view?.part === 'story' ? view.merged.flatMap((m) => (resolved.byStory.has(m.story.id) ? [{ id: m.story.id, title: m.story.title, text: resolved.byStory.get(m.story.id)!.note.text }] : [])) : []
   const warnings = storyCoverageWarnings(res?.stats)
   return (
     <div className="view">
@@ -192,6 +195,7 @@ export function StoriesView() {
               view={view}
               onAttachDecision={attachDecision}
               onDropDecision={dropDecision}
+              onMergeAll={(target, others, reason, orgs) => mergeAll(target, others, reason, orgs)}
             />
           )}
           {mode === 'campaigns' && <CampaignList campaigns={res?.campaigns ?? []} stories={byStory} active={campaignId} onSelect={setCampaignId} />}
@@ -245,6 +249,7 @@ export function StoriesView() {
                 }
                 onDecide={(verdict, reason) => decide(view.sources[0], (d) => setCall(d, view.part, verdict, reason))}
                 onMerge={(target, reason, orgs) => merge(view, target, reason, orgs)}
+                onApart={apart}
               />
               <PhaseRail story={story} active={phase} onPick={setPhase} />
               <Tabs
@@ -298,6 +303,7 @@ export function StoriesView() {
                   onPutBack={putBackOut}
                   onUnsplit={() => unsplit(view)}
                   onUnmerge={(m) => unmerge(view, m)}
+                  onRejoin={() => rejoin(view)}
                 />
               )}
               {tab === 'json' && (

@@ -98,7 +98,7 @@ QUOTED: list[tuple[str, str, tuple[str, ...]]] = [
     ("docs/detection.md", r"SigmaHQ regression samples .{0,120}?: ([\d,]+) recordings", ("recordings sigma",)),
     ("docs/detection.md", r"EVTX-ATTACK-SAMPLES \(`4ceed2f`\): ([\d,]+) recordings", ("recordings attackSamples",)),
     ("docs/detection.md", r"Office 365 and Entra ID datasets of Splunk attack_data \(`7a5e9d5`\): ([\d,]+) recordings", ("recordings attackData",)),
-    ("docs/detection.md", r"([\d,]+) more are Entra directory audit logs", ("unreadable attackData",)),
+    ("docs/detection.md", r"([\d,]+) more are other Azure Monitor records", ("unreadable attackData",)),
     ("docs/detection.md", r"EVTX-to-MITRE-Attack \(`4748560`\): ([\d,]+) recordings", ("recordings evtxToMitre",)),
     ("docs/detection.md", r"Windows datasets of Splunk attack_data \(`7a5e9d5`\): ([\d,]+) recordings", ("recordings attackDataWindows",)),
     (

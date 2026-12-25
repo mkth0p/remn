@@ -22,6 +22,8 @@ on:
       - "backend/services/ingest/pipeline.py"
       - "backend/services/rules/**"
       - "backend/services/store/rules.py"
+      - "backend/services/store/sequences.py"
+      - "backend/services/store/sharedscan.py"
       - "backend/services/store/sqlfilter.py"
       - "backend/services/store/casestore.py"
       - "backend/services/reference/eventids.py"

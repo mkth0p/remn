@@ -21,6 +21,14 @@ let jobSeq = 1
  */
 const imports = new Map<number, AbortController>()
 
+/** A job shown in the panel for work the server does on its own, with the signal its cancel button gives. */
+export function trackImport(): { jobId: number; signal: AbortSignal; done: () => void } {
+  const jobId = jobSeq++
+  const ctrl = new AbortController()
+  imports.set(jobId, ctrl)
+  return { jobId, signal: ctrl.signal, done: () => imports.delete(jobId) }
+}
+
 /** Cancel the import of a job; what it had written is removed as removing the evidence would. */
 export function cancelImport(jobId: number): void {
   const ctrl = imports.get(jobId)
@@ -40,11 +48,15 @@ export function detectKind(file: File): 'evtx' | 'mail' | 'package' | 'unknown' 
   const n = file.name.toLowerCase()
   if (n.endsWith('.evtx')) return 'evtx'
   // Microsoft 365 audit / Entra sign-in exports ride the event pipeline (format sniffed server-side)
-  if (/\.(csv|tsv|json|jsonl|ndjson|pf|cab|reg|hiv|xml|txt|log)$/.test(n)) return 'package'
+  if (/\.(csv|tsv|json|jsonl|ndjson|pf|cab|reg|hiv|xml|txt|log|iso|img|udf|vhd|vhdx)$/.test(n)) return 'package'
+  if (WEB_LOG.test(n)) return 'package'
   if (isArchive(file) && /evtx|winevt|eventlog|event[-_ ]?logs?|sysmon|security[-_ ]?log/i.test(n)) return 'evtx'
   if (/\.(eml|msg|mbox|mbx|pst|ost)$/.test(n)) return 'mail'
   return startsLikeMail.has(file) ? 'mail' : 'unknown'
 }
+
+// the names web servers and logrotate give a log: access.log.1, access_log-20261210, ssl_access_log, access.log.2.gz
+const WEB_LOG = /(^|[._-])access[._-]?log([._-][\d._-]{1,20})?(\.gz)?$|\.log\.\d{1,8}(\.gz)?$|\.log\.gz$/
 
 /** Files of a drop whose name said nothing and whose start reads as mail (see requestIngest). */
 const startsLikeMail = new WeakSet<File>()
@@ -232,6 +244,7 @@ function logDates(name: string, stats: unknown, dates: DateSetting | undefined):
  * evidence's id.
  */
 export async function readAgain(evidence: Evidence, file: File, kase: Case, dates: DateSetting | undefined, hash: (file: File) => Promise<string> = hashOnly): Promise<number> {
+  if (evidence.kind === 'disk') throw new Error('a disk image is read on the server: remove it and add it again')
   const sha256 = await hash(file)
   if (evidence.sha256Client && sha256 !== evidence.sha256Client) throw new Error(`${file.name} is not the file of this evidence: its SHA-256 is ${sha256}, the evidence's ${evidence.sha256Client}`)
   log('info', `[${evidence.name}] evidence #${evidence.id} read again: ${describeDates(dates)}; it is replaced once the new read succeeds`)
@@ -279,7 +292,7 @@ export async function readAgain(evidence: Evidence, file: File, kase: Case, date
  * them the findings, facets and indicators that may count them. An import cancelled before any
  * row was written only loses its evidence entry and the upload staged for it.
  */
-async function dropCancelledImport(file: File, kase: Case, evidenceId: number, jobId: number, left: { uploadId?: string; serverJob?: string }): Promise<void> {
+export async function dropCancelledImport(file: { name: string }, kase: Case, evidenceId: number, jobId: number, left: { uploadId?: string; serverJob?: string }): Promise<void> {
   const db = getDb()
   try {
     if (left.uploadId) await fetch(`/api/upload/${left.uploadId}`, { method: 'DELETE', headers: API_HEADERS }).catch(() => undefined)

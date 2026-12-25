@@ -46,7 +46,7 @@ def test_a_route_that_names_a_case_checks_access_to_that_case():
     by_route = dict(_api_routes())
     for route in ("api/jobs", "api/jobs/<str:job_id>", "api/jobs/<str:job_id>/events"):
         assert declared(by_route[route]).case == "query"
-    for route in ("api/stories/build", "api/relationships/build", "api/enrich/mails", "api/enrich/mails/rescore"):
+    for route in ("api/stories/build", "api/webserver/build", "api/relationships/build", "api/enrich/mails", "api/enrich/mails/rescore"):
         assert declared(by_route[route]).case == "body"
 
 

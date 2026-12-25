@@ -258,6 +258,7 @@ const en = {
     chains: 'Attack chains',
     incidents: 'Incidents',
     evidence: 'Evidence and chain of custody',
+    coverage: 'What the evidence covers',
     relationships: 'Reviewed evidence relationships',
     iocs: 'Indicators of compromise',
     techniques: 'ATT&CK techniques',
@@ -403,6 +404,7 @@ const en = {
     decided: (label: string, reason: string) => `The analyst decided it ${label}${reason ? `: ${reason}` : '.'}`,
     merged: (title: string, orgs: string[] | undefined, reason: string) =>
       `Merged into it by the analyst: the story of ${title}${orgs ? ` (another organisation, ${orgs.join(' and ')})` : ''}: ${reason}`,
+    joined: (title: string, at: string, basis: string) => `Read as one with the story of ${title} that starts ${at}: ${basis}`,
     split: (second: boolean, title: string, at: string, reason: string) => `${second ? 'The second part of a story the analyst split' : 'Split by the analyst'} at “${title}” (${at}): ${reason}`,
     out: (title: string, k: number, reason: string) => `Taken out by the analyst: “${title}” (${fmtNum(k)} record${s(k)}): ${reason}`,
     disputed: (title: string, at: string, reason: string) => `Disputed by the analyst and left out of its phases and severity: “${title}” (${at})${reason ? `: ${reason}` : ''}`,
@@ -1115,6 +1117,7 @@ const fr: ReportText = {
     chains: "Chaînes d'attaque",
     incidents: 'Incidents',
     evidence: 'Éléments de preuve et chaîne de possession',
+    coverage: 'Ce que couvrent les preuves',
     relationships: 'Liens examinés entre éléments de preuve',
     iocs: 'Indicateurs de compromission',
     techniques: 'Techniques ATT&CK',
@@ -1260,6 +1263,7 @@ const fr: ReportText = {
   story: {
     decided: (label: string, reason: string) => `Décision de l'analyste : ${label}${reason ? ` ; ${reason}` : '.'}`,
     merged: (title: string, orgs: string[] | undefined, reason: string) => `Fusionné par l'analyste : le récit de ${title}${orgs ? ` (autre organisation, ${orgs.join(' et ')})` : ''} ; ${reason}`,
+    joined: (title: string, at: string, basis: string) => `Lu comme un seul récit avec celui de ${title} qui commence le ${at} ; ${basis}`,
     split: (second: boolean, title: string, at: string, reason: string) => `${second ? "Seconde partie d'un récit scindé par l'analyste" : "Scindé par l'analyste"} à « ${title} » (${at}) ; ${reason}`,
     out: (title: string, k: number, reason: string) => `Retiré par l'analyste : « ${title} » (${frNum(k)} ${p(k, 'enregistrement', 'enregistrements')}) ; ${reason}`,
     disputed: (title: string, at: string, reason: string) => `Contesté par l'analyste et exclu des phases et de la gravité : « ${title} » (${at})${reason ? ` ; ${reason}` : ''}`,

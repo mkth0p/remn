@@ -76,7 +76,7 @@ model transports. The story, relationship and enrichment routes stay open for ro
 posts and refuse a body that names a server case.
 
 `FORENSIC_RATE_LIMIT_PER_MIN` budgets the heavy routes per client address: parsing, attachment
-analysis, chains, stories, relationships, enrichment, rule conversion, reputation, the model
+analysis, chains, stories, web servers, sessions, relationships, enrichment, rule conversion, reputation, the model
 routes, `upload/init`, and the store's ingest, import, export, rule run, SQL and reputation.
 `FORENSIC_MAX_HEAVY_REQUESTS` and `FORENSIC_MAX_HEAVY_PER_CLIENT` cap how many of those run at
 once. Both are off on a private server and on in browser-only mode; see
@@ -105,6 +105,8 @@ once. Both are off on a private server and on in browser-only mode; see
 | GET | `/api/rules/packs/<pack_id>/license` | signed-in | open |
 | POST | `/api/chains/build` | signed-in | open |
 | POST | `/api/stories/build` | read | open |
+| POST | `/api/webserver/build` | read | open |
+| POST | `/api/sessions/build` | read | open |
 | POST | `/api/relationships/build` | read | open |
 | POST | `/api/enrich/mails` | write | open |
 | POST | `/api/enrich/mails/rescore` | write | open |
@@ -113,12 +115,16 @@ once. Both are off on a private server and on in browser-only mode; see
 | DELETE | `/api/store/<key>` | own | closed |
 | DELETE | `/api/store/<key>/evidence/<evidence_id>` | write | closed |
 | POST | `/api/store/<key>/ingest` | write | closed |
+| GET | `/api/store/<key>/images` | write | closed |
+| POST | `/api/store/<key>/images/probe` | write | closed |
+| POST | `/api/store/<key>/images/register` | write | closed |
 | POST | `/api/store/<key>/import` | write | closed |
 | GET | `/api/store/<key>/export` | read | closed |
 | POST | `/api/store/<key>/search` | read | closed |
 | POST | `/api/store/<key>/count` | read | closed |
 | POST | `/api/store/<key>/aggregate` | read | closed |
 | POST | `/api/store/<key>/stack` | read | closed |
+| POST | `/api/store/<key>/coverage` | read | closed |
 | POST | `/api/store/<key>/timeline` | read | closed |
 | GET | `/api/store/<key>/facets` | read | closed |
 | GET | `/api/store/<key>/row` | read | closed |
@@ -156,7 +162,8 @@ Hayabusa are available), `engines`, `providers`, `ollama` (reachable, models, de
 `accounts` (whether accounts are on) and `account` (the name and role of the caller). A full
 server also gives its paths, platform and Python version; a browser-only one leaves them out.
 
-**`GET /api/meta`.** Reference data for the page: event id descriptions, logon types, status
+**`GET /api/meta`.** The kinds of evidence the server reads (`scopes`: transports, limits, and why
+one is unavailable). Reference data for the page: event id descriptions, logon types, status
 codes, flag descriptions, the mail score weights, the bundled rules (`rules`, each with its
 file, YAML text and measure), the community pack manifests (`packs`) and a summary of the rule
 measure (`measures`).
@@ -248,6 +255,17 @@ for rows the page posts; options `gapHours`, `maxStories`, `maxSteps`, `seedMinR
 bounds. Response: `stories`, `incidents`, `campaigns`, `chains`, `identities`, `hosts`,
 `unstoried` and `stats`. See [Stories](stories.md).
 
+**`POST /api/webserver/build`.** What a web server's process did on the host, tied to the requests
+of its log: `{"storeKey", "findings"}` for a server case, whose rows the server selects, or
+`{"events", "stats", "findings"}` for rows and counts the page gathered. Response: `actions`,
+`files`, `pages`, `hosts`, `limits` and `stats`. See [Web servers](webservers.md).
+
+**`POST /api/sessions/build`.** The Microsoft 365 sessions of a case, those someone other than the
+account's owner used first: `{"storeKey", "settings"}` for a server case, or `{"events",
+"settings"}` for rows the page posts. Response: `sessions` (each with its `places`, its `steps`
+and the `link` that puts each step in it), `quiet` (sessions without a sign, in summary), `limits`
+(what the evidence cannot show, in sentences) and `stats`. See [Sessions](sessions.md).
+
 **`POST /api/relationships/build`.** The relationship graph Explore draws: `{"storeKey",
 "evidenceId", "cursor", "pageSize", "options"}` for a server case, read a page at a time, or
 `{"events", "mails", "processContext", "options"}`. Response `{"nodes", "edges", "stats",
@@ -298,6 +316,24 @@ in the case, and the browser removes that evidence once the job is done. Respons
 `mismatch` when they differ), Hayabusa's `findings` and `engineSummaries`. 409 (`evidenceId`)
 when the case already holds another file under that evidence number.
 
+**`GET /api/store/<key>/images?dir=`.** The folders and disk images of the server's evidence
+folders (`FORENSIC_EVIDENCE_DIRS`): `{"dir", "parent", "entries": [{"name", "path", "kind":
+"dir" | "image", "size"}], "truncated"}`. Without `dir`, the evidence folders themselves. 409
+`diskImages` when the server reads no disk image, with the reason. A path outside the folders,
+through a link included, is refused.
+
+**`POST /api/store/<key>/images/probe`.** `{"path"}`: opens an image and lists what is on it,
+as a job that writes nothing to the case. Response `{"jobId"}`; the job's result is `{"path",
+"files", "size", "layout"}`, the layout naming the container, the hash it stores, the operating
+system and each volume with its file system, encryption and shadow copies.
+
+**`POST /api/store/<key>/images/register`.** Hashes an image where it lies and reads it into the
+case, as a job: `{"path", "evidence": {"id", "addedAt"}, "options": {"includeRaw", "fileSystem",
+"verify", "dates"}}`. `fileSystem` adds the `$MFT` and the USN journal; `verify` compares the disk
+with the hash its acquisition stored. Response `{"jobId"}`; the result is that of `ingest`, with
+the layout, the coverage of each volume and extractor and the integrity under `stats.image`. 409
+(`evidenceId`) when the case already holds another file under that number.
+
 **`POST /api/store/<key>/import`.** Rows already parsed, as NDJSON lines `{"type": "evidence"
 | "event" | "mail", ...}`: how a browser case moves to the server store, and how a bundle is
 restored. Query: `evidenceId`, `raw=0`, `preserveIds=1`. Response `{"events", "mails",
@@ -319,6 +355,14 @@ takes. Recorded in the audit log, as evidence leaving the server.
 events: `{"filter", "field", "order": "rare" | "common", "limit"}`. Response `{"rows":
 [{"value", "count", "hosts", "hostList", "first", "last"}], "events", "blank", "distinct",
 "hosts", "truncated"}`.
+
+**`POST /api/store/<key>/coverage`.** What the rows cover, for the Coverage page
+([coverage](coverage.md)): `{"sources", "audited", "operations", "accounts"}`, each a list of at
+most 500 strings: the logs whose silences are wanted, the logs counted by event id, the cloud
+operations counted per account, and accounts to describe whatever their number of rows. Response
+`{"logs": [{"host", "source", "category", "count", "undated", "first", "last", "observed",
+"runs"}], "hosts", "events", "marks", "accounts", "accountsTotal", "truncated"}`; a run is
+`[start, end, rows]`, ended by six hours without a row.
 
 **`POST /api/store/<key>/timeline`.** Counts per time bucket: `{"source", "filter", "bucket":
 "minute" | "hour" | "day"}`. Response `[{"t", "count"}]`.

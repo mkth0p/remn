@@ -688,6 +688,10 @@ def flatten_audit(a: dict[str, Any]) -> dict[str, Any]:
             data.update(_named_list(v))
         elif k == "ExtendedProperties" or k == "OperationProperties":
             data.update(_named_list(v))
+        elif k == "DeviceProperties" and isinstance(v, list):
+            # a sign-in's device and session: SessionId is what the records of that session carry too
+            data[k] = _scalar(v)
+            data.update({f"{k}.{name}": value for name, value in _named_list(v).items()})
         elif k == "ModifiedProperties":
             if isinstance(v, list):
                 for it in v:
@@ -726,6 +730,11 @@ def _message_ids(data: dict[str, Any], items: Iterable[Any]) -> None:
     messageId: it answers "which messages did the attacker read" against the mailbox itself.
     Beyond MAX_MESSAGE_IDS the list stops and data["InternetMessageId.total"] says how many
     there were."""
+    items = [it for it in items if isinstance(it, dict)]
+    missing = sum(1 for it in items if not it.get("InternetMessageId"))
+    if missing:
+        # an item without the id cannot be named: how many there were is said, not dropped
+        data["InternetMessageId.missing"] = missing
     ids = [str(it["InternetMessageId"]).strip() for it in items if isinstance(it, dict) and it.get("InternetMessageId")]
     ids = list(dict.fromkeys(i for i in ids if i))
     if not ids:

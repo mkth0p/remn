@@ -24,18 +24,21 @@ from api.params import BadParameter, whole_number
 from api.views.upload import discard_upload, get_upload
 from forensic.access import may, permission
 from forensic.accounts import accounts_on, store
+from services import scopes
 from services.analysis import hayabusa
 from services.common import ndjson_line
 from services.ingest import isolation, staging
+from services.ingest.blocks import Columns
 from services.ingest.isolation import ParseStopped
-from services.ingest.package import request_budget
 from services.ingest.pipeline import MailStats, detect_mail_format
 from services.parsers import evtx_parser, m365
 from services.parsers.mail import pst as pst_mod
 from services.parsers.mail.common import ParseContext
+from services.scopes.base import ParseRequest
 from services.store import queries as Q
 from services.store import rules as R
 from services.store.casestore import KEY_RE, QueryStopped, StoreBusyError, StoreLockdownError, StoreVersionError, TimeLimit, registry
+from services.store.coverage import coverage as coverage_of
 from services.store.sqlfilter import FilterError
 from services.store.writers import EventWriter, MailWriter
 
@@ -214,8 +217,10 @@ def ingest(request: HttpRequest, key: str):
     kind = str(body.get("kind") or "")
     evidence = body.get("evidence") or {}
     options = body.get("options") or {}
-    if kind not in ("evtx", "mail", "package"):
-        return JsonResponse({"error": "kind must be evtx, mail or package"}, status=400)
+    scope = scopes.readable("upload").get(kind)
+    if scope is None:
+        *others, last = scopes.readable("upload")
+        return JsonResponse({"error": f"kind must be {', '.join(others)} or {last}"}, status=400)
     # the date order and time zone the analyst set for the evidence, for the cloud exports in it
     try:
         date_setting = m365.date_setting(options.get("dates"))
@@ -287,31 +292,26 @@ def ingest(request: HttpRequest, key: str):
         stats: dict[str, Any] | None = None
         partial = False
         ew: EventWriter | None = None
-        if kind == "package":
-            parse_options = {
-                "ctx": ctx,
-                "include_raw": include_raw,
-                "package_id": str(meta.get("sha256") or ""),
-                "engines": hayabusa.engines(),
-                "filesystem": read_filesystem,
-                "budget": request_budget(claim=True),
-                "dates": dates,
-            }
-        elif kind == "evtx":
-            parse_options = {"include_raw": include_raw, "engines": hayabusa.available(), "dates": dates}
-        else:
-            parse_options = {"ctx": ctx}
+        parse_options = scope.options(
+            ParseRequest(ctx=ctx, include_raw=include_raw, package_id=str(meta.get("sha256") or ""), filesystem=read_filesystem, dates=dates, options=options)
+        )
+        # a long event log may come in blocks of rows, decoded on several processors
+        parse_options["blocks"] = kind in ("evtx", "package")
         try:
-            ew = EventWriter(st, evidence_id, include_raw=include_raw, replaces=replaces) if kind in ("evtx", "package") else None
-            mw = MailWriter(st, evidence_id, keep_bodies=keep_bodies) if kind in ("mail", "package") else None
+            ew = EventWriter(st, evidence_id, include_raw=include_raw, replaces=replaces) if "event" in scope.rows else None
+            mw = MailWriter(st, evidence_id, keep_bodies=keep_bodies) if "mail" in scope.rows else None
             # the evidence is read in a process of its own; the rows come back here to be written
             parse = isolation.start(
                 kind, name=name, path=str(path), data=None, tmp_dir=tmp_dir, options=parse_options, check=job.check, notify=lambda: job.update(phase="engines")
             )
             try:
                 for row in parse:
-                    (mw if kind == "mail" or row.get("type") == "mail" else ew).add(row)
-                    count += 1
+                    if isinstance(row, Columns):
+                        ew.add_block(row)
+                        count += row.n
+                    else:
+                        (mw if ew is None or (mw is not None and row.get("type") == "mail") else ew).add(row)
+                        count += 1
                     if time.time() - last > 0.5:
                         job.update(rows=count, format=parse.format, files=parse.entries())
                         job.check()
@@ -470,7 +470,7 @@ def export_rows(request: HttpRequest, key: str):
                 r["attachments"] = atts.get(mid, [])
                 r["urls"] = urls.get(mid, [])
                 b = bodies.get(mid) or {}
-                for k in ("bodyText", "bodyHtml", "headersText", "visibleText"):
+                for k in ("bodyText", "bodyHtml", "headersText", "visibleText", "attachmentText"):
                     if r.get(k) is None:
                         r[k] = b.get(k)
                 yield ndjson_line({"type": "mail", **_nest_mail(r)})
@@ -603,6 +603,18 @@ def stack(request: HttpRequest, key: str):
             st, b.get("filter"), str(b.get("field") or "image"), str(b.get("order") or "rare"), whole_number(b.get("limit"), "limit", 500), b.get("settings")
         ),
     )
+
+
+@permission("read", case="url")
+@require_POST
+def coverage(request: HttpRequest, key: str):
+    def names(b: dict, field: str) -> list[str]:
+        value = b.get(field) or []
+        if not isinstance(value, list) or len(value) > 500 or not all(isinstance(v, str) for v in value):
+            raise BadParameter(f"{field} must be a list of at most 500 strings")
+        return value
+
+    return _query(request, key, lambda st, b: coverage_of(st, names(b, "sources"), names(b, "audited"), names(b, "operations"), names(b, "accounts")))
 
 
 @permission("read", case="url")

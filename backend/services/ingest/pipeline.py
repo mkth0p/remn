@@ -18,17 +18,19 @@ import tarfile
 import tempfile
 import time
 import zipfile
+import zlib
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
 from services.common import AnalystMessage, sha256_file
-from services.ingest.staging import member_ceiling
+from services.ingest.staging import MEMBER_MAX, member_ceiling
 from services.parsers import evtx_parser, m365
 
 # The mail parsers are imported where mail is read. They bring the attachment analyser, the URL
 # and look-alike checks, tldextract and requests, about half the start of a parse process, which
 # a parse of event logs does not need.
 if TYPE_CHECKING:
+    from services.ingest.blocks import Block, Decoder
     from services.parsers.mail.common import ParseContext
 
 log = logging.getLogger(__name__)
@@ -36,7 +38,7 @@ log = logging.getLogger(__name__)
 _OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _PST = b"!BDN"
 _EVTX = b"ElfFile\x00"
-MAX_MEMBER_BYTES = 4 * 1024 * 1024 * 1024
+MAX_MEMBER_BYTES = MEMBER_MAX
 _HEADER_LINE = re.compile(rb"^[A-Za-z][A-Za-z0-9-]{1,40}:\s")
 _MAIL_MARKERS = (b"\nFrom:", b"\nSubject:", b"\nReceived:", b"\nMessage-ID:", b"\nMessage-Id:", b"\nTo:", b"\nDate:", b"\nReturn-Path:")
 
@@ -249,6 +251,41 @@ def open_tar(path: str | None, data: bytes | None) -> Iterator[tuple[tarfile.Tar
             yield tf, walk
 
 
+def lone_gzip(path: str | None, data: bytes | None, name: str) -> tuple[Member, str | None] | None:
+    """The one file a .gz holds when it is not a tar (access.log.2.gz, as logrotate leaves them), with
+    the reason it cannot be read, if any; None for a tar or anything not gzip. Its size is counted by
+    decompressing it, since the size gzip writes at its end is only the last part's, modulo 4 GiB."""
+
+    def opened() -> Any:
+        return gzip.open(path if path else io.BytesIO(data or b""))
+
+    with open(path, "rb") if path else io.BytesIO(data or b"") as src:
+        if src.read(2) != b"\x1f\x8b":
+            return None
+    base = os.path.basename(name.replace("\\", "/"))
+    inner = base[:-3] if base.lower().endswith(".gz") else f"{base}.content"
+    size, reason = 0, None
+    allowance = Expansion(os.path.getsize(path) if path else len(data or b""))
+    try:
+        with opened() as fh:
+            first = fh.read(tarfile.BLOCKSIZE)
+            try:
+                tarfile.TarInfo.frombuf(first, "utf-8", "replace")
+                return None
+            except tarfile.EOFHeaderError:
+                return None  # an empty tar is two blocks of zeros
+            except tarfile.HeaderError:
+                size = len(first)
+            while chunk := fh.read(1024**2):
+                size += len(chunk)
+                if not allowance.fits(size):
+                    reason = f"{allowance.reason}; not read"
+                    break
+    except (OSError, EOFError, zlib.error) as exc:
+        reason = f"damaged gzip file ({error_text(exc, 100)}); not read"
+    return Member(inner, size, opened), reason
+
+
 class DeadlineExceeded(Exception):
     """The request's parse time (FORENSIC_INGEST_MAX_S) ran out between archive members."""
 
@@ -348,7 +385,8 @@ def member_to_tempfile(member: Member, tmp_dir: str, suffix: str = ".member") ->
 # ---------------------------------------------------------------------------
 class EvtxSource:
     """Iterates events from a single EVTX, event records exported as XML, a cloud export, or an
-    archive of them, tagging rows with sourceFile."""
+    archive of them, tagging rows with sourceFile. With a decoder, a long .evtx comes as blocks of
+    rows (services/ingest/blocks.py) rather than row by row."""
 
     def __init__(
         self,
@@ -361,8 +399,10 @@ class EvtxSource:
         deadline: float | None = None,
         seen: m365.RecordKeys | None = None,
         dates: m365.DateSetting | None = None,
+        decoder: Decoder | None = None,
     ) -> None:
         self.name = name
+        self.decoder = decoder
         self.path = path
         self.data = data
         self.tmp_dir = tmp_dir
@@ -382,7 +422,7 @@ class EvtxSource:
         head = (data or b"")[:SNIFF_BYTES] if data is not None else _read_head(path, SNIFF_BYTES)
         self.format = detect_evtx_format(name, head)
 
-    def __iter__(self) -> Iterator[dict[str, Any]]:
+    def __iter__(self) -> Iterator[dict[str, Any] | Block]:
         if self.format in ("evtx", evtx_parser.XML_FORMAT):
             src: Any = self.path if self.path else io.BytesIO(self.data or b"")
             yield from self._iter_one(src, self.name, self.format)
@@ -440,8 +480,13 @@ class EvtxSource:
             self.stats.errors += 1
             self.files.append({"name": source_file, "status": "error", "error": error_text(exc)})
 
-    def _iter_one(self, src: Any, source_file: str, fmt: str = "evtx") -> Iterator[dict[str, Any]]:
+    def _iter_one(self, src: Any, source_file: str, fmt: str = "evtx") -> Iterator[dict[str, Any] | Block]:
         try:
+            if fmt == "evtx" and self.decoder is not None and isinstance(src, str) and self.decoder.takes(src):
+                for block in self.decoder.blocks(src, self.include_raw, self.stats, source_file):
+                    block.set["sourceFile"] = source_file
+                    yield block
+                return
             rows = (
                 evtx_parser.iter_xml_events(src, include_raw=self.include_raw, stats=self.stats)
                 if fmt == evtx_parser.XML_FORMAT

@@ -58,7 +58,7 @@ function snapshot(s: Shield): Snapshot {
 
 /**
  * Anonymization: what is chosen for what goes to a model, what the case's names became, how the
- * last turns went (what the second reading caught, what was left inside longer words, what an
+ * last turns went (what the second reading caught, what was left in clear, what an
  * answer wrote that no map knows), and the two lists that correct it: the words that must never
  * leave, and the words that are no names and stay in clear. All of it is this case's, kept in this
  * browser with the case and left out of its bundles.
@@ -263,9 +263,9 @@ function Turns({ snap, never }: { snap: Snapshot; never: (word: string) => Promi
       <div className="panel-h">How the last turns went</div>
       <div className="panel-b col" style={{ gap: 6 }}>
         <div className="hint">
-          Each turn is read a second time before it leaves: a name found then is replaced, and the turn is not sent if it cannot be. "Left inside a longer word" is a short name of the organisation met
-          inside another word and not replaced there; "never leave" lists the whole word. "Not read back" is what an answer wrote as a pseudonym that this case never made: the model made it up or cut
-          it short, and it stays as written.
+          Each turn is read a second time before it leaves: a name found then is replaced, and the turn is not sent if it cannot be. "Left in clear" is a short name of the organisation met inside
+          another word, or a person's name that is also an ordinary word, written in lower case ("will", "mark"); "never leave" lists the word. "Not read back" is what an answer wrote as a pseudonym
+          that this case never made: the model made it up or cut it short, and it stays as written.
         </div>
         <table className="table compact">
           <thead>
@@ -275,7 +275,7 @@ function Turns({ snap, never }: { snap: Snapshot; never: (word: string) => Promi
               <th>characters</th>
               <th>names so far</th>
               <th>found by the second reading</th>
-              <th>left inside a longer word</th>
+              <th>left in clear</th>
               <th>not read back</th>
             </tr>
           </thead>
@@ -443,7 +443,7 @@ function TryText({ never, listed }: { never: (word: string) => Promise<void>; li
             .filter(([w]) => !listed.some((t) => t.toLowerCase() === w))
             .map(([w, n]) => (
               <div key={w} className="small">
-                A name of the organisation was left inside <span className="mono">{w}</span> (×{n}), which is not known as a name.{' '}
+                <span className="mono">{w}</span> (×{n}) was left in clear: it is an ordinary word that is also a name here, or a longer word with a name in it.{' '}
                 <button className="btn xs" onClick={() => void never(w).then(mask)} title={`list "${w}" among the words that never leave, and rewrite`}>
                   never leave
                 </button>

@@ -2,8 +2,9 @@
 
 The pages follow the order of an investigation. Evidence goes in on the Evidence page;
 Events and Mails are the two tables with their search bar, and the Timeline draws both;
-Findings, Stories, Graph, Rules and Indicators are what the detection produced; the AI analyst,
-Review, Case notes and Questions are where the analyst works the case; Report prints it; Settings
+Findings, Stories, Graph, Rules and Indicators are what the detection produced; Sessions, Mailbox
+exposure, Web server and Hosts each examine one kind of evidence, and say so when the case holds
+none of it; the AI analyst, Review, Case notes and Questions are where the analyst works the case; Report prints it; Settings
 holds the case context the rules and the model read. This page describes each, the
 keyboard, the review workflow and the report, and closes with the tests that cover the
 pages.
@@ -63,7 +64,7 @@ this one needs to upgrade it, the start says so and waits for that tab to be clo
 reloaded.
 
 On the Mails and Findings lists, `j` and `k` move the selection and `/` focuses the search;
-the Stories, Graph and Review pages move between their steps or cards with `j` and `k` too.
+the Stories, Sessions, Graph and Review pages move between their steps or cards with `j` and `k` too.
 The Review page adds `r`, `e`, `f` and `x` for its decisions. The tables of Events, Mails,
 Findings and Indicators are tables to a screen reader, with their row count, and take the
 keyboard: Tab enters on the row last used, the arrows, Page Up, Page Down, Home and End move
@@ -115,6 +116,21 @@ browsers, a new file takes the next number above the highest the server holds fo
 it does not take a number another browser already gave. Two files added from two browsers in the
 same moment can still be given one number; the server refuses the second (409), and its error
 says to add the file again, which then takes the next free number.
+
+In a server case, "Add a disk image from the server" browses the server's evidence folders, opens
+an image to show its volumes, and reads it into the case. The job goes on when the page is closed
+and is taken up again when the case is opened. The detail of the evidence shows, for each volume,
+what was read of each artifact and why not more ([disk images](sources.md#disk-images)).
+
+## Coverage
+
+![The Coverage page of a case with two hosts and a tenant](images/coverage.png)
+
+Coverage says what the evidence of the case can and cannot establish: the limits in sentences,
+what to collect or turn on next, and what they rest on, for each host, the Microsoft 365 tenant
+and its accounts, over the period the analyst sets or the findings span. The report prints the
+limits first under "Where it stops" and has a section of its own with the table and the list. The
+page has its own [documentation](coverage.md).
 
 ## Events and Mails
 
@@ -360,6 +376,46 @@ reaches that, the page names it and says that indicators first seen later in it 
 listed, and the console says so at the import. The recount after evidence is removed meets
 the same limit over the whole case, and the page says so when it does.
 
+## Sessions
+
+The Sessions page lists the Microsoft 365 sessions someone other than the account's owner used
+([Sessions](sessions.md) explains how they are found), and those to check. The left list has a
+search by account, address, network or session id, a second list of the sessions with no sign,
+and what the evidence allowed: how many records state a session id, and what is missing. On the
+right, the session's id and times, the places it was used from with the signs read there and the
+records of each, and what was done with it. A record opened there shows the identifier that puts
+it in the session, the field that carries it and the record that states the same. **with the
+owner's own records** adds those. `j` and `k` move between records. **Read again** reads the
+sessions without running the rules.
+
+## Mailbox exposure
+
+Mailbox exposure answers what an attacker reached in Microsoft 365 mailboxes. Attribution lists
+every address, session and client in the mailbox audit records with the findings that name the
+address, and takes the analyst's word on whose each is; nothing is counted before that. Mailboxes
+gives an answer for each (messages reached, possibly read, unknown, no read recorded) and what the
+records cannot tell. Messages lists each message with how it was reached, and opens it and its
+records. Personal data counts the messages by category, without showing a value. The header
+exports the messages as CSV and a draft for an article 33 notification in the report's language,
+and "in the report" decides whether the report prints the section. The page has its own
+[documentation](exposure.md).
+
+## Web server
+
+The Web server page ties what a web server's process did on its host to the requests of its access
+log ([Web servers](webservers.md)). **What it did** lists the programs started, files written and
+connections made; the open one shows the requests in progress at that moment, each with its reasons
+and how surely it is the cause, then what followed. **Scripts written**, **Pages few asked for** and
+**What the logs cannot show** are the other tabs. **Open the records** takes an action and its
+likely request to Events. The page reads the case again when its findings or evidence have changed.
+
+## Hosts
+
+The Hosts page gives every host the case holds a package of one row against one vulnerability:
+exposure, fix and restart, traces found, what the package cannot show and the next step. A host's
+name opens the records behind its row. The statuses, the report and the format of a check are on
+the [hosts page](fleet.md).
+
 ## AI analyst
 
 The AI analyst page runs the agent described on the [AI page](ai.md): a question or a
@@ -463,8 +519,8 @@ waived with a reason; "issue as final" then prints it as final with the time, an
 waivers appear in "Where it stops". A new open check (evidence added, a rule run that
 failed) returns it to draft.
 
-"Where it stops" begins with what the evidence cannot show (`frontend/src/data/evidenceGaps.ts`),
-each statement checkable against the evidence: records missing from an event log's
+"Where it stops" begins with the limits of the [Coverage page](coverage.md), the fourteen heaviest,
+then what each file says it lacks (`frontend/src/data/evidenceGaps.ts`), each statement checkable against the evidence: records missing from an event log's
 numbering, write times that step back where no clock change or restart explains it (a
 record put in later), clocks set back (the times either side do not give the order of
 events), chunks that fail their checksum, record numbers
