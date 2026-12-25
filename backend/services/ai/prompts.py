@@ -136,6 +136,16 @@ time:                      # optional temporal condition
   weekend: true
 exclude:                   # optional, settings-driven whitelists
   ipAddress|in_setting: internal_ips
+sequence:                  # several steps in order, instead of where/group_by/window/threshold/distinct/then/time
+  by: [computer]           # fields every step shares
+  within: 1h               # first step to last
+  steps:                   # two or more
+    - name: account created
+      where: {eventId: 4720}
+    - name: added to a group
+      link: [targetSid=memberSid]   # optional: field of the step before = field of this step
+      where: {eventId: 4732}
+      count: 1             # optional: rows this step needs
 """
 
 SYSTEM_REPORT = """You are a DFIR analyst writing the executive summary of an investigation from the reviewed chains,

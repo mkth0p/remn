@@ -93,6 +93,7 @@ then:
 | `window` |  | With `threshold`, the rows must fall within this sliding window: `30s`, `5m`, `1h`, `2d`, `1w` (a bare number is seconds). |
 | `any_in_group` |  | A condition that at least one row of the group must meet. |
 | `then` |  | A follow-up that escalates a finding (see [Groups, windows and follow-ups](#groups-windows-and-follow-ups)). |
+| `sequence` |  | Several steps in order (or some of them in any order) within a time window (see [Sequences](#sequences)). |
 | `then_flags` |  | Mail rules only: a list of `flag: severity` pairs; a finding whose mail carries the flag is raised to that severity. |
 | `time` |  | `outside_business_hours: true`, `weekend: true`, or `hours: [start, end]`, read in the case's time zone; `field` names another time column. |
 | `require_setting` |  | The name of a case setting; while it is empty the rule does not run and says which setting is missing. |
@@ -101,8 +102,9 @@ then:
 | `collapse_after` |  | For a rule with one finding per row: past this many rows (200 by default) it gives one finding per combination of its entity fields instead. |
 
 Both engines refuse a rule that asks for something they would otherwise skip: `then`, `window`,
-`distinct` or `any_in_group` without `group_by` or `threshold`, a `then` without a `where`, and
-`then_flags` on an events rule. The Rules page shows the error when the rule is saved.
+`distinct` or `any_in_group` without `group_by` or `threshold`, a `then` without a `where`,
+`then_flags` on an events rule, and a `sequence` beside a key that counts or follows the rows of
+one condition, or with a key it does not know. The Rules page shows the error when the rule is saved.
 
 ## Conditions
 
@@ -192,6 +194,62 @@ a finding covers one burst.
 `b`) between the first row of the finding and `within` after its last. When it finds one, the
 finding takes `then.severity`, names `then.title` as its escalation, and refers to that row too.
 
+## Sequences
+
+A `sequence` matches several steps, each with a condition of its own, on the same host, account,
+session or process within a time window:
+
+```yaml
+id: win-example-guessed-then-changed
+title: Failed logons, a logon from the same address, then a change in that session
+severity: critical
+source: events
+sequence:
+  by: [computer]
+  within: 24h
+  steps:
+    - name: failed logons from one address
+      where: { eventId: 4625, ipAddress|exists: true }
+      count: 5
+      window: 30m
+    - name: successful logon from that address
+      link: [ipAddress]
+      within: 1h
+      where: { eventId: 4624 }
+    - name: account created or log cleared in that session
+      link: [targetLogonId=subjectLogonId]
+      where: { eventId|in: [4720, 1102] }
+```
+
+| Key of `sequence` | Meaning |
+| --- | --- |
+| `by` | The fields whose values every step shares. A row where one of them is empty is left out. Can be omitted when every step after the first has a `link`. |
+| `within` | Required. The longest time from the first row of the first step to the last row of the last. |
+| `steps` | Two steps or more, in the order they must come. |
+| `ordered` | `false` lets the steps come in any order. |
+| `min_steps` | With `ordered: false`, how many different steps are enough (all of them by default). |
+
+| Key of a step | Meaning |
+| --- | --- |
+| `name` | Required. What the step is, shown in the finding with its records. |
+| `where`, `exclude` | The rows of the step. A `where` or `exclude` of the rule itself holds for every step. |
+| `by` | The fields that hold the values of the sequence's `by` in this step, in the same order, when it names them otherwise (`targetUser` in a sign-in is `subjectUser` in what the account then does). |
+| `link` | Values this step shares with the step before it: `ipAddress`, or `targetFilename=image` for a field of the step before and another of this one. |
+| `count`, `distinct`, `window` | The step needs this many rows, or different values of `distinct`, within `window` (the sequence's `within` by default). |
+| `within` | The longest time since the end of the step before. |
+
+A step may follow the one before in the same instant, whatever the order the two rows were written
+in: the Microsoft 365 audit log keeps whole seconds. One row is never two steps. When several rows
+fit a step the latest is taken, so an old first step does not hide a recent one, and a counted step
+cites the latest rows that reach its count. Matches with the same `by` values no further apart
+than `within` are one finding. A finding cites the rows of every step, and its panel in the
+Findings page lists the steps with their records.
+
+`sequence` replaces `group_by`, `threshold`, `window`, `distinct`, `any_in_group`, `then` and
+`time`, and cannot be combined with them. `entities` are read on the first row of the first step
+that has a value. A rule whose steps cannot all be in the evidence (an event id or channel that is
+absent) is not run and says so; one that found nothing names the steps no row met.
+
 ## How many findings a rule keeps
 
 A run keeps at most 2,000 findings per rule, or `max_findings`, and both engines keep the same
@@ -204,9 +262,10 @@ the run says how many findings were left out and by how many rules. A finding ke
 
 ## What the language cannot say
 
-There is one follow-up step and no ordered sequence of three events or more; a `window` with
-`distinct: eventId` counts different events in any order. A condition cannot compare one field
-with another. A group is counted (rows or distinct values) but not summed or averaged.
+A `window` with `distinct: eventId` counts different events in any order; an order is said with a
+[sequence](#sequences). A sequence cannot require that something did not happen, nor that a value
+changed from one step to the next, and it reads one source: a mail and an event are not steps of
+the same rule. A condition cannot compare one field of a row with another. A group is counted (rows or distinct values) but not summed or averaged.
 
 ## Trying a rule
 
