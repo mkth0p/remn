@@ -1513,7 +1513,9 @@ def _incidents(stories: list[dict[str, Any]], links: dict[tuple[str, str], dict[
             s["incident"] = iid
         # what it is about, each once: a host's stories days apart carry one name
         titles = list(dict.fromkeys(s["title"] for s in ranked if s in kept))
-        label = titles[0] if len(titles) == 1 else f"{titles[0]} and {titles[1]}" if len(titles) == 2 else f"{titles[0]}, {titles[1]} and {len(titles) - 2} more"
+        label = (
+            titles[0] if len(titles) == 1 else f"{titles[0]} and {titles[1]}" if len(titles) == 2 else f"{titles[0]}, {titles[1]} and {len(titles) - 2} more"
+        )
         out.append(
             {
                 "id": iid,

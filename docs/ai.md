@@ -122,7 +122,14 @@ review's narratives, triage and summary.
 - **The second reading.** Before a turn leaves, what is about to be sent is read again with a
   separate pattern for any name the case holds. One found is replaced; if it cannot be, the turn
   is not sent and the page says so. Settings shows what the last turn did, and the
-  organisation's names it left inside longer words.
+  organisation's names it left in clear.
+- **Names as people type them.** A person's first name and surname are replaced alone and in any
+  case, with or without their accents (`dupont`, `hélène` for an account `helene.dupont`), in a
+  sentence, a path or an address. A name that is also an ordinary English or French word (`will`,
+  `mark`, `page`) is replaced with a capital, in the full name and before an `@`; alone in lower
+  case it is left, counted and shown with the names left in clear, where one click lists it among
+  the words that never leave. Replacing names inside any longer word replaces these too. A person
+  that no field of the case names still has to be listed.
 - **The vault.** The key and what each pseudonym stands for are kept in this browser with the
   case (kv `ai-vault-<case>`), so a name keeps its pseudonym across turns and sessions. The
   vault is not part of a case bundle and is deleted with the case. Another browser, or the same
@@ -166,7 +173,7 @@ One page per case holds the choices and shows how the replacement went:
 - what the case tells: how many accounts, computers, names of the organisation and of people it
   knows, the organisation's domains, and the names that imitate it;
 - the last forty turns in figures: messages and characters sent, names replaced so far, names
-  the second reading found, names left inside a longer word (with a button that lists the whole
+  the second reading found, names left in clear (with a button that lists the whole
   word among those that never leave), and what the answer wrote that could not be read back.
   The figures are kept with the case's vault; no text is;
 - every name replaced and what it became, with a filter, and a button that says a word is no
