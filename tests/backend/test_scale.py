@@ -8,11 +8,14 @@ generated logs (samples/synthetic/make_scale.py).
 
 from __future__ import annotations
 
+import io
 import json
+import random
 import re
 import sys
 import time
 import uuid
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -131,12 +134,12 @@ def test_a_block_that_is_not_one_is_refused(message):
         read_block(message)
 
 
-def _ingest(c: Client, blob: bytes, name: str) -> tuple[str, dict]:
+def _ingest(c: Client, blob: bytes, name: str, kind: str) -> tuple[str, dict]:
     key = str(uuid.uuid4())
     upload = c.post("/api/upload/init", data=json.dumps({"name": name, "size": len(blob)}), content_type="application/json", **HDR).json()["uploadId"]
     assert c.generic("PUT", f"/api/upload/{upload}/chunk?offset=0", blob, content_type="application/octet-stream", **HDR).status_code == 200
     assert c.post(f"/api/upload/{upload}/complete", **HDR).status_code == 200
-    body = {"uploadId": upload, "kind": "evtx", "evidence": {"id": 7, "name": name}, "options": {}}
+    body = {"uploadId": upload, "kind": kind, "evidence": {"id": 7, "name": name}, "options": {}}
     job_id = c.post(f"/api/store/{key}/ingest", data=json.dumps(body), content_type="application/json", **HDR).json()["jobId"]
     for _ in range(600):
         job = c.get(f"/api/jobs/{job_id}?case={key}", **HDR).json()
@@ -146,7 +149,8 @@ def _ingest(c: Client, blob: bytes, name: str) -> tuple[str, dict]:
     raise AssertionError(f"the job did not end: {job}")
 
 
-def test_a_case_holds_the_same_whether_one_process_read_its_log_or_several(log, settings, tmp_path, monkeypatch):
+@pytest.mark.parametrize("kind", ["evtx", "package"])
+def test_a_case_holds_the_same_whether_one_process_read_its_log_or_several(kind, log, settings, tmp_path, monkeypatch):
     old = registry.root
     settings.CASES_DIR = tmp_path / "cases"
     registry.configure(settings.CASES_DIR)
@@ -155,11 +159,18 @@ def test_a_case_holds_the_same_whether_one_process_read_its_log_or_several(log, 
         blob = log.read_bytes()
         # past the length from which several processes read a log, by chunks no record is in
         blob += bytes(blocks.MIN_BYTES - len(blob) + 1)
+        if kind == "package":
+            held = io.BytesIO()
+            with zipfile.ZipFile(held, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("logs/host.evtx", blob)
+                # the padding of the first deflates to nothing, so what the archive may expand to needs another file
+                z.writestr(zipfile.ZipInfo("notes.bin"), random.Random(1).randbytes(300_000))
+            blob = held.getvalue()
         real = isolation.read_block
         monkeypatch.setattr(isolation, "read_block", lambda m: taken.append(1) or real(m))
         for workers in (1, 2):
             settings.FORENSIC_PARSE_WORKERS = workers
-            key, job = _ingest(Client(), blob, "host.evtx")
+            key, job = _ingest(Client(), blob, "host.evtx" if kind == "evtx" else "host.zip", kind)
             assert job["status"] == "done", job
             assert bool(taken) == (workers > 1)
             cur = registry.get(key).cursor()
