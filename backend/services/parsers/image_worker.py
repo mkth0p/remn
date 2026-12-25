@@ -16,7 +16,10 @@ import json
 import os
 import sys
 
-import imagefs
+try:
+    import imagefs  # as the worker, with only this folder on the path
+except ModuleNotFoundError:
+    from services.parsers import imagefs
 
 
 def _ntfs(fh, size):

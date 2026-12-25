@@ -14,7 +14,7 @@ import string
 # what the page offers of an evidence folder, besides the first file of a split image
 EXTENSIONS = (".e01", ".ex01", ".s01", ".raw", ".dd", ".img", ".vmdk", ".vhd", ".vhdx", ".qcow2", ".vdi", ".iso", ".udf", ".001", ".bin")
 MAX_PARTS = 20_000
-_EXTENT = re.compile(r'^\s*(?:RW|RDONLY|NOACCESS)\s+\d+\s+\w+\s+"([^"\r\n]{1,255})"', re.M)
+_EXTENT = re.compile(r'^[ \t]{0,16}(?:RW|RDONLY|NOACCESS)[ \t]{1,16}\d{1,20}[ \t]{1,16}\w{1,20}[ \t]{1,16}"([^"\r\n]{1,255})"', re.M)
 
 
 class PartError(ValueError):
