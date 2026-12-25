@@ -26,7 +26,7 @@ class NotEvidence(AnalystMessage):
 
 
 def roots() -> list[str]:
-    return [r for r in dict.fromkeys(os.path.realpath(d) for d in settings.FORENSIC_EVIDENCE_DIRS) if r != os.path.sep and os.path.isdir(r)]
+    return [r for r in dict.fromkeys(os.path.realpath(d) for d in settings.FORENSIC_EVIDENCE_DIRS) if os.path.dirname(r) != r and os.path.isdir(r)]
 
 
 def unavailable() -> str | None:
