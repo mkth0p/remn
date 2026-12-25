@@ -59,3 +59,379 @@ where:
     - url|contains_all: ['winsxs', 'aspnet_webadmin']
     - url|contains_all: ['shared+sub+new', 'sub+r(__ctrl)']
     - url|contains_all: ['shared sub new', 'sub r(__ctrl)']
+---
+id: collection-web-shell-command
+title: Request that hands a script a command to run, answered
+description: >-
+  A request to a script carries an operating system command in a parameter (cmd=whoami, exec=net user, c=certutil),
+  or names cmd.exe, powershell or /bin/sh in a parameter named for a command, and the server answered it without an
+  error. This is how a web shell is used from a browser. The log shows the request and the size of the answer, not
+  the answer: the process the web server started at that second (4688 or Sysmon 1) says whether the command ran.
+  A web shell that takes its command in the body of a POST does not show here.
+source: events
+severity: high
+confidence: medium
+attack: [T1505.003, T1059]
+tags: [web, webshell]
+entities: [computer, ipAddress, operation, data.script, url, status]
+falsepositives:
+  - an administration page that takes a tool's name in a parameter
+  - a scanner whose request the application ignored and answered with its usual page
+where:
+  artifactType: [iis, web-access]
+  status|in: [200, 201, 204, 500]
+  data.script|exists: true
+  any_of:
+    - data.decodedUrl|re: '[?&](cmd|exec|execute|command|c|run|shell|system|do|act|e|x|q|pass|p|0)=["'' ]*(whoami|ipconfig|ifconfig|hostname|systeminfo|tasklist|netstat|quser|uname|id|net1? |nltest|dir |type |ls |cat |certutil|bitsadmin|wmic|curl |wget |ping |nslookup|reg |sc |schtasks|echo |cd |ps |rundll32|mshta)'
+    - data.decodedUrl|re: '[?&][a-z0-9_]{1,30}=[^&]{0,200}(cmd(\.exe)? /c|powershell(\.exe)? |pwsh |/bin/(ba)?sh )'
+---
+id: collection-web-shell-known-name
+title: Request answered by a page named as a known web shell
+description: >-
+  The server answered 200 to a page that carries the name of a published web shell (c99, r57, WSO, b374k, China
+  Chopper's and Godzilla's usual names, ASPXSpy, cmd.aspx, cmdasp). Names are cheap to change and cheap to reuse,
+  so read the file on the server and every request to it.
+source: events
+severity: high
+confidence: medium
+attack: [T1505.003]
+tags: [web, webshell]
+entities: [computer, ipAddress, data.script, status]
+group_by: [computer, data.script]
+threshold: ">= 1"
+falsepositives:
+  - a site that answers 200 to every address, a missing page included
+where:
+  artifactType: [iis, web-access]
+  status: 200
+  data.script|re: '/(c99|c100|r57|r00t|wso[0-9.]{0,6}|b374k|b4tm4n|alfa(shell|teslas?)?|indoxploit|mini(shell)?|webshell|web-shell|shell|cmd|cmdasp|cmd-asp-5\.1|aspx?spy[a-z0-9]{0,4}|aspxshell|jspspy|jsp-reverse|antak|p0wny[a-z-]{0,8}|weevely|godzilla|behinder|antsword|chopper|tunnel\.?(nosocket)?|regeorg|neoreg|reduh|spinstall[0-9]?|errorew|supp0rt|xx|0x)\.(php[3-8]?|phtml|aspx?|ashx|jspx?|cfm)$'
+---
+id: collection-web-script-in-content-folder
+title: Script answered from a folder that holds uploads or static files
+description: >-
+  The server answered a script (PHP, ASP, ASP.NET, JSP) from a folder made for uploads, images, styles or temporary
+  files, or from IIS's aspnet_client folder. Such folders hold no programs; a script there is most often a web shell
+  written through an upload form or by an exploit. One finding per script. Look at when the file was created and
+  which request came just before.
+source: events
+severity: high
+confidence: medium
+attack: [T1505.003]
+tags: [web, webshell]
+entities: [computer, data.script, ipAddress, status]
+group_by: [computer, data.script]
+threshold: ">= 1"
+falsepositives:
+  - an application that serves thumbnails or combined styles through a script in those folders
+where:
+  artifactType: [iis, web-access]
+  status|in: [200, 500]
+  data.script|re: '/(uploads?|uploadfiles?|userfiles|attachments?|avatars?|images?|img|pics|photos|css|fonts?|media|temp|tmp|cache|aspnet_client|\.well-known)/[^?]{1,400}\.(php[3-8]?|phtml|phar|pht|aspx?|ashx|asmx|cer|asa|jspx?)$'
+exclude:
+  data.script|re: '/((thumb|timthumb|thumbs|resize|image|img|captcha|css|style|styles|index|combine|minify|webresource)\.(php|aspx?|ashx|jsp))$'
+---
+id: collection-web-script-uploaded
+title: Script written to the site by a PUT or MOVE request
+description: >-
+  A PUT, MOVE or COPY request that names a script (or, for IIS, the "script.asp;.txt" form) was accepted. WebDAV left
+  open for writing, and Tomcat's CVE-2017-12615, are used this way to plant a web shell.
+source: events
+severity: high
+confidence: high
+attack: [T1505.003, T1190]
+tags: [web, webshell]
+entities: [computer, ipAddress, operation, url, status]
+falsepositives:
+  - developers publishing over WebDAV
+  - a REST interface whose addresses end in a script's name
+where:
+  artifactType: [iis, web-access]
+  operation|in: [PUT, MOVE, COPY]
+  status|in: [200, 201, 204]
+  data.script|re: '\.(php[3-8]?|phtml|aspx?|ashx|asmx|cer|asa|jspx?)$'
+---
+id: collection-web-path-traversal-answered
+title: Path traversal to a system file, answered with content
+description: >-
+  A request climbs out of the site to a file of the operating system or of the application's configuration
+  (/etc/passwd, win.ini, web.config, /proc/self/environ), once decoded, and the server answered 200 or 206. Compare
+  the size of the answer with that file's: a site that answers 200 to any address gives the size of its usual page.
+source: events
+severity: high
+confidence: medium
+attack: [T1190, T1083]
+tags: [web, exploit]
+entities: [computer, ipAddress, url, status, data.bytesOut]
+falsepositives:
+  - a site that answers 200 with its usual page to any address
+where:
+  artifactType: [iis, web-access]
+  status|in: [200, 206]
+  data.decodedUrl|contains: ['../', '..\', '.%2e/', 'file://', 'php://filter']
+  any_of:
+    - data.decodedUrl|contains: ['etc/passwd', 'etc/shadow', 'etc/hosts', 'proc/self', 'win.ini', 'boot.ini', 'web.config', 'applicationhost.config', 'wp-config', '.ssh/', 'windows/system32', 'windows\system32', '/bin/sh', '/bin/bash']
+    - data.decodedUrl|contains: 'php://filter'
+---
+id: collection-web-exploit-probe
+title: Exploitation attempts from one address
+description: >-
+  One address sent at least five requests shaped as attacks: path traversal, SQL injection, commands in parameters,
+  Log4Shell lookups, PHP stream wrappers or template injection. Every server on the internet receives these. The
+  finding says who tried; what matters is what the server did for that address afterwards, so look at its requests
+  answered 200 and at the web server's processes in the same minutes.
+source: events
+severity: low
+confidence: high
+attack: [T1595.002, T1190]
+tags: [web, scan]
+entities: [computer, ipAddress, data.userAgent]
+group_by: [computer, ipAddress]
+window: 1h
+threshold: ">= 5"
+where:
+  artifactType: [iis, web-access]
+  any_of:
+    - data.decodedUrl|contains: ['../../', '..\..\', 'etc/passwd', 'union select', 'union all select', 'information_schema', 'xp_cmdshell', 'waitfor delay', 'sleep(', 'benchmark(', "' or '1'='1", "' or 1=1", '${jndi:', 'php://', 'expect://', 'auto_prepend_file', 'eval(', 'base64_decode(', '<script', '{{7*7}}', '/bin/sh', '/bin/bash', 'cmd.exe', ';wget ', ';curl ', '|wget ', '`id`', '$(id)', 'invokefunction']
+    - data.userAgent|contains: ['${jndi:', '() { :', 'union select']
+    - data.referer|contains: ['${jndi:', '() { :', 'union select']
+---
+id: collection-web-sql-injection
+title: SQL injection that extracts data, answered
+description: >-
+  One address sent at least ten requests that hold SQL (UNION SELECT, information_schema, time delays, xp_cmdshell)
+  and the server answered them 200 or 500 within ten minutes. Extraction by injection takes many requests, whose sizes
+  or durations vary with the answer: compare data.bytesOut and data.durationMs across them. The log does not hold what
+  the database gave back.
+source: events
+severity: medium
+confidence: medium
+attack: [T1190]
+tags: [web, exploit]
+entities: [computer, ipAddress, path, data.userAgent]
+group_by: [computer, ipAddress, path]
+window: 10m
+threshold: ">= 10"
+falsepositives:
+  - an authorised scan
+where:
+  artifactType: [iis, web-access]
+  status|in: [200, 500]
+  any_of:
+    - data.decodedUrl|contains: ['information_schema', 'xp_cmdshell', 'waitfor delay', 'pg_sleep(', 'benchmark(', 'extractvalue(', 'updatexml(', 'sysobjects', 'utl_http', 'load_file(', 'into outfile', 'group_concat(', 'order by 1-']
+    - data.decodedUrl|re: 'union( |/\*[^*]{0,40}\*/|\+){1,5}(all( |/\*[^*]{0,40}\*/|\+){1,5})?select'
+    - data.decodedUrl|re: '(and|or) sleep\([0-9]'
+    - data.decodedUrl|re: '[''")] {0,5}(and|or) {1,5}[0-9]{1,8} {0,5}(=|<|>|like|between)'
+---
+id: collection-web-log4shell
+title: Log4Shell lookup in a request
+description: >-
+  A request carries a Log4j lookup (${jndi:ldap://...}, plain or broken up as ${${lower:j}ndi) in its address, its
+  user agent or its referrer (CVE-2021-44228). The access log cannot say whether an application logged the text with a
+  vulnerable Log4j: look for a connection from the server to the address named in the lookup right after it.
+source: events
+severity: low
+confidence: high
+attack: [T1190]
+tags: [web, exploit]
+entities: [computer, ipAddress, url, data.userAgent, status]
+group_by: [computer, ipAddress]
+threshold: ">= 1"
+where:
+  artifactType: [iis, web-access]
+  any_of:
+    - data.decodedUrl|contains: ['${jndi:', '${${', '${lower:', '${upper:', '${env:', '${::-']
+    - data.userAgent|contains: ['${jndi:', '${${', '${lower:', '${upper:', '${env:', '${::-']
+    - data.referer|contains: ['${jndi:', '${${', '${lower:', '${upper:', '${env:', '${::-']
+---
+id: collection-web-exchange-proxyshell
+title: Exchange server-side request forgery (ProxyShell, ProxyNotShell, ProxyLogon), answered
+description: >-
+  A request to Exchange has the shape of ProxyShell or ProxyNotShell (autodiscover.json with an address in it that leads
+  to PowerShell, MAPI or EWS) or of ProxyLogon's (an unauthenticated POST to a static file under /ecp/ or /owa/auth/),
+  and Exchange answered without refusing it. The next step of these attacks writes an .aspx file under aspnet_client or
+  owa/auth: look for one created after this request.
+source: events
+severity: high
+confidence: high
+attack: [T1190, T1505.003]
+tags: [web, exchange, exploit]
+entities: [computer, ipAddress, operation, url, status]
+group_by: [computer, ipAddress]
+threshold: ">= 1"
+falsepositives:
+  - a scanner checking for the flaws; a patched server answers 400, 401, 403 or 404
+where:
+  artifactType: [iis, web-access]
+  status|in: [200, 241, 302]
+  any_of:
+    - data.decodedUrl|contains_all: ['autodiscover.json', '@', 'powershell']
+    - data.decodedUrl|contains_all: ['autodiscover.json', '@', '/mapi/']
+    - data.decodedUrl|contains_all: ['autodiscover.json', '@', '/ews/']
+    - operation: POST
+      path|re: '^/(ecp/[a-z0-9_-]{1,40}|owa/auth/(current/)?(themes/resources/)?[a-z0-9_./-]{1,80})\.(js|css|png|gif|ico|flt)$'
+---
+id: collection-web-sharepoint-toolshell
+title: SharePoint ToolShell exploitation (CVE-2025-49704, CVE-2025-49706, CVE-2025-53770)
+description: >-
+  A POST to SharePoint's ToolPane.aspx came with the sign-out page as its referrer, which passes for an authenticated
+  request on an unpatched server, or spinstall0.aspx, the page the attack leaves to read the machine keys, answered 200.
+  Stolen machine keys keep working after the update: rotate them.
+source: events
+severity: critical
+confidence: high
+attack: [T1190, T1505.003, T1552.001]
+tags: [web, sharepoint, exploit]
+entities: [computer, ipAddress, operation, url, data.referer, status]
+falsepositives:
+  - an authorised test for the flaw
+where:
+  artifactType: [iis, web-access]
+  any_of:
+    - operation: POST
+      status|in: [200, 302]
+      data.decodedUrl|contains: '/toolpane.aspx'
+      data.referer|contains: '/_layouts/signout.aspx'
+    - status: 200
+      data.script|re: '/_layouts/(1[56]/)?spinstall[0-9a-z]{0,3}\.aspx$'
+---
+id: collection-web-php-code-execution
+title: PHP told by a request to run code it carries, answered
+description: >-
+  A request sets PHP options that make it run the request's own body (auto_prepend_file=php://input with
+  allow_url_include, the shape of CVE-2024-4577 and CVE-2012-1823), posts to PHPUnit's eval-stdin.php
+  (CVE-2017-9841) or calls ThinkPHP's invokefunction, and the server answered 200. The code is in the body of the
+  request, which an access log does not keep.
+source: events
+severity: high
+confidence: high
+attack: [T1190, T1059]
+tags: [web, php, exploit]
+entities: [computer, ipAddress, operation, url, status]
+falsepositives:
+  - a site that answers 200 to any address, or whose front page ignores these parameters
+where:
+  artifactType: [iis, web-access]
+  status: 200
+  any_of:
+    - data.decodedUrl|contains_all: ['allow_url_include', 'auto_prepend_file']
+    - data.decodedUrl|contains: 'eval-stdin.php'
+      operation: POST
+    - data.decodedUrl|contains_all: ['invokefunction', 'call_user_func']
+---
+id: collection-web-secret-file-served
+title: File holding secrets or source served to a client
+description: >-
+  The server answered 200 to a file that should never leave it: a Git folder's config or index, an .env file, cloud
+  credentials, a private key, a copy of a configuration file, a database dump. Compare the size of the answer with the
+  file's, and take what it holds as known to the client.
+source: events
+severity: medium
+confidence: medium
+attack: [T1190, T1552.001]
+tags: [web, exposure]
+entities: [computer, ipAddress, path, status, data.bytesOut]
+group_by: [computer, path]
+threshold: ">= 1"
+falsepositives:
+  - a site that answers 200 with its usual page to any address
+where:
+  artifactType: [iis, web-access]
+  status|in: [200, 206]
+  operation: GET
+  data.bytesOut|ne: 0
+  path|re: '(/\.git/(config|head|index)|/\.env(\.[a-z]{1,20})?|/\.aws/credentials|/\.ssh/[a-z0-9_.-]{1,40}|/\.svn/(entries|wc\.db)|/id_[rd]sa|/web\.config(\.[a-z]{1,10}|~)?|/wp-config\.php(\.[a-z0-9]{1,10}|~)|/(dump|backup|database|db|site|www|users?)\.(sql|bak|mdb|sql\.gz))$'
+---
+id: collection-web-scan-tool
+title: Web scanner named in the user agent
+description: >-
+  Requests carry the default user agent of a scanning or exploitation tool (sqlmap, Nikto, Nuclei, WPScan, gobuster,
+  ffuf, Acunetix...). One finding per address and host. An attacker hides this easily, so its absence means nothing.
+source: events
+severity: low
+confidence: high
+attack: [T1595.002]
+tags: [web, scan]
+entities: [computer, ipAddress, data.userAgent]
+group_by: [computer, ipAddress]
+threshold: ">= 1"
+falsepositives:
+  - the organisation's own scanner or an authorised test
+where:
+  artifactType: [iis, web-access]
+  data.userAgent|contains: [sqlmap, nikto, nuclei, wpscan, dirbuster, gobuster, feroxbuster, 'fuzz faster', acunetix, nessus, openvas, masscan, zgrab, 'nmap scripting engine', arachni, w3af, havij, jaeles, commix, dirsearch]
+---
+id: collection-web-missing-page-burst
+title: One address asks for many pages that do not exist
+description: >-
+  One address asked for at least 40 different addresses the server answered 404 within five minutes: someone looking
+  for pages, backups or known flaws by name. What it found is among its requests answered 200.
+source: events
+severity: low
+confidence: medium
+attack: [T1595.003]
+tags: [web, scan]
+entities: [computer, ipAddress]
+group_by: [computer, ipAddress]
+window: 5m
+threshold: ">= 40"
+distinct: path
+falsepositives:
+  - a crawler following old links after a site was rebuilt
+where:
+  artifactType: [iis, web-access]
+  status: 404
+---
+id: collection-web-login-guessing
+title: Password guessing against a web sign-in page
+description: >-
+  One address posted to a sign-in page at least 30 times in ten minutes. The log does not say which account was tried,
+  nor, for most applications, which attempt worked. WordPress answers a wrong password 200 and a right one 302: a 302
+  after the burst raises the finding there.
+source: events
+severity: medium
+confidence: medium
+attack: [T1110.001]
+tags: [web, bruteforce]
+entities: [computer, ipAddress, path]
+group_by: [computer, ipAddress, path]
+window: 10m
+threshold: ">= 30"
+falsepositives:
+  - many people signing in from behind one address, or one proxy in front of the site
+where:
+  artifactType: [iis, web-access]
+  operation: POST
+  path|re: '/(wp-login\.php|xmlrpc\.php|administrator/index\.php|user/login|log-?in(\.(php|aspx?|jsp|do))?|sign-?in|logon(\.aspx)?|owa/auth\.owa|auth/login|j_security_check|manager/html)/?$'
+then:
+  where:
+    artifactType: [iis, web-access]
+    operation: POST
+    path|endswith: '/wp-login.php'
+    status: 302
+  join: [computer, ipAddress]
+  within: 10m
+  severity: high
+  title: followed by an accepted WordPress sign-in
+---
+id: collection-web-large-archive-served
+title: Large archive or database dump downloaded from the site
+description: >-
+  The server sent more than 50 MB of an archive, a disk image or a database dump to an address outside the
+  organisation's private ranges. Attackers stage what they collected in the site's own folder and fetch it over HTTPS.
+  Check who made the file and when.
+source: events
+severity: medium
+confidence: low
+attack: [T1567, T1560]
+tags: [web, exfiltration]
+entities: [computer, ipAddress, path, data.bytesOut, status]
+group_by: [computer, ipAddress, path]
+threshold: ">= 1"
+falsepositives:
+  - a site that offers downloads
+where:
+  artifactType: [iis, web-access]
+  status|in: [200, 206]
+  data.bytesOut|gte: 50000000
+  path|re: '\.(zip|7z|rar|tar|tgz|gz|bak|sql|mdf|vhdx?|vmdk|ost|pst|dmp|dit|cab)$'
+  ipAddress|not_re: '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|::1$|f[cd][0-9a-f]{2}:)'

@@ -44,19 +44,19 @@ IIS_COLUMNS = {
     "sc-substatus": "subStatus",
 }
 
-_QUOTED = r'"((?:[^"\\]|\\.)*)"'
 # %h %l %u %t "%r" %>s %b, with the virtual host some layouts put first and what combined adds after
 _LINE = re.compile(
     r"^(?:(?P<vhost>[^\s\[\]\"]+) (?=(?:\d{1,3}\.){3}\d{1,3} |[0-9A-Fa-f]*:[0-9A-Fa-f:.]* |\S+ - \S+ \[))?(?P<client>[^\s\[\]\"]+) (?P<ident>[^\s\[\]\"]+) (?P<user>[^\[\]\"]{1,256}?) "
     r"\[(?P<time>\d{1,2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2}(?:\.\d+)? [+-]\d{4})\] "
-    + _QUOTED.replace("(", "(?P<request>", 1)
-    + r" (?P<status>\d{3}|-) (?P<bytes>\d+|-)(?P<rest>.*)$",
+    r"\"(?P<request>(?:[^\"\\]|\\.)*)\" (?P<status>\d{3}|-) (?P<bytes>\d+|-)(?P<rest>.*)$",
     re.S,
 )
-_REST = re.compile(r'\s*(?:"((?:[^"\\]|\\.)*)"|(\S+))')
+# a quote left open runs to the end of the line
+_REST = re.compile(r'"((?:[^"\\]|\\.)*+)(?:"|\\?$)|([^\s"]\S*)', re.S)
 _MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
-_REQUEST = re.compile(r"^([A-Za-z_-]{1,32}) (.*?)(?: (HTTP/[\d.]+))?$", re.S)
-_ADDRESS = re.compile(r"^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*)$")
+_METHOD = re.compile(r"^[A-Za-z_-]{1,32}$")
+_PROTOCOL = re.compile(r"^HTTP/[\d.]{1,8}$")
+_ADDRESS = re.compile(r"^(?:\d{1,3}(?:\.\d{1,3}){3}|(?=[^:]{0,4}:)[0-9A-Fa-f:.]{2,45})$")
 # a duration the log names: nginx's usual rt=$request_time, in seconds
 _NAMED_TIME = re.compile(r"^(?:rt|request_time|reqtime)=\"?(\d{1,7}(?:\.\d{1,6})?)\"?$", re.I)
 _ESCAPED = re.compile(r'(?:\\x[0-9A-Fa-f]{2})+|\\["\\]')
@@ -66,6 +66,19 @@ _SCRIPT = re.compile(
     r"^(.*?\.(?:php[3-8]?|phtml|phar|pht|aspx|asp|ashx|asmx|ascx|asa|cer|cshtml|soap|svc|jspx|jspf|jsp|jsw|do|action|cfm|cfc|cgi|pl|py|sh|exe|dll))(?=[/;?]|$)",
     re.I,
 )
+
+
+# the columns IIS logs unless told otherwise (since 8.5; 7 to 8 left the referrer out), for a log cut
+# or exported without its header
+_DEFAULT_FIELDS = (
+    "date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) cs(Referer) sc-status sc-substatus sc-win32-status time-taken"
+).split()
+_IIS_BARE = re.compile(
+    r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [0-9A-Fa-f:.%]{2,60} [A-Za-z_-]{1,32} /\S* \S+ \d{1,5} \S+ [0-9A-Fa-f:.%]{2,60} \S+ (?:\S+ )?\d{3} \d{1,5} \d{1,10} \d{1,10}$"
+)
+# nginx's key="value" layout, the one Splunk's nginx add-on documents
+_KV = re.compile(r'([a-z][a-z0-9_]{0,40})="([^"]*+)"')
+_KV_NEEDS = {"time_local", "status", "uri_path"}
 
 
 def _leaf(name: str) -> tuple[list[str], str]:
@@ -96,9 +109,32 @@ def sniff(head: bytes) -> str | None:
     ):
         return IIS
     lines = [line for line in text.splitlines()[:-1] or text.splitlines() if line.strip()][:20]
-    read = sum(1 for line in lines if _LINE.match(line))
     # most lines, since a scanner's garbage can sit anywhere in the log
-    return ACCESS if read and read * 2 > len(lines) else None
+    if sum(1 for line in lines if _IIS_BARE.match(line)) * 2 > len(lines):
+        return IIS
+    return ACCESS if sum(1 for line in lines if _LINE.match(line) or _is_kv(line)) * 2 > len(lines) else None
+
+
+def _is_kv(line: str) -> bool:
+    return 'time_local="' in line and {k for k, _ in _KV.findall(line[:MAX_DECODED])} >= _KV_NEEDS
+
+
+def _kv_row(line: str) -> dict[str, Any]:
+    """A line of nginx's key="value" layout under the names the other layouts' columns have here."""
+    raw = {k: None if v in ("-", "") else v for k, v in _KV.findall(line)}
+    query = raw.get("uri_query")
+    target = (raw.get("uri_path") or "") + (f"?{query}" if query else "")
+    return {
+        **raw,
+        "vhost": raw.get("site") if raw.get("site") not in ("_", None) else None,
+        "client": raw.get("src") or raw.get("src_ip"),
+        "time": raw["time_local"],
+        "request": f"{raw.get('http_method') or '-'} {target} {raw.get('protocol') or 'HTTP/1.1'}",
+        "bytes": raw.get("bytes_out"),
+        "referer": raw.get("http_referer"),
+        "userAgent": raw.get("http_user_agent"),
+        "extra": [v for v in (raw.get("http_x_forwarded_for"), f"rt={raw['response_time']}" if raw.get("response_time") else None) if v],
+    }
 
 
 def decoded(url: str) -> str:
@@ -150,8 +186,10 @@ def notes_text(notes: dict[str, Any]) -> list[str]:
         )
     if n := notes.get("iisNoFields"):
         said.append(f"{n:,} line(s) come before any #Fields line, so their columns have no names and they were not read")
+    if n := notes.get("iisDefaultFields"):
+        said.append(f"{n:,} request(s) come before any #Fields line and were read with the columns IIS logs by default")
     if n := notes.get("webUnread"):
-        said.append(f"{n:,} line(s) are not in the common or combined log format and were not read")
+        said.append(f'{n:,} line(s) are not in a log format REMN reads (common, combined or nginx key="value") and were not read')
     if notes.get("webServer"):
         said.append(f"read as an access log of {notes['webServer']}")
     elif "webServer" in notes:
@@ -187,23 +225,26 @@ def _iis_records(fh, notes: dict[str, Any]) -> Iterator[dict[str, Any]]:
             elif line.startswith("#Date:"):
                 day, last = line[len("#Date:") :].split()[:1], ""
             continue
-        if not fields:
-            notes["iisNoFields"] = notes.get("iisNoFields", 0) + 1
-            continue
         values = line.split(" ")
-        if len(values) > len(fields) and "cs-uri-stem" in fields:
-            at = fields.index("cs-uri-stem")
-            after = len(fields) - at - 1
+        if not fields:
+            if not _IIS_BARE.match(line):
+                notes["iisNoFields"] = notes.get("iisNoFields", 0) + 1
+                continue
+            notes["iisDefaultFields"] = notes.get("iisDefaultFields", 0) + 1
+        columns = fields or (_DEFAULT_FIELDS if len(values) == len(_DEFAULT_FIELDS) else [f for f in _DEFAULT_FIELDS if f != "cs(Referer)"])
+        if len(values) > len(columns) and "cs-uri-stem" in columns:
+            at = columns.index("cs-uri-stem")
+            after = len(columns) - at - 1
             values = [*values[:at], " ".join(values[at : len(values) - after]), *values[len(values) - after :]]
             notes["iisSpacedPaths"] = notes.get("iisSpacedPaths", 0) + 1
         row: dict[str, Any] = {}
         for i, value in enumerate(values):
-            name = fields[i] if i < len(fields) else f"Column{i + 1}"
+            name = columns[i] if i < len(columns) else f"Column{i + 1}"
             row[name] = None if value == "-" else value
-        if len(values) < len(fields):
+        if len(values) < len(columns):
             notes["malformedRows"] = notes.get("malformedRows", 0) + 1
-            row["_partial"] = f"{len(values)} of {len(fields)} values"
-        if "date" not in fields and day and row.get("time"):
+            row["_partial"] = f"{len(values)} of {len(columns)} values"
+        if "date" not in columns and day and row.get("time"):
             # a site that does not log the date names it in the header; the log runs past midnight
             if last and str(row["time"]) < last and last > "12" > str(row["time"]):
                 try:
@@ -316,7 +357,10 @@ def _access_records(fh, name: str, notes: dict[str, Any]) -> Iterator[dict[str, 
         line = line.rstrip("\r\n").lstrip("\0")
         if not line.strip():
             continue
-        match = _LINE.match(line)
+        if not (match := _LINE.match(line)) and _is_kv(line):
+            server = notes["webServer"] = "nginx"
+            yield {**_kv_row(line), "#Server": server, "LineNumber": index + 1}
+            continue
         if not match:
             notes["webUnread"] = notes.get("webUnread", 0) + 1
             continue
@@ -351,8 +395,13 @@ def _clf_time(text: str) -> int | None:
 def _access_row(raw: dict[str, Any], index: int, context: dict[str, Any]) -> dict[str, Any]:
     server = raw.pop("#Server", None)
     line = _plain(raw.get("request") or "")
-    match = _REQUEST.match(line)
-    method, target, protocol = match.groups() if match else (None, line, None)
+    method, target, protocol = None, line, None
+    first, _, after = line.partition(" ")
+    if after and _METHOD.match(first):
+        method, target = first, after
+        before, _, last = after.rpartition(" ")
+        if before and _PROTOCOL.match(last):
+            target, protocol = before, last
     # a request to a proxy names the whole address
     target = re.sub(r"^https?://[^/?#]*", "", target, count=1, flags=re.I) or target
     path, _, query = target.partition("?")
