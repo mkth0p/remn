@@ -11,7 +11,10 @@ const KEY = (caseId: number) => `fleet-${caseId}`
 
 export async function loadDecisions(caseId: number): Promise<FleetDecisions> {
   const v = (await getDb().kv.get(KEY(caseId)))?.value as Partial<FleetDecisions> | undefined
-  return { checkId: typeof v?.checkId === 'string' ? v.checkId : null, dismissed: v?.dismissed && typeof v.dismissed === 'object' ? v.dismissed : {} }
+  const dismissed: FleetDecisions['dismissed'] = {}
+  // a host is keyed by its name in lower case; an anonymized bundle writes the name it gives the host instead
+  for (const [check, hosts] of Object.entries(v?.dismissed ?? {})) dismissed[check] = Object.fromEntries(Object.entries(hosts).map(([host, traces]) => [host.toLowerCase(), traces]))
+  return { checkId: typeof v?.checkId === 'string' ? v.checkId : null, dismissed }
 }
 
 async function change(caseId: number, fn: (d: FleetDecisions) => void): Promise<FleetDecisions> {

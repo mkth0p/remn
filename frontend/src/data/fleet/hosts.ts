@@ -224,14 +224,29 @@ export function groupHosts(units: Unit[], systemNames: Map<string, string>, rowN
     if (n.named !== 'file' && full.includes('.')) domains.set(hostKey(full), (domains.get(hostKey(full)) ?? new Set()).add(full))
   }
   const out = new Map<string, HostUnits>()
+  const add = (key: string, name: string, how: HostUnits['named'], unit: Unit) => {
+    const host = out.get(key) ?? { key, name, named: how, units: [] }
+    host.units.push(unit)
+    out.set(key, host)
+  }
   for (const n of named) {
+    if (n.named === 'file') continue
     const short = hostKey(n.full) || n.full.toLowerCase()
     const apart = (domains.get(short)?.size ?? 0) > 1
-    const key = apart ? n.full.toLowerCase() : short
-    const host = out.get(key) ?? { key, name: apart ? n.full : n.named === 'file' ? n.name : n.name.split('.')[0].toUpperCase(), named: n.named, units: [] }
-    host.units.push(n.unit)
-    if (host.named === 'file' && n.named !== 'file') Object.assign(host, { named: n.named, name: n.name.split('.')[0].toUpperCase() })
-    out.set(key, host)
+    add(apart ? n.full.toLowerCase() : short, apart ? n.full : n.name.split('.')[0].toUpperCase(), n.named, n.unit)
+  }
+  // A file name is a guess. It adds to a host that evidence names, and never joins two packages that name
+  // none: "package.zip" and "package (1).zip" are more likely two hosts than one.
+  for (const n of named) {
+    if (n.named !== 'file') continue
+    const known = hostKey(n.full)
+    if (known && out.has(known) && out.get(known)!.named !== 'file') {
+      out.get(known)!.units.push(n.unit)
+      continue
+    }
+    let key = n.unit.name.toLowerCase()
+    for (let i = 2; out.has(key); i++) key = `${n.unit.name.toLowerCase()} ${i}`
+    add(key, n.name || n.unit.name, 'file', n.unit)
   }
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name))
 }

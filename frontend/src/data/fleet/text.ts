@@ -19,6 +19,7 @@ interface Words {
   read: (r: TraceResult['read'][number], time: Time, num: (n: number) => string) => string
   gap: (g: Gap, time: Time) => string
   noTrace: (checked: number, all: number) => string
+  noneIn: string
   notChecked: string
   notCheckedList: (processes: number) => string
   leads: (n: number) => string
@@ -104,13 +105,13 @@ const en: Words = {
       case 'build-not-listed':
         return `Unknown: the check lists no fix for ${os(f) || 'this version'} (build ${f.build}).`
       case 'list-outdated':
-        return `Unknown: none of ${joined(f.wanted, 'or')} is listed, but a later update may carry the fix under another number.`
+        return `Unknown: ${f.wanted.length > 1 ? `none of ${joined(f.wanted, 'or')} is` : `${f.wanted[0]} is not`} listed, but a later update may carry the fix under another number.`
       case 'collected-before':
         return `Unknown: the package dates from ${day(f.collected!)}, before the fix came out.`
       case 'not-listed':
-        return `Missing: none of ${joined(f.wanted, 'or')} is in the installed updates.`
+        return `Missing: ${f.wanted.length > 1 ? `none of ${joined(f.wanted, 'or')} is` : `${f.wanted[0]} is not`} in the installed updates.`
       default:
-        return f.state === 'active' ? `${kb} installed and active.` : f.state === 'inactive' ? `${kb} installed but not active: Windows has not restarted since.` : `${kb} installed.`
+        return f.state === 'active' ? `${kb} installed and active.` : f.state === 'inactive' ? `${kb} installed but not active: Windows has not restarted since.` : f.state === 'order-unknown' ? `${kb} installed, before or after the last start: the package does not say.` : `${kb} installed.`
     }
   },
   boot: (b, restarted, day, time, released) =>
@@ -128,6 +129,7 @@ const en: Words = {
           ? 'Too many records to test them all: there may be more than shown.'
           : `The ${en.source[g.source]} shows only the moment of collection.`,
   noTrace: (checked, all) => (checked ? `None seen by ${checked} of ${all} tests` : 'Not checked: nothing to look in'),
+  noneIn: 'none seen in',
   notChecked: 'Not checked: the package has none of what this test reads',
   notCheckedList: (n) => `Not checked over time: only the ${n} processes running at collection were listed, and none matched`,
   leads: (n) => `${n} to read`,
@@ -140,7 +142,7 @@ const en: Words = {
       case 'read-leads':
         return 'Read the leads and set aside those that are normal here.'
       case 'install':
-        return `Install ${joined(s.kb, 'or')}, whichever applies, then restart.`
+        return `Install ${joined(s.kb, 'or')}${s.kb.length > 1 ? ', whichever applies' : ''}, then restart.`
       case 'no-fix':
         return 'Take the host off the network or replace it: no fix is published for its Windows version.'
       case 'restart':
@@ -238,13 +240,13 @@ const fr: Words = {
       case 'build-not-listed':
         return `Inconnu : le contrôle ne connaît pas de correctif pour ${os(f) || 'cette version'} (build ${f.build}).`
       case 'list-outdated':
-        return `Inconnu : ${joined(f.wanted, 'et')} n'apparaissent pas, mais une mise à jour plus récente peut contenir le correctif sous un autre numéro.`
+        return `Inconnu : ${joined(f.wanted, 'et')} ${f.wanted.length > 1 ? "n'apparaissent" : "n'apparaît"} pas, mais une mise à jour plus récente peut contenir le correctif sous un autre numéro.`
       case 'collected-before':
         return `Inconnu : le paquet date du ${day(f.collected!)}, avant la publication du correctif.`
       case 'not-listed':
-        return `Manquant : aucune mise à jour parmi ${joined(f.wanted, 'et')} n'est installée.`
+        return f.wanted.length > 1 ? `Manquant : aucune mise à jour parmi ${joined(f.wanted, 'et')} n'est installée.` : `Manquant : ${f.wanted[0]} n'est pas installée.`
       default:
-        return f.state === 'active' ? `${kb} installé et actif.` : f.state === 'inactive' ? `${kb} installé mais inactif : Windows n'a pas redémarré depuis.` : `${kb} installé.`
+        return f.state === 'active' ? `${kb} installé et actif.` : f.state === 'inactive' ? `${kb} installé mais inactif : Windows n'a pas redémarré depuis.` : f.state === 'order-unknown' ? `${kb} installé, avant ou après le dernier démarrage : le paquet ne le dit pas.` : `${kb} installé.`
     }
   },
   boot: (b, restarted, day, time, released) =>
@@ -262,6 +264,7 @@ const fr: Words = {
           ? "Trop d'enregistrements pour tous les tester : il peut y en avoir plus que ceux affichés."
           : `Une photo au moment de la collecte seulement (${fr.source[g.source]}).`,
   noTrace: (checked, all) => (checked ? `Rien vu par ${checked} tests sur ${all}` : 'Non vérifié : rien à examiner'),
+  noneIn: 'rien vu dans',
   notChecked: "Non vérifié : le paquet n'a rien de ce que ce test lit",
   notCheckedList: (n) => `Non vérifié dans la durée : seuls les ${n} processus en cours à la collecte étaient listés, aucun ne correspond`,
   leads: (n) => `${n} à lire`,
@@ -274,7 +277,7 @@ const fr: Words = {
       case 'read-leads':
         return 'Lire les indices et écarter ceux qui sont normaux ici.'
       case 'install':
-        return `Installer ${joined(s.kb, 'ou')} selon le cas, puis redémarrer.`
+        return `Installer ${joined(s.kb, 'ou')}${s.kb.length > 1 ? ' selon le cas' : ''}, puis redémarrer.`
       case 'no-fix':
         return "Isoler ou remplacer le serveur : aucun correctif n'est publié pour sa version de Windows."
       case 'restart':

@@ -199,7 +199,7 @@ function readExposure(check: HostCheck, facts: HostFacts): Exposure {
   if (tests.length) return { state: 'yes', reason: 'found', tests }
   const list = check.absentWhenRead ? sourcesOf(facts, check.absentWhenRead) : []
   if (!list.length || !list.some((s) => s.rows > 0)) return { state: 'unknown', reason: 'not-read', tests: [] }
-  // the newest package decides, and only a list read to its end shows that something is not in it
+  // only a list read to its end shows that something is not in it
   if (list.some((s) => s.partial)) return { state: 'unknown', reason: 'read-in-part', tests: [] }
   return { state: 'no', reason: 'absent', tests: [] }
 }

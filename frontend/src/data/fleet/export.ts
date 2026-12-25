@@ -24,7 +24,7 @@ const CSS = `*{box-sizing:border-box}body{font:14px/1.5 -apple-system,"Segoe UI"
 h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:32px 0 10px}h3{font-size:15px;margin:22px 0 6px}p{margin:4px 0}.muted{color:#5b6472}
 .counts{display:flex;flex-wrap:wrap;gap:8px 24px;margin:18px 0}.counts b{font-size:20px;margin-right:6px}
 table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{text-align:left;vertical-align:top;padding:7px 9px;border-bottom:1px solid #d8dde4;overflow-wrap:anywhere}th{background:#f3f5f7;font-weight:600}
-.v{font-weight:600;white-space:nowrap}td p{margin:0 0 3px}.host{page-break-inside:avoid;break-inside:avoid-page}
+.v{font-weight:600;white-space:nowrap}td p{margin:0 0 3px}h2,h3{break-after:avoid}.name{white-space:nowrap}
 .mono{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11.5px}ul{margin:4px 0;padding-left:20px}thead{display:table-header-group}tr{break-inside:avoid}
 @page{size:A4 landscape;margin:12mm}@media print{body{padding:0;max-width:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}}`
 
@@ -46,7 +46,7 @@ export function fleetHtml({ caseName, check, results, lang, branding, generatedA
   const rows = results
     .map((r) => {
       const c = cells(check, r, lang, f)
-      return `<tr><td><b>${h(r.name)}</b>${r.fix.os ? `<p class="muted">${h(r.fix.os.replace(/^Microsoft /, ''))}</p>` : ''}${r.named === 'file' ? `<p class="muted">${h(w.guessed)}</p>` : ''}</td><td class="v" style="color:${COLOR[r.verdict]}">${h(w.verdict[r.verdict])}</td><td>${paragraphs(c.exposure)}</td><td>${paragraphs(c.fix)}</td><td>${paragraphs(c.traces)}</td><td>${paragraphs(c.blind)}</td><td>${paragraphs(c.next)}</td></tr>`
+      return `<tr><td><b${r.named === 'file' ? '' : ' class="name"'}>${h(r.name)}</b>${r.fix.os ? `<p class="muted">${h(r.fix.os.replace(/^Microsoft /, ''))}</p>` : ''}${r.named === 'file' ? `<p class="muted">${h(w.guessed)}</p>` : ''}</td><td class="v" style="color:${COLOR[r.verdict]}">${h(w.verdict[r.verdict])}</td><td>${paragraphs(c.exposure)}</td><td>${paragraphs(c.fix)}</td><td>${paragraphs(c.traces)}</td><td>${paragraphs(c.blind)}</td><td>${paragraphs(c.next)}</td></tr>`
     })
     .join('')
   const cited = (list: Cite[], total: number) =>
@@ -70,7 +70,7 @@ export function fleetHtml({ caseName, check, results, lang, branding, generatedA
         else {
           const listed = t.read.find((x) => x.kind === 'process')
           parts.push(
-            `<p>${h(say(t.title, lang))}: <span class="muted">${h(t.state === 'none' ? t.read.map((x) => w.read(x, f.time, f.num)).join('; ') : listed ? w.notCheckedList(listed.rows) : w.notChecked)}</span></p>`,
+            `<p>${h(say(t.title, lang))}: <span class="muted">${h(t.state === 'none' ? `${w.noneIn} ` + t.read.map((x) => w.read(x, f.time, f.num)).join('; ') : listed ? w.notCheckedList(listed.rows) : w.notChecked)}</span></p>`,
           )
         }
       }
