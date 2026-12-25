@@ -294,6 +294,8 @@ export interface MailBody {
   bodyHtml: string | null
   headersText: string | null
   visibleText: string | null
+  /** the text of the attachments that hold some, as JSON [{name, text, cut?}]; absent when none does */
+  attachmentText?: string | null
 }
 
 export interface AttachmentRow extends AttachmentSummary {

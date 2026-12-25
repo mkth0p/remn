@@ -332,12 +332,26 @@ export function findPersonalData(m: MessageText): Found {
   for (const part of [`${m.subject}\n${m.body}`, ...m.attachments.map((a) => a.text ?? '')]) {
     const text = part.slice(0, MAX_TEXT)
     if (!text.trim()) continue
-    for (const f of FINDERS)
-      for (const hit of text.matchAll(f.re)) {
+    // what one finder took is blanked for the next: a piece of an IBAN can read as a telephone number
+    let left = text
+    for (const f of FINDERS) {
+      const taken: [number, number][] = []
+      for (const hit of left.matchAll(f.re)) {
         const at = hit.index
         const v = f.value(hit, () => fold(text.slice(Math.max(0, at - 60), at + hit[0].length + 30)))
-        if (v) add(f.id, v)
+        if (!v) continue
+        add(f.id, v)
+        taken.push([at, at + hit[0].length])
       }
+      if (!taken.length) continue
+      let kept = ''
+      let from = 0
+      for (const [a, b] of taken) {
+        kept += left.slice(from, a) + ' '.repeat(b - a)
+        from = b
+      }
+      left = kept + left.slice(from)
+    }
     const words = fold(text)
     for (const s of SUBJECTS) if (s.re.test(words)) add(s.id)
   }

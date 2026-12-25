@@ -20,6 +20,7 @@ const ids = (f: Found) => Object.keys(f).sort()
 const LABELLED: [string, CategoryId[]][] = [
   [`Merci de virer sur ${IBANS[0]} avant vendredi`, ['bank']],
   [`IBAN: ${IBANS[1]}`, ['bank']],
+  ['DE89 3704 0044 0532 0130 00', ['bank']],
   [`Please pay ${IBANS[2]} today`, ['bank']],
   [`Compte ${IBANS[3]}.`, ['bank']],
   ['RIB : 20041 01005 0500013M026 06', ['bank']],

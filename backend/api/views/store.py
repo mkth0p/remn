@@ -470,7 +470,7 @@ def export_rows(request: HttpRequest, key: str):
                 r["attachments"] = atts.get(mid, [])
                 r["urls"] = urls.get(mid, [])
                 b = bodies.get(mid) or {}
-                for k in ("bodyText", "bodyHtml", "headersText", "visibleText"):
+                for k in ("bodyText", "bodyHtml", "headersText", "visibleText", "attachmentText"):
                     if r.get(k) is None:
                         r[k] = b.get(k)
                 yield ndjson_line({"type": "mail", **_nest_mail(r)})

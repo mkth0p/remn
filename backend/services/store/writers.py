@@ -270,6 +270,7 @@ class MailWriter:
                     "bodyHtml": row.get("bodyHtml"),
                     "headersText": row.get("headersText"),
                     "visibleText": row.get("visibleText"),
+                    "attachmentText": row.get("attachmentText"),
                 }
             )
         for a in row.get("attachments") or []:

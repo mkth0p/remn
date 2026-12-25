@@ -75,7 +75,8 @@ export interface ExposedMessage {
 }
 
 export type Limit =
-  | { kind: 'throttled'; mailbox: string; from: number; to: number; attackerActive: boolean }
+  /** attackerPresent: they had come by then, and nothing says they had left; reads alone would leave no other trace */
+  | { kind: 'throttled'; mailbox: string; from: number; to: number; attackerPresent: boolean }
   | { kind: 'no-records'; mailbox: string; elsewhere: boolean; from: number | null; to: number | null }
   | { kind: 'starts-late'; mailbox: string; attacker: number; first: number }
   | { kind: 'ends-early'; mailbox: string; attacker: number; last: number }
@@ -110,7 +111,7 @@ const OPEN: ReadonlySet<Limit['kind']> = new Set<Limit['kind']>([
   'audit-changed',
   'rows-cut',
 ])
-export const isOpen = (l: Limit): boolean => OPEN.has(l.kind) && !(l.kind === 'throttled' && !l.attackerActive)
+export const isOpen = (l: Limit): boolean => OPEN.has(l.kind) && !(l.kind === 'throttled' && !l.attackerPresent)
 
 export type Answer = 'read' | 'possible' | 'unknown' | 'none-recorded'
 
@@ -371,7 +372,7 @@ export function buildExposure(x: ExposureInput): Exposure {
       if ((anyFirst! > first + HOUR && start > first + HOUR) || start > first + 24 * HOUR) limits.push({ kind: 'starts-late', mailbox, attacker: first, first: start })
       if ((anyLast! < last - HOUR && end < last - HOUR) || end < last - 24 * HOUR) limits.push({ kind: 'ends-early', mailbox, attacker: last, last: end })
     }
-    for (const p of throttledPeriods(all)) limits.push({ kind: 'throttled', mailbox, ...p, attackerActive: first != null && last != null ? first <= p.to && last >= p.from : true })
+    for (const p of throttledPeriods(all)) limits.push({ kind: 'throttled', mailbox, ...p, attackerPresent: (first == null || first <= p.to) && (attacker.to == null || attacker.to >= p.from) })
     const open = all.filter((a) => (isAccess(a) || a.kind === 'sent') && actorOf(a, attacker) === 'undecided')
     const nameless = open.filter((a) => !a.ip && !a.sessions.length)
     const undecided = open.filter((a) => a.ip || a.sessions.length)

@@ -19,12 +19,12 @@ export function htmlText(html: string): string {
 }
 
 /** The text the import kept of a message's attachments, by name (backend/services/analysis/attachments/text.py). */
-export function attachmentTexts(body: MailBody | null): { name: string; text: string }[] {
-  const v = (body as { attachmentText?: unknown } | null)?.attachmentText
-  if (typeof v !== 'string' || !v) return []
+export function attachmentTexts(body: MailBody | null): { name: string; text: string; cut: boolean }[] {
+  const v = body?.attachmentText
+  if (!v) return []
   try {
-    const list = JSON.parse(v) as { name?: unknown; text?: unknown }[]
-    return Array.isArray(list) ? list.filter((a) => a && typeof a.text === 'string').map((a) => ({ name: String(a.name ?? ''), text: a.text as string })) : []
+    const list = JSON.parse(v) as { name?: unknown; text?: unknown; cut?: unknown }[]
+    return Array.isArray(list) ? list.filter((a) => a && typeof a.text === 'string').map((a) => ({ name: String(a.name ?? ''), text: a.text as string, cut: a.cut === true })) : []
   } catch {
     return []
   }
@@ -39,14 +39,18 @@ export function scanMail(row: MailRow, body: MailBody | null): ScannedMessage['s
   const texts = attachmentTexts(body)
   const attachments = files.map((f) => {
     const i = texts.findIndex((t) => t.name === f.name)
-    return { name: f.name, text: i >= 0 ? texts.splice(i, 1)[0].text : null }
+    const t = i >= 0 ? texts.splice(i, 1)[0] : null
+    // a text cut at its limit is searched, and still counts as a file not read whole
+    return { name: f.name, text: t?.text ?? null, whole: !!t && !t.cut }
   })
+  // a message past the parser's attachment limit says how many it had
+  const total = Math.max(files.length, (row.attachmentCount ?? 0) - ((row.attachments ?? []).length - files.length))
   const people = [row.fromAddr, ...[...(row.to ?? []), ...(row.cc ?? []), ...(row.bcc ?? [])].map((a) => a.addr)]
   return {
     found: findPersonalData({ subject: row.subject ?? '', body: text, attachments }),
     correspondents: hashCorrespondents(people.filter(Boolean)),
-    attachments: Math.max(files.length, (row.attachmentCount ?? 0) - ((row.attachments ?? []).length - files.length)),
-    unread: Math.max(files.length, (row.attachmentCount ?? 0) - ((row.attachments ?? []).length - files.length)) - attachments.filter((a) => a.text != null).length,
+    attachments: total,
+    unread: total - attachments.filter((a) => a.whole).length,
   }
 }
 

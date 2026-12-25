@@ -726,6 +726,11 @@ def _message_ids(data: dict[str, Any], items: Iterable[Any]) -> None:
     messageId: it answers "which messages did the attacker read" against the mailbox itself.
     Beyond MAX_MESSAGE_IDS the list stops and data["InternetMessageId.total"] says how many
     there were."""
+    items = [it for it in items if isinstance(it, dict)]
+    missing = sum(1 for it in items if not it.get("InternetMessageId"))
+    if missing:
+        # an item without the id cannot be named: how many there were is said, not dropped
+        data["InternetMessageId.missing"] = missing
     ids = [str(it["InternetMessageId"]).strip() for it in items if isinstance(it, dict) and it.get("InternetMessageId")]
     ids = list(dict.fromkeys(i for i in ids if i))
     if not ids:

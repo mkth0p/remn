@@ -547,6 +547,7 @@ BODY_COLUMNS: list[tuple[str, tuple[str, Any]]] = [
     ("bodyHtml", _S),
     ("headersText", _S),
     ("visibleText", _S),
+    ("attachmentText", _S),
 ]
 IOC_COLUMNS: list[tuple[str, tuple[str, Any]]] = [
     ("kind", _S),
