@@ -369,7 +369,8 @@ def records_for_store(store: Any, limit: int = 200_000) -> tuple[list[Record], l
     from services.store.casestore import rows_to_dicts
 
     cols = ", ".join(f'"{c}"' for c in _RECORD_COLUMNS)
-    datas = ", ".join(f'json_extract_string(data, \'$."{k}"\') AS "d_{k}"' for k in _RECORD_DATA)
+    # every path in one call: the text is parsed once a row, not once a path
+    datas = "json_extract_string(data, [" + ", ".join(f"'$.\"{k}\"'" for k in _RECORD_DATA) + "]) AS named"
     # the host's domain rather than its name (host_domain's reading): a bare name is read against
     # it, and a case has few of them
     domain = (
@@ -377,14 +378,14 @@ def records_for_store(store: Any, limit: int = 200_000) -> tuple[list[Record], l
         "THEN trim(lower(substr(computer, strpos(computer, '.') + 1)), '.') END AS \"hostDomain\""
     )
     cur = store.cursor()
-    cur.execute(f"SELECT {cols}, {datas}, {domain}, count(*) AS n, min(id) AS first FROM events GROUP BY ALL ORDER BY n DESC LIMIT {limit + 1}")
+    cur.execute(f"SELECT {cols}, {datas}, {domain}, count(*) AS n, min(id) AS first FROM events GROUP BY ALL ORDER BY n DESC, first LIMIT {limit + 1}")
     rows = rows_to_dicts(cur)
     truncated = len(rows) > limit
     records: list[Record] = []
     pairs: set[tuple[str, str]] = set()
     for row in rows[:limit]:
         ev = {c: row.get(c) for c in _RECORD_COLUMNS}
-        ev["data"] = {k: row.get(f"d_{k}") for k in _RECORD_DATA if row.get(f"d_{k}") is not None}
+        ev["data"] = {k: v for k, v in zip(_RECORD_DATA, row.get("named") or []) if v is not None}
         ev["id"] = row.get("first")
         rec = event_record(ev)
         rec.weight = max(1, int(row.get("n") or 1))
