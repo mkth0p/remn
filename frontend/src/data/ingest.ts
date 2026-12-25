@@ -40,7 +40,7 @@ export function detectKind(file: File): 'evtx' | 'mail' | 'package' | 'unknown' 
   const n = file.name.toLowerCase()
   if (n.endsWith('.evtx')) return 'evtx'
   // Microsoft 365 audit / Entra sign-in exports ride the event pipeline (format sniffed server-side)
-  if (/\.(csv|tsv|json|jsonl|ndjson|pf|cab|reg|hiv|xml|txt|log)$/.test(n)) return 'package'
+  if (/\.(csv|tsv|json|jsonl|ndjson|pf|cab|reg|hiv|xml|txt|log|iso|img|udf|vhd|vhdx)$/.test(n)) return 'package'
   if (isArchive(file) && /evtx|winevt|eventlog|event[-_ ]?logs?|sysmon|security[-_ ]?log/i.test(n)) return 'evtx'
   if (/\.(eml|msg|mbox|mbx|pst|ost)$/.test(n)) return 'mail'
   return startsLikeMail.has(file) ? 'mail' : 'unknown'
