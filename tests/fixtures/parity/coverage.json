@@ -1050,6 +1050,23 @@
     ],
     "source": "SharePoint",
     "undated": 0
+   },
+   {
+    "category": "collection:web-access",
+    "count": 97,
+    "first": 1796904000000,
+    "host": null,
+    "last": 1796904039000,
+    "observed": null,
+    "runs": [
+     [
+      1796904000000,
+      1796904039000,
+      97
+     ]
+    ],
+    "source": "Web access log",
+    "undated": 0
    }
   ],
   "marks": [
