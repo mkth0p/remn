@@ -39,8 +39,8 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "forensic.settings")
 
 import make_m365  # noqa: E402
 import rule_samples as RS  # noqa: E402
-import web_requests  # noqa: E402
 import sequence_samples  # noqa: E402
+import web_requests  # noqa: E402
 from mail_calibration import examples, message  # noqa: E402
 
 from api.views.meta import load_rules  # noqa: E402
