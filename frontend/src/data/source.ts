@@ -58,7 +58,8 @@ export interface DataSource {
   readonly kind: 'browser' | 'server'
   // The read queries take a signal: aborting it stops the query (a browser-store scan ends in its
   // worker, a server request is cancelled) and rejects with an AbortError (queryClient.isAbort).
-  searchEvents(filter: Filter, limit: number, signal?: AbortSignal): Promise<SearchResult<EventRow>>
+  /** full: the rows with their data, which a server store leaves out of a list (a browser store always gives it) */
+  searchEvents(filter: Filter, limit: number, signal?: AbortSignal, full?: boolean): Promise<SearchResult<EventRow>>
   countEvents(filter: Filter, signal?: AbortSignal): Promise<number>
   aggregateEvents(filter: Filter, field: string, limit: number, signal?: AbortSignal): Promise<Aggregation>
   timelineEvents(filter: Filter, bucket: local.Bucket, signal?: AbortSignal): Promise<{ t: number; count: number }[]>
@@ -195,12 +196,12 @@ class ServerSource implements DataSource {
   private post<T>(path: string, body: unknown, signal?: AbortSignal) {
     return apiPost<T>(`/api/store/${this.key}/${path}`, body, signal)
   }
-  private async search<T>(source: 'events' | 'mails', filter: Filter, limit: number, signal?: AbortSignal): Promise<SearchResult<T>> {
-    const r = await this.post<{ rows: T[]; truncated: boolean }>('search', { source, filter, limit, sort: filter.sort, settings: this.settings }, signal)
+  private async search<T>(source: 'events' | 'mails', filter: Filter, limit: number, signal?: AbortSignal, full = false): Promise<SearchResult<T>> {
+    const r = await this.post<{ rows: T[]; truncated: boolean }>('search', { source, filter, limit, sort: filter.sort, settings: this.settings, ...(full ? { full } : {}) }, signal)
     return { rows: r.rows, truncated: r.truncated }
   }
-  searchEvents(filter: Filter, limit: number, signal?: AbortSignal) {
-    return this.search<EventRow>('events', filter, limit, signal)
+  searchEvents(filter: Filter, limit: number, signal?: AbortSignal, full = false) {
+    return this.search<EventRow>('events', filter, limit, signal, full)
   }
   async countEvents(filter: Filter, signal?: AbortSignal) {
     return (await this.post<{ count: number }>('count', { source: 'events', filter, settings: this.settings }, signal)).count
