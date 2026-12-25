@@ -28,6 +28,7 @@ from services import scopes
 from services.analysis import hayabusa
 from services.common import ndjson_line
 from services.ingest import isolation, staging
+from services.ingest.blocks import Columns
 from services.ingest.isolation import ParseStopped
 from services.ingest.pipeline import MailStats, detect_mail_format
 from services.parsers import evtx_parser, m365
@@ -294,6 +295,8 @@ def ingest(request: HttpRequest, key: str):
         parse_options = scope.options(
             ParseRequest(ctx=ctx, include_raw=include_raw, package_id=str(meta.get("sha256") or ""), filesystem=read_filesystem, dates=dates, options=options)
         )
+        # a long event log may come in blocks of rows, decoded on several processors
+        parse_options["blocks"] = kind in ("evtx", "package")
         try:
             ew = EventWriter(st, evidence_id, include_raw=include_raw, replaces=replaces) if "event" in scope.rows else None
             mw = MailWriter(st, evidence_id, keep_bodies=keep_bodies) if "mail" in scope.rows else None
@@ -303,8 +306,12 @@ def ingest(request: HttpRequest, key: str):
             )
             try:
                 for row in parse:
-                    (mw if ew is None or (mw is not None and row.get("type") == "mail") else ew).add(row)
-                    count += 1
+                    if isinstance(row, Columns):
+                        ew.add_block(row)
+                        count += row.n
+                    else:
+                        (mw if ew is None or (mw is not None and row.get("type") == "mail") else ew).add(row)
+                        count += 1
                     if time.time() - last > 0.5:
                         job.update(rows=count, format=parse.format, files=parse.entries())
                         job.check()

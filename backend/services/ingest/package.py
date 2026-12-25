@@ -20,6 +20,7 @@ from forensic.build import VERSION
 from services.analysis import hayabusa
 from services.analysis.attachments.magic import DANGEROUS_EXT, extension_of
 from services.ingest import staging
+from services.ingest.blocks import Block, Decoder
 from services.ingest.pipeline import (
     REST_OF_ARCHIVE,
     SNIFF_BYTES,
@@ -35,7 +36,7 @@ from services.ingest.pipeline import (
     open_tar,
 )
 from services.ingest.reconcile import reconcile
-from services.ingest.staging import size_text
+from services.ingest.staging import MEMBER_MAX, size_text
 from services.parsers import collection, evtx_parser, images, m365, native, systeminfo, triage, weblog
 from services.parsers.mail.common import ParseContext
 
@@ -74,8 +75,11 @@ BUDGET_SPENT = f"native decoding budget for this package is spent ({MAX_NATIVE_D
 # once (the member being read at each nesting level, an expanded 7z, a decoded cabinet, the
 # artifacts held back for group decoding) at most what the area had free when the parse began:
 # the fixed figures alone let one upload expand past a staging area of 4 GiB, or 1 GiB of RAM.
-MAX_MEMBER = 4 * 1024**3
-MAX_TOTAL = 16 * 1024**3
+MAX_MEMBER = MEMBER_MAX
+MAX_TOTAL = 256 * 1024**3
+# what any package may read in all, whatever the staging area's size; past it the total follows
+# the area, so that a small instance is not made to read what it could never hold
+MIN_TOTAL = 16 * 1024**3
 MAX_STRUCTURED = 64 * 1024**2
 # how long the listing of one small disk image may take, and the most files copied out of it to read
 MAX_IMAGE_SECONDS = 120.0
@@ -97,6 +101,7 @@ def request_budget(claim: bool = False) -> dict[str, Any]:
         "decodes": 0,
         "decodeSeconds": 0.0,
         "memberCap": min(MAX_MEMBER, capacity // 2),
+        "totalCap": min(MAX_TOTAL, max(MIN_TOTAL, 4 * capacity)),
         "heldCap": room,
         "held": 0,
         "claim": token,
@@ -197,7 +202,7 @@ class PackageSource:
         if "memberCap" not in self.budget:
             # set once per request and shared by every nesting level, like the other allowances
             fresh = request_budget()
-            self.budget.update(memberCap=fresh["memberCap"], heldCap=fresh["heldCap"], held=0)
+            self.budget.update(memberCap=fresh["memberCap"], totalCap=fresh["totalCap"], heldCap=fresh["heldCap"], held=0)
         self.depth = depth
         self.inherited_context = inherited_context or {}
         self.expectations = []
@@ -243,6 +248,8 @@ class PackageSource:
         self.not_scanned_bytes = 0
         self.findings: list[dict[str, Any]] = []
         self.engine_summaries: list[dict[str, Any]] = []
+        # decodes a long event log on several processors, when the caller takes blocks of rows
+        self.decoder: Decoder | None = None
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -274,7 +281,14 @@ class PackageSource:
 
     def _emit(self, entry: dict[str, Any], member_name: str, index: int, rows) -> Iterator[dict[str, Any]]:
         """Stamp provenance onto a member's rows and account for them against the package."""
-        for row_index, (kind, row) in enumerate(rows):
+        row_index = -1
+        for kind, row in rows:
+            if isinstance(row, Block):
+                self._stamp(row, entry, member_name, index, row_index + 1)
+                row_index += row.n
+                yield row
+                continue
+            row_index += 1
             if row.get("artifactType") == "collection-summary" and len(self.expectations) < MAX_EXPECTATIONS:
                 self.expectations.append(row["data"])
             row.update(type=kind, packageId=self.package_id, sourceFile=member_name, sourceSha256=entry["sha256"], memberIndex=index)
@@ -294,6 +308,20 @@ class PackageSource:
                 time_range["firstTs"] = ts if time_range["firstTs"] is None else min(ts, time_range["firstTs"])
                 time_range["lastTs"] = ts if time_range["lastTs"] is None else max(ts, time_range["lastTs"])
             yield row
+
+    def _stamp(self, block: Block, entry: dict[str, Any], member_name: str, index: int, start: int) -> None:
+        """What _emit writes on each row, on a block of an event log's rows."""
+        block.set.update(packageId=self.package_id, sourceFile=member_name, sourceSha256=entry["sha256"], memberIndex=index)
+        block.set.update(recordKind="event", parserVersion=f"remn/{VERSION}")
+        block.start = start
+        if self.context.get("host"):
+            block.fill["computer"] = self.context["host"]
+        entry["count"] += block.n
+        self.counts["events"] += block.n
+        time_range = self.ranges["eventRange"]
+        if block.first_ts is not None and block.last_ts is not None:
+            time_range["firstTs"] = block.first_ts if time_range["firstTs"] is None else min(block.first_ts, time_range["firstTs"])
+            time_range["lastTs"] = block.last_ts if time_range["lastTs"] is None else max(block.last_ts, time_range["lastTs"])
 
     def _decode_one(self, held: tuple[dict[str, Any], str, str, int], raw_records=None, failure: str | None = None) -> Iterator[dict[str, Any]]:
         """Turn one held-back artifact into rows, whether a group decoded it or it decoded alone."""
@@ -375,8 +403,8 @@ class PackageSource:
             if cap >= MAX_MEMBER:
                 return f"member exceeds {size_text(MAX_MEMBER)} limit"
             return f"member exceeds {size_text(cap)}, half the staging area, which is the most one member may take"
-        if self.budget["bytes"] + size > MAX_TOTAL:
-            return f"package exceeds {size_text(MAX_TOTAL)} expanded-byte limit"
+        if self.budget["bytes"] + size > self.budget["totalCap"]:
+            return f"package exceeds {size_text(self.budget['totalCap'])} expanded-byte limit"
         room = self.budget["heldCap"] - self.budget["held"] - besides
         if size > room:
             return f"the staging area has room for {size_text(max(0, room))} more while this package is read, and the member is {size_text(size)}"
@@ -406,8 +434,8 @@ class PackageSource:
                         reason = "unsafe member path"
                     elif not expansion.fits(size):
                         reason = f"{expansion.reason}; not expanded"
-                    elif self.budget["bytes"] + chosen + size > MAX_TOTAL:
-                        reason = f"package exceeds {size_text(MAX_TOTAL)} expanded-byte limit"
+                    elif self.budget["bytes"] + chosen + size > self.budget["totalCap"]:
+                        reason = f"package exceeds {size_text(self.budget['totalCap'])} expanded-byte limit"
                     else:
                         # the expanded members stay on disk while each is copied out to be read,
                         # so room is kept for the largest copy as well
@@ -851,7 +879,11 @@ class PackageSource:
                             self.bytes_read += len(chunk)
                             self.budget["bytes"] += len(chunk)
                             self.budget["held"] += len(chunk)
-                            if size > self.budget["memberCap"] or self.budget["bytes"] > MAX_TOTAL or self.budget["held"] > self.budget["heldCap"]:
+                            if (
+                                size > self.budget["memberCap"]
+                                or self.budget["bytes"] > self.budget["totalCap"]
+                                or self.budget["held"] > self.budget["heldCap"]
+                            ):
                                 raise ValueError("expanded-byte limit reached")
                             digest.update(chunk)
                             out.write(chunk)
@@ -884,8 +916,8 @@ class PackageSource:
                             decoded_size = os.path.getsize(decoded)
                             self.budget["bytes"] += decoded_size
                             self.budget["held"] += decoded_size
-                            if self.budget["bytes"] > MAX_TOTAL:
-                                raise ValueError(f"package exceeds {size_text(MAX_TOTAL)} expanded-byte limit")
+                            if self.budget["bytes"] > self.budget["totalCap"]:
+                                raise ValueError(f"package exceeds {size_text(self.budget['totalCap'])} expanded-byte limit")
                             if self.budget["held"] > self.budget["heldCap"]:
                                 raise ValueError(
                                     f"the cabinet expands to {size_text(decoded_size)}, more than the staging area has room for while this package is read"
@@ -984,7 +1016,9 @@ class PackageSource:
                 elif (
                     head.startswith(b"ElfFile\x00") or low.endswith(".evtx") or m365.detect_format(member.name, head) or evtx_parser.looks_like_event_xml(head)
                 ):
-                    source = EvtxSource(member.name, tmp_path, None, self.tmp_dir, self.include_raw, seen=self.seen_records, dates=self.dates)
+                    source = EvtxSource(
+                        member.name, tmp_path, None, self.tmp_dir, self.include_raw, seen=self.seen_records, dates=self.dates, decoder=self.decoder
+                    )
                     entry["format"] = source.format
                     rows = (("event", r) for r in source)
                 elif (

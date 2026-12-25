@@ -302,7 +302,7 @@ finishes.
   files on disk, the bytes unfinished uploads have announced and not yet sent, and the room set
   aside for the package parses running now; an upload and a parse are given room from this one
   count, one after the other, so two of them are never promised the same free space. One archive
-  member copied out for parsing may take at most half the budget, and never more than 4 GiB.
+  member copied out for parsing may take at most half the budget, and never more than 64 GiB.
 - **Private to the server account.** The staging directory is 0700 and each staged file 0600, so
   evidence in transit is not readable by other accounts on the host.
 - **A ceiling on what one parse holds.** A package parse holds artifacts back to decode them in
@@ -497,6 +497,13 @@ Starting the parse process adds about 0.1 s to every file, about 0.2 s for a mai
 package, whose parsers take longer to load. On an archive of 90,000 synthetic
 events the browser-store stream was 7% slower and the server-store ingest 25% shorter, because
 the parse and the writes to the store then run side by side on two cores.
+
+A parse of a long event log into a server store starts decoder processes of its own
+(`FORENSIC_PARSE_WORKERS`). They inherit what confines it: the account, the network namespace, an
+environment without the server's keys, and the processor-time limit, which each has to itself. The
+parse's memory limit is divided between them, 512 MiB each at the least, so with its decoders a
+parse may hold about twice its limit. They are stopped with it. The server checks every block of
+rows it is sent, as it checks every row: a block of the wrong shape ends the parse with an error.
 
 `FORENSIC_PARSE_ISOLATION=0` parses inside the server process, as before. It is for debugging a
 parser, and it gives up everything above: the parser then runs with the token, the keys and every

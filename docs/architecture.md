@@ -157,6 +157,14 @@ process, the tables its rows go to and what it can never show (`scopes/base.py`)
 its folder and one line in `scopes/__init__.py`; `tests/backend/test_scopes.py` does it with a
 stub. `GET /api/meta` lists them.
 
+**Decoders of a long event log.** An event log of 32 MiB or more read into a server store is
+shared between processes the parse process starts (`FORENSIC_PARSE_WORKERS`: by default one fewer
+than the processors, eight at most). An `.evtx` file is a run of 64 KiB chunks that each stand
+alone, so each decoder reads its part of them; what depends on the file's order (record
+numbering, what a process's creation tells of its later records) is worked out by the parse
+process, in order. Rows then travel and are written by column. The rows, indicators and
+statistics are those one process gives (`backend/services/ingest/blocks.py`).
+
 **Job slots.** Server-store ingests, rule runs and rescores are jobs: a thread of the server
 process each, at most two running at once, the others queued. The parse a job starts is a parse
 process like any other, so a job's parse and its writes to the store run on two cores. Jobs are

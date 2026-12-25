@@ -2879,17 +2879,16 @@ def _sql_str(s: str) -> str:
     return "'" + s.replace("'", "''") + "'"
 
 
-def _nearest_first(table: str, col: str, where: str, first: str = "") -> str:
-    """SELECT a table's rows matching `where`, those `first` ranks 0 before the others, then the
-    nearest a flag's time before the farther: the flags' times are the first parameter, a list.
-    Each row finds the flag before it and the flag after it by an ASOF join, so the order costs
-    a sort, not a comparison with every flag."""
-    c = f'r."{col}"'
+def _nearest_first(table: str, col: str, where: str, first: str = "0") -> str:
+    """SELECT the ids of a table's rows matching `where`, those `first` ranks 0 before the others,
+    then the nearest a flag's time before the farther: the flags' times are the first parameter, a
+    list. Each row finds the flag before it and the flag after it by an ASOF join, so the order costs
+    a sort, not a comparison with every flag. Only the ids are read and sorted: whole rows held until
+    the sort ends do not fit the store's memory on a large case."""
     return (
-        f"WITH flag_times AS (SELECT DISTINCT unnest(?::BIGINT[]) AS t) SELECT r.* FROM {table} r "
-        f"ASOF LEFT JOIN flag_times fb ON {c} >= fb.t ASOF LEFT JOIN flag_times fa ON {c} <= fa.t "
-        f"WHERE {where} ORDER BY {first + ', ' if first else ''}"
-        f"least(coalesce({c} - fb.t, {2**62}), coalesce(fa.t - {c}, {2**62})), {c}, r.id"
+        f'WITH flag_times AS (SELECT DISTINCT unnest(?::BIGINT[]) AS t), found AS (SELECT id, "{col}" AS at, {first} AS rank FROM {table} WHERE {where}) '
+        "SELECT r.id FROM found r ASOF LEFT JOIN flag_times fb ON r.at >= fb.t ASOF LEFT JOIN flag_times fa ON r.at <= fa.t "
+        f"ORDER BY r.rank, least(coalesce(r.at - fb.t, {2**62}), coalesce(fa.t - r.at, {2**62})), r.at, r.id"
     )
 
 
@@ -2929,19 +2928,35 @@ def stories_for_store(store: Any, settings: dict[str, Any] | None, findings: lis
     ev_ids, ml_ids = flagged_refs(findings)
     cur = store.cursor()
     truncated: dict[str, int] = {}
-
-    def fetch(sql: str, params: list[Any], cap: int, name: str) -> list[dict[str, Any]]:
-        cur.execute(f"{sql} LIMIT {cap + 1}", params)
-        rows = rows_to_dicts(cur)
-        if len(rows) > cap:
-            truncated[name] = 1
-        return rows[:cap]
-
     events: dict[int, dict[str, Any]] = {}
-    for i in range(0, min(len(ev_ids), EVENT_CAP), 5_000):
-        chunk = ev_ids[i : i + 5_000]
-        for r in fetch(f"SELECT * FROM events WHERE id IN ({', '.join('?' for _ in chunk)})", chunk, 5_000, "flagged"):
-            events[r["id"]] = r
+
+    def add(ids: Iterable[int]) -> None:
+        """Read the events of these ids that are not read yet, in this order."""
+        new = [i for i in dict.fromkeys(ids) if i not in events]
+        for at in range(0, len(new), 10_000):
+            part = new[at : at + 10_000]
+            cur.execute("SELECT * FROM events WHERE id IN (SELECT unnest(?::BIGINT[]))", [part])
+            rows = {r["id"]: r for r in rows_to_dicts(cur)}
+            for i in part:
+                r = rows.get(i)
+                if r is None:
+                    continue
+                if isinstance(r.get("data"), str):
+                    try:
+                        r["data"] = _json.loads(r["data"])
+                    except ValueError:
+                        pass
+                events[i] = r
+
+    def select(sql: str, params: list[Any], cap: int, name: str) -> list[int]:
+        """The ids a query gives, up to a cap."""
+        cur.execute(f"{sql} LIMIT {cap + 1}", params)
+        ids = [i for (i,) in cur.fetchall()]
+        if len(ids) > cap:
+            truncated[name] = 1
+        return ids[:cap]
+
+    add(ev_ids[:EVENT_CAP])
     if len(ev_ids) > EVENT_CAP:
         truncated["flagged"] = 1
     mails = {}
@@ -2958,12 +2973,6 @@ def stories_for_store(store: Any, settings: dict[str, Any] | None, findings: lis
     )["rows"]
     for m in seeds:
         mails.setdefault(m["id"], m)
-    for r in events.values():
-        if isinstance(r.get("data"), str):
-            try:
-                r["data"] = _json.loads(r["data"])
-            except ValueError:
-                pass
     keys = selection_keys(events.values(), mails.values(), findings, settings)
     for name in keys["cut"]:
         truncated[name] = 1
@@ -3002,48 +3011,26 @@ def stories_for_store(store: Any, settings: dict[str, Any] | None, findings: lis
         )
         for cond, params, name in picks:
             cap = DNS_CAP if name == "dns" else EVENT_CAP
-            for r in fetch(_nearest_first("events", "ts", f"({when}) AND ({cond})", weighty), [flag_times, *wparams, *params], cap, name):
-                if r["id"] not in events:
-                    if isinstance(r.get("data"), str):
-                        try:
-                            r["data"] = _json.loads(r["data"])
-                        except ValueError:
-                            pass
-                    events[r["id"]] = r
+            add(select(_nearest_first("events", "ts", f"({when}) AND ({cond})", weighty), [flag_times, *wparams, *params], cap, name))
         # the DHCP server's leases: they have no time, so they are read whatever the windows
-        for r in fetch('SELECT * FROM events WHERE "artifactType" = \'dhcp\' AND "ipAddress" IS NOT NULL ORDER BY id', [], DHCP_CAP, "dhcp"):
-            if r["id"] not in events:
-                if isinstance(r.get("data"), str):
-                    try:
-                        r["data"] = _json.loads(r["data"])
-                    except ValueError:
-                        pass
-                events[r["id"]] = r
+        add(select('SELECT id FROM events WHERE "artifactType" = \'dhcp\' AND "ipAddress" IS NOT NULL ORDER BY id', [], DHCP_CAP, "dhcp"))
         # the domain controllers' Kerberos and NTLM records of the flagged people and hosts, by what
         # the rows read so far name: those naming an account or a host first, then the nearest a flag
         dc_where, dc_params, dc_first, dc_first_params = _dc_where(dc_selection_keys(events.values(), keys))
         if dc_where:
             sql = _nearest_first("events", "ts", f"({when}) AND ({dc_where})", dc_first)
-            for r in fetch(sql, [flag_times, *wparams, *dc_params, *dc_first_params], DC_CAP, "dc"):
-                if r["id"] not in events:
-                    if isinstance(r.get("data"), str):
-                        try:
-                            r["data"] = _json.loads(r["data"])
-                        except ValueError:
-                            pass
-                    events[r["id"]] = r
+            add(select(sql, [flag_times, *dc_first_params, *wparams, *dc_params], DC_CAP, "dc"))
         # replies: mails the flagged people sent in the windows
         mph = ", ".join("?" for _ in names)
         sender = _IDENT_SQL.format(col='"fromAddr"')
-        cur.execute(
-            _nearest_first("mails", "date", f"({when.replace('ts BETWEEN', 'date BETWEEN')}) AND {sender} IN ({mph})") + f" LIMIT {MAIL_CAP + 1}",
-            [flag_times, *wparams, *names],
-        )
-        replies = Q._parse_json_cols(rows_to_dicts(cur), "mails") if hasattr(Q, "_parse_json_cols") else rows_to_dicts(cur)
-        if len(replies) > MAIL_CAP:
-            truncated["replies"] = 1
-        for m in replies[:MAIL_CAP]:
-            mails.setdefault(m["id"], m)
+        near = _nearest_first("mails", "date", f"({when.replace('ts BETWEEN', 'date BETWEEN')}) AND {sender} IN ({mph})")
+        wanted = [i for i in select(near, [flag_times, *wparams, *names], MAIL_CAP, "replies") if i not in mails]
+        if wanted:
+            cur.execute("SELECT * FROM mails WHERE id IN (SELECT unnest(?::BIGINT[]))", [wanted])
+            found = {m["id"]: m for m in Q._parse_json_cols(rows_to_dicts(cur), "mails")}
+            for i in wanted:
+                if i in found:
+                    mails[i] = found[i]
     # who is who is read on the whole case: a bare name is judged against every account of that name,
     # and a SID in a script block's header joins its account whatever logon stated the two together
     records, pairs, istats = records_for_store(store)

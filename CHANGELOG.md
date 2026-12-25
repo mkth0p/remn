@@ -123,6 +123,14 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   IIS and ASP.NET flaws of December 2026. The host name, the last start and the installed updates
   that `systeminfo` printed in a package are now read, and the package's rows carry that host name.
   See docs/fleet.md.
+- A server case of ten million events and more can be worked on. A long event log is decoded by
+  several processes and written by column (`FORENSIC_PARSE_WORKERS`), the rules that read the same
+  events share one scan, a pivot reads the case once instead of once a field, and a story build
+  chooses its records by id before reading them: on a case of a million events it used to run out
+  of the store's memory and give no story. An archive member may pass 4 GiB, and a package
+  16 GiB, where the staging area has the room. Rows, findings and stories are those given before;
+  accounts seen equally often now always come in the same order. `samples/synthetic/make_scale.py`
+  generates cases of that size.
 - Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
   the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their
   header and read in the event-log import, alone or in an archive or a package. Process

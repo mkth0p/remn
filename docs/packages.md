@@ -366,8 +366,9 @@ verdicts, and have the same tested behavior in the browser and SQL engines.
 
 ## Limits and synthetic verification
 
-Packages allow 20,000 archive entries and 16 GiB read out of their archives in all. One member
-may be at most 4 GiB and at most half what the staging area may hold (see
+Packages allow 20,000 archive entries. What is read out of their archives in all is at most four
+times what the staging area may hold, never less than 16 GiB and never more than 256 GiB. One
+member may be at most 64 GiB and at most half what the staging area may hold (see
 [security](security.md)). What a package holds in the staging area at once, the member being read
 at each nesting level, an expanded 7z, a decoded cabinet and the artifacts held back below, is
 at most the room set aside for the parse when it began: what the area had free that no unfinished

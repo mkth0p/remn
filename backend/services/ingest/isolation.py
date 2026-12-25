@@ -42,6 +42,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
 from services.common import AnalystMessage, json_default
+from services.ingest.blocks import Block, BlockError, Columns, Decoder, default_workers, read_block, worker_command
 from services.ingest.pipeline import DeadlineExceeded
 
 log = logging.getLogger(__name__)
@@ -77,6 +78,7 @@ CHILD_SETTINGS = (
     "LOGGING",
     "TIME_ZONE",
     "USE_TZ",
+    "FORENSIC_PARSE_WORKERS",
 )
 # the environment a child starts with: what an interpreter needs to start and to tell the time.
 # The server's own variables, its token and keys among them, are not passed on.
@@ -209,6 +211,8 @@ class _Work:
         self.deadline = deadline
         self.run_engine = run_engine
         self.findings = []
+        # decodes long event logs on several processors, for a caller that takes blocks of rows
+        self.decoder: Decoder | None = spec.get("decoder")
 
     def __iter__(self) -> Iterator[dict[str, Any]]:
         raise NotImplementedError
@@ -243,6 +247,7 @@ class _EvtxWork(_Work):
             max_member=int(o.get("max_member") or MAX_MEMBER_BYTES),
             deadline=deadline,
             dates=m365.date_setting(o.get("dates")),
+            decoder=self.decoder,
         )
         self.format = self.source.format
         self.summaries: list[dict[str, Any]] = []
@@ -318,6 +323,7 @@ class _PackageWork(_Work):
         self.package.filesystem = bool(o.get("filesystem"))
         self.package.dates = m365.date_setting(o.get("dates"))
         self.package.run_engine = run_engine
+        self.package.decoder = self.decoder
         self.findings = self.package.findings
         self.format = self.package.format
         self._rows: Iterator[dict[str, Any]] | None = None
@@ -548,7 +554,7 @@ class IsolatedParse:
         self._queue: queue.Queue[Any] = queue.Queue()
         self._inflight = 0
         self._room = threading.Condition()
-        self._watched = self._touched = time.monotonic()
+        self._watched = self._watched_decoders = self._touched = time.monotonic()
         self._killed: Callable[[], BaseException] | None = None
         self._drain_until = 0.0
         self._proc: subprocess.Popen[bytes] | None = None
@@ -713,6 +719,15 @@ class IsolatedParse:
                     lambda: self._stopped(f"the parse process reached its {self._memory // 1024**2:,} MiB memory limit (FORENSIC_PARSE_MAX_MB) and was stopped")
                 )
                 return
+        if self._memory and self._lockdown.get("memory") != "kernel" and self._monitor is not None and now - self._watched_decoders >= 1:
+            # the decoders it started: each is held to the same limit, looked at less often
+            self._watched_decoders = now
+            with contextlib.suppress(psutil.Error):
+                if any(_memory_used(p.memory_info()) > self._memory for p in self._monitor.children(recursive=True)):
+                    self._kill_for(
+                        lambda: self._stopped(f"a decoder reached the {self._memory // 1024**2:,} MiB memory limit (FORENSIC_PARSE_MAX_MB) and was stopped")
+                    )
+                    return
         if now - self._touched >= 60:
             # the sweep goes by age: a parse that runs for hours keeps its folder
             self._touched = now
@@ -754,7 +769,7 @@ class IsolatedParse:
         _ = self.format
         return dict(self._lockdown)
 
-    def __iter__(self) -> Iterator[dict[str, Any]]:
+    def __iter__(self) -> Iterator[dict[str, Any] | Columns]:
         try:
             _ = self.format
             if self._failure is not None:
@@ -774,6 +789,16 @@ class IsolatedParse:
                     for row in rows:
                         self.rows += 1
                         yield row
+                elif kind == "block" and self._spec["options"].get("blocks"):
+                    try:
+                        block = read_block(message)
+                    except (BlockError, ValueError, TypeError) as exc:
+                        self._kill()
+                        raise self._stopped("the parse process sent output that is not a record and was stopped") from exc
+                    named = block.columns.get("sourceFile") or [None]
+                    self._member = str(named[-1] or self._member)[:512]
+                    self.rows += block.n
+                    yield block
                 elif kind == "state":
                     self._take_state(message.get("state"))
                 elif kind == "engine":
@@ -1018,6 +1043,13 @@ class _Channel:
             self._out.write(data + b"\n")
             self._out.flush()
 
+    def block(self, data: bytes) -> None:
+        """A block of rows, already encoded, after the rows before it."""
+        with self._lock:
+            self._flush()
+            self._out.write(data + b"\n")
+            self._out.flush()
+
     def tick(self) -> None:
         with self._lock:
             if self._rows and time.monotonic() - self._since >= BATCH_S:
@@ -1173,15 +1205,26 @@ def child_main(kinds: dict[str, type[_Work]] | None = None) -> None:
     work: _Work | None = None
     rows: Iterator[dict[str, Any]] | None = None
     stop: dict[str, Any] | None = None
+    decoder: Decoder | None = None
     hello = False
     try:
+        if (job.get("options") or {}).get("blocks"):
+            decoder = job["decoder"] = Decoder(
+                int(settings.FORENSIC_PARSE_WORKERS) or default_workers(),
+                worker_command(_BOOT, BACKEND_DIR),
+                int((job.get("limits") or {}).get("memory") or 0),
+                lambda: inbox.stopping.is_set() or (deadline is not None and time.monotonic() > deadline),
+            )
         work = (kinds[job["kind"]] if kinds else work_for(job["kind"]))(job, deadline, _remote_engine(channel, inbox))
         channel.send({"t": "hello", "format": work.format, "lockdown": report})
         hello = True
         entries, noted, cost = 0, time.monotonic(), 0.0
         rows = iter(work)
         for row in rows:
-            channel.row(row)
+            if isinstance(row, Block):
+                channel.block(row.encode())
+            else:
+                channel.row(row)
             if inbox.stopping.is_set():
                 raise _StopRequested()
             if deadline is not None and time.monotonic() > deadline:
@@ -1193,6 +1236,8 @@ def child_main(kinds: dict[str, type[_Work]] | None = None) -> None:
                 channel.send({"t": "state", "state": work.state()})
                 noted = time.monotonic()
                 cost = noted - now
+        if decoder is not None and decoder.stopped:
+            raise _StopRequested() if inbox.stopping.is_set() else DeadlineExceeded()
     except _StopRequested:
         stop = {"kind": "stopped"}
     except DeadlineExceeded:
@@ -1220,6 +1265,8 @@ def child_main(kinds: dict[str, type[_Work]] | None = None) -> None:
         channel.send({"t": "hello", "format": work.format if work is not None else "unknown", "lockdown": report})
     channel.send({"t": "end", "state": state, "stop": stop})
     out.flush()
+    if decoder is not None:
+        decoder.close()
     os._exit(0)
 
 
