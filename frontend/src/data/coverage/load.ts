@@ -20,6 +20,15 @@ export async function savePeriod(caseId: number, period: { from: number; to: num
   else await getDb().kv.delete(periodKey(caseId))
 }
 
+/** "2026-04-02 08:15" or "2026-04-02", read as UTC. */
+export function readUtc(v: string): number | null {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::(\d{2}))?)?Z?$/.exec(v.trim())
+  if (!m) return null
+  const ms = Date.parse(`${m[1]}T${m[2] ?? '00:00'}:${m[3] ?? '00'}Z`)
+  // a day past the end of its month rolls over instead of failing
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== m[1] ? null : ms
+}
+
 /** What says a host serves web pages, whether or not its web logs were collected. */
 const WEB_SIGNS: Condition[] = [
   { field: 'provider', op: 'in', value: ['Microsoft-Windows-WAS', 'Microsoft-Windows-IIS-W3SVC', 'Microsoft-Windows-IIS-W3SVC-WP', 'W3SVC', 'WAS', 'IIS Express', 'Apache Service'] },

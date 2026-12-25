@@ -13,6 +13,8 @@ import { defang, escapeHtml, isPublicIp, renderMarkdown } from '../util/format'
 import { userKey } from './findingPriority'
 import { hostKey } from './stories'
 import type { FacetItem } from './source'
+import type { CoverageMap } from './coverage/analyse'
+import { coverageText } from './coverage/text'
 import type { GapStatement } from './evidenceGaps'
 import { isLead, type MeasureReading } from './ruleMeasures'
 import { CHECKED_ROWS, type ClaimCheck, type ReportClaims, type TextStatus } from './claims'
@@ -87,6 +89,8 @@ export interface ReportData {
   ai?: AiUsage
   /** what the evidence cannot show (data/evidenceGaps.ts), printed first under "Where it stops" */
   gaps?: GapStatement[]
+  /** what the evidence covers, host by host (data/coverage): its own section, and its limits under "Where it stops" */
+  coverage?: CoverageMap
   /** each rule's measure (data/ruleMeasures.ts): a finding of a rule never seen to detect what it looks for is marked a lead */
   measures?: Record<string, MeasureReading>
   /** what the rules were measured on, in a sentence */
@@ -1514,6 +1518,20 @@ export function producedLines(d: ReportData, v: Verdict, t: ReportText = EN): st
   ]
 }
 
+/** gaps the coverage map says better, with the reason: not printed twice */
+const COVERED_GAPS = new Set<string>(['log-starts-late', 'signins-start-late'])
+const MAX_COVERAGE_LIMITS = 14
+
+/** The limits of the coverage map, worst first; the page lists the rest. */
+function coverageLimits(map: CoverageMap, language: ReportSettings['language']): string[] {
+  const c = coverageText(language)
+  const left = map.limits.length - MAX_COVERAGE_LIMITS
+  return [...map.limits.slice(0, MAX_COVERAGE_LIMITS).map((l) => c.limit(l.say)), ...(left > 0 ? [c.more(left)] : [])]
+}
+
+/** The coverage section's content, when the case has a host or a tenant to say it of. */
+export const coverageSection = (d: ReportData) => (d.coverage && (d.coverage.hosts.length || d.coverage.tenant) ? coverageText(d.settings.language).report(d.coverage) : null)
+
 /**
  * Where the analysis stops, one plain sentence each: what is open before the report is final, what
  * the evidence cannot show, what does not hold against its rows, the leads, the cuts and the files
@@ -1543,7 +1561,8 @@ export function limitLines(d: ReportData, conf: Confidence, t: ReportText = EN):
     ...(issue?.status === 'draft' ? [w.draft(issue.open.map((c) => `${c.label.toLowerCase()} (${c.detail})`).join('; '))] : []),
     ...(issue?.waived ?? []).map((x) => w.waived(x.label.toLowerCase(), x.reason)),
     ...clientLimits(d, computeVerdict(d, t), t),
-    ...(d.gaps ?? []).map((g) => t.gap(g.say)),
+    ...(d.coverage ? coverageLimits(d.coverage, d.settings.language) : []),
+    ...(d.gaps ?? []).filter((g) => !d.coverage || !COVERED_GAPS.has(g.say.kind)).map((g) => t.gap(g.say)),
     ...(d.questions?.counts.open ? [w.questionsOpen(d.questions.counts.open, d.questions.uncovered)] : []),
     ...(d.questions?.counts.cannot ? [w.questionsCannot(d.questions.counts.cannot)] : []),
     ...claimLimits.slice(0, 12),
@@ -1995,6 +2014,24 @@ export function buildReportHtml(d: ReportData): string {
           : ''),
     })
   }
+  const covered = coverageSection(d)
+  if (covered)
+    sections.push({
+      id: 'coverage',
+      title: t.section.coverage,
+      count: covered.rows.length,
+      body:
+        `<p class="intro">${h(covered.intro)}</p>${table(
+          covered.head,
+          covered.rows.map((r) => r.map(h)),
+        )}${covered.left ? `<div class="cap">${h(covered.left)}</div>` : ''}` +
+        (covered.collect.length
+          ? `<h4 class="facet">${h(covered.collectTitle)}</h4>${table(
+              covered.collectHead,
+              covered.collect.map((r) => r.map(h)),
+            )}${covered.collectLeft ? `<div class="cap">${h(covered.collectLeft)}</div>` : ''}`
+          : ''),
+    })
   const relationships = (d.relationships ?? []).filter((r) => r.status === 'accepted' && r.includeInReport)
   if (relationships.length)
     sections.push({

@@ -4,7 +4,7 @@
  */
 import { fmtNum, fmtUtc } from '../../util/format'
 import type { ReportLanguage } from '../reportText'
-import type { CollectItem, LimitSay, Missing, Names, Period } from './analyse'
+import type { AspectState, CollectItem, CoverageMap, LimitSay, Missing, Names, Period } from './analyse'
 import { ASPECT, SOURCE, type Words } from './registry'
 
 const day = (ms: number) => fmtUtc(ms).slice(0, 10)
@@ -19,7 +19,29 @@ interface Language {
   limit: (l: LimitSay) => string
   collect: (c: CollectItem) => { what: string; why: string; when: string }
   period: (p: Period | null) => string
+  /** the limits a report leaves on the page */
+  more: (n: number) => string
+  /** what a cell of the map says: whether the thing was recorded, and from or until when if not for the whole period */
+  cell: (a: AspectState) => { word: string; note: string; why: string }
+  /** the report's section */
+  report: (m: CoverageMap) => ReportCoverage
 }
+
+/** The coverage as the report prints it, in HTML and in Word. */
+export interface ReportCoverage {
+  intro: string
+  head: string[]
+  /** one row per host, then the tenant */
+  rows: string[][]
+  left: string
+  collectTitle: string
+  collectHead: string[]
+  collect: string[][]
+  collectLeft: string
+}
+/** what the report prints at most: the page has the rest */
+const REPORT_HOSTS = 25
+const REPORT_COLLECT = 10
 
 const join = (xs: string[], last: string) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} ${last} ${xs[xs.length - 1]}`)
 const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
@@ -247,7 +269,77 @@ function build(lang: 'en' | 'fr'): Language {
     return { what, why, when }
   }
 
+  const period = (p: Period | null): string =>
+    !p
+      ? fr
+        ? "Aucune période n'est fixée et aucun constat n'est daté : la carte montre tout ce que les preuves couvrent."
+        : 'No period is set and no finding has a time: the map shows all the evidence covers.'
+      : fr
+        ? `Période examinée : du ${fmtUtc(p.from)} au ${fmtUtc(p.to)}, ${p.by === 'analyst' ? "fixée par l'analyste" : 'du premier au dernier constat de gravité moyenne ou plus'}.`
+        : `Period examined: ${fmtUtc(p.from)} to ${fmtUtc(p.to)}, ${p.by === 'analyst' ? 'set by the analyst' : 'from the first to the last finding of medium severity or more'}.`
+
+  const cell = (a: AspectState) => {
+    const word =
+      a.level === 'na'
+        ? fr
+          ? 'sans objet'
+          : 'not asked'
+        : a.level === 'full'
+          ? fr
+            ? 'enregistré'
+            : 'recorded'
+          : a.level === 'part'
+            ? fr
+              ? 'en partie'
+              : 'in part'
+            : fr
+              ? 'non enregistré'
+              : 'not recorded'
+    const cuts: string[] = []
+    if (a.late && a.first != null) cuts.push(fr ? `depuis le ${fmtUtc(a.first)}` : `from ${fmtUtc(a.first)}`)
+    if (a.early && a.last != null) cuts.push(fr ? `jusqu'au ${fmtUtc(a.last)}` : `until ${fmtUtc(a.last)}`)
+    const from = a.by.length ? (fr ? `D'après : ${list(a.by.map(source))}.` : `From: ${list(a.by.map(source))}.`) : ''
+    const lack = a.missing.length ? `${upper(missing(a.missing))}.` : ''
+    return { word, note: cuts.join(', '), why: [from, lack].filter(Boolean).join(' ') }
+  }
+
+  const report = (m: CoverageMap): ReportCoverage => {
+    const row = (name: string, aspects: AspectState[], held: { first: number | null; last: number | null }[]) => {
+      const of = (level: AspectState['level']) =>
+        upper(
+          aspects
+            .filter((a) => a.level === level)
+            .map((a) => {
+              const { note } = cell(a)
+              return words(ASPECT.get(a.aspect)!.label) + (note ? ` (${note})` : '')
+            })
+            .join('; '),
+        ) || '–'
+      const dated = held.filter((h) => h.first != null && h.last != null)
+      const span = dated.length ? `${fmtUtc(Math.min(...dated.map((h) => h.first!)))} – ${fmtUtc(Math.max(...dated.map((h) => h.last!)))}` : '–'
+      return [name, span, of('full'), of('part'), of('none')]
+    }
+    const left = m.hosts.length - REPORT_HOSTS
+    const more = m.collect.length - REPORT_COLLECT
+    return {
+      intro: `${fr ? "Ce que les preuves du dossier permettent d'établir, par machine et pour Microsoft 365. Ce qui n'a pas été enregistré ne peut être ni constaté ni exclu." : 'What the evidence of the case can establish, for each host and for Microsoft 365. What was not recorded can be neither found nor ruled out.'} ${period(m.period)}`,
+      head: fr ? ['Machine', 'Période couverte (UTC)', 'Enregistré', 'En partie', 'Non enregistré'] : ['Host', 'Period covered (UTC)', 'Recorded', 'In part', 'Not recorded'],
+      rows: [...m.hosts.slice(0, REPORT_HOSTS).map((h) => row(h.name, h.aspects, h.held)), ...(m.tenant ? [row('Microsoft 365', m.tenant.aspects, m.tenant.held)] : [])],
+      left: left > 0 ? (fr ? `${num(left)} autre${s(left)} machine${s(left)} dans la page Coverage du dossier.` : `${num(left)} more host${s(left)} on the case's Coverage page.`) : '',
+      collectTitle: fr ? 'À collecter ou à activer ensuite' : 'To collect or turn on next',
+      collectHead: fr ? ['Quoi et où', 'Pourquoi', 'Délai'] : ['What and where', 'Why', 'Time limit'],
+      collect: m.collect.slice(0, REPORT_COLLECT).map((c) => {
+        const x = collect(c)
+        return [x.what, x.why, x.when || '–']
+      }),
+      collectLeft: more > 0 ? (fr ? `${num(more)} autre${s(more)} dans la page Coverage du dossier.` : `${num(more)} more on the case's Coverage page.`) : '',
+    }
+  }
+
   return {
+    cell,
+    report,
+    more: (n) => (fr ? `${num(n)} autre${s(n)} limite${s(n)} dans la page Coverage du dossier.` : `${num(n)} more limit${s(n)} on the case's Coverage page.`),
     words,
     list,
     or,
@@ -256,14 +348,7 @@ function build(lang: 'en' | 'fr'): Language {
     missing,
     limit,
     collect,
-    period: (p) =>
-      !p
-        ? fr
-          ? "Aucune période n'est fixée et aucun constat n'est daté : la carte montre tout ce que les preuves couvrent."
-          : 'No period is set and no finding has a time: the map shows all the evidence covers.'
-        : fr
-          ? `Période examinée : du ${fmtUtc(p.from)} au ${fmtUtc(p.to)}, ${p.by === 'analyst' ? "fixée par l'analyste" : 'du premier au dernier constat de gravité moyenne ou plus'}.`
-          : `Period examined: ${fmtUtc(p.from)} to ${fmtUtc(p.to)}, ${p.by === 'analyst' ? 'set by the analyst' : 'from the first to the last finding of medium severity or more'}.`,
+    period,
   }
 }
 

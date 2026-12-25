@@ -31,6 +31,7 @@ import {
   IconTerminal,
   IconTimeline,
   IconPivot,
+  IconLayers,
   IconLink,
   IconGraph,
   IconFile,
@@ -62,6 +63,7 @@ function page<K extends string>(load: () => Promise<{ [P in K]: ComponentType }>
 }
 const Dashboard = page(() => import('./views/Dashboard'), 'Dashboard')
 const EvidenceView = page(() => import('./views/EvidenceView'), 'EvidenceView')
+const CoverageView = page(() => import('./views/CoverageView'), 'CoverageView')
 const EventsView = page(() => import('./views/EventsView'), 'EventsView')
 const MailsView = page(() => import('./views/MailsView'), 'MailsView')
 const FindingsView = page(() => import('./views/FindingsView'), 'FindingsView')
@@ -84,6 +86,7 @@ const loadingPage = <div className="empty">loading the page…</div>
 const NAV: { id: View; label: string; icon: React.ComponentType; count?: 'events' | 'mails' | 'findings' | 'iocs' | 'evidence'; section?: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: IconDashboard },
   { id: 'evidence', label: 'Evidence', icon: IconEvidence, count: 'evidence' },
+  { id: 'coverage', label: 'Coverage', icon: IconLayers },
   { id: 'events', label: 'Events', icon: IconEvents, count: 'events', section: 'investigate' },
   { id: 'mails', label: 'Mails', icon: IconMail, count: 'mails' },
   { id: 'timeline', label: 'Timeline', icon: IconTimeline },
@@ -586,6 +589,7 @@ export default function App() {
           <Suspense fallback={loadingPage}>
             {view === 'dashboard' && <Dashboard />}
             {view === 'evidence' && <EvidenceView />}
+            {view === 'coverage' && <CoverageView />}
             {view === 'events' && <EventsView />}
             {view === 'mails' && <MailsView />}
             {view === 'timeline' && <TimelineView />}

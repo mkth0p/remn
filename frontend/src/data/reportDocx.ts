@@ -25,6 +25,7 @@ import {
   foldSteps,
   groupByRule,
   incidentBases,
+  coverageSection,
   limitLines,
   MAX_STEP_ROWS,
   measureWords,
@@ -532,6 +533,18 @@ export function reportDocumentXml(d: ReportData): string {
     }
   }
 
+  const covered = coverageSection(d)
+  if (covered) {
+    body.push(heading(t.section.coverage, 1))
+    body.push(para(covered.intro))
+    body.push(table(covered.head, covered.rows))
+    if (covered.left) body.push(caption(covered.left))
+    if (covered.collect.length) {
+      body.push(heading(covered.collectTitle, 3))
+      body.push(table(covered.collectHead, covered.collect))
+      if (covered.collectLeft) body.push(caption(covered.collectLeft))
+    }
+  }
   const relationships = (d.relationships ?? []).filter((r) => r.status === 'accepted' && r.includeInReport)
   if (relationships.length) {
     body.push(heading(t.section.relationships, 1))

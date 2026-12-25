@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { summariseLedger } from '../../ai/ledger'
 import { listNotes } from '../../data/caseNotes'
 import { loadChains, type Chain, type ChainResult } from '../../data/chains'
+import type { CoverageMap } from '../../data/coverage/analyse'
+import { loadCoverage } from '../../data/coverage/load'
 import { loadEvidenceGaps, type GapStatement } from '../../data/evidenceGaps'
 import { findingsStaleness } from '../../data/findingsState'
 import { loadAnswers, loadScenarioChoice } from '../../data/questions/answers'
@@ -53,6 +55,8 @@ export function useReportData(kase: Case | null) {
   const [rulesState, setRulesState] = useState<{ lastRun: number | null; evidenceAfter: number; errors: number } | undefined>(undefined)
   /** what the evidence cannot show, for "Where it stops" */
   const [gaps, setGaps] = useState<GapStatement[]>([])
+  /** what the evidence covers, host by host; absent when it could not be read */
+  const [coverage, setCoverage] = useState<CoverageMap | undefined>(undefined)
   /** how far each rule's finding can be taken as a detection */
   const [measures, setMeasures] = useState<Record<string, MeasureReading>>({})
   /** the rules as they are now, to check each printed finding's rows against */
@@ -93,6 +97,9 @@ export function useReportData(kase: Case | null) {
     loadEvidenceGaps(kase.id, getSource(kase))
       .then(setGaps)
       .catch(() => setGaps([]))
+    loadCoverage(kase)
+      .then(setCoverage)
+      .catch(() => setCoverage(undefined))
     loadRules(kase.id)
       .then((rs) => {
         setMeasures(Object.fromEntries(rs.map((r) => [r.rule.id, readMeasure(r.measured, r.origin)])))
@@ -158,6 +165,7 @@ export function useReportData(kase: Case | null) {
     setIssue,
     rulesState,
     gaps,
+    coverage,
     measures,
     ruleMap,
     notes,
