@@ -176,6 +176,7 @@ export async function pruneOrphanFindings(caseId: number, knownRuleIds: Iterable
   const db = getDb()
   const known = new Set(knownRuleIds)
   known.add('chain')
+  known.add('session-theft') // the sessions someone else used (data/sessions.ts)
   return db.transaction('rw', [db.findings, db.kv], async () => {
     // an engine's findings belong to no rule in the catalogue and are replaced per evidence instead
     const orphans = await db.findings

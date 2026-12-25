@@ -78,6 +78,13 @@ export async function runEnabledRules(kase: Case, reason: RulesRun['reason'] = '
       // an engine's finding kept inside one of them stands alone again
       await reconcileEngineDuplicates(caseId)
     }
+    // the Microsoft 365 sessions are read again with the rules: a stolen one is a finding, and anchors a story
+    try {
+      const { buildSessions } = await import('./sessions')
+      await buildSessions(kase)
+    } catch (e) {
+      log('warn', `the Microsoft 365 sessions were not read: ${(e as Error).message}`)
+    }
     await db.kv.put({ key: `findingCounts-${caseId}`, value: { previous: before, at: Date.now() } })
     // a rescore whose findings refresh did not finish is complete once a full run succeeds
     const cal = (await db.kv.get(`mail-calibration-${caseId}`))?.value as { state?: string } | undefined

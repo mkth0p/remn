@@ -658,6 +658,8 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'stories',
     'story-notes',
     'story-decisions',
+    // the Microsoft 365 sessions read from the evidence (data/sessions.ts)
+    'sessions',
     // the rule choices in force when the case was exported (packs, disabled rules), for the record
     'rule-context',
     // facet fields whose distinct values passed what one ingest counts, and the imports that stopped collecting indicators
