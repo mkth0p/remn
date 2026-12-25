@@ -21,6 +21,14 @@ let jobSeq = 1
  */
 const imports = new Map<number, AbortController>()
 
+/** A job shown in the panel for work the server does on its own, with the signal its cancel button gives. */
+export function trackImport(): { jobId: number; signal: AbortSignal; done: () => void } {
+  const jobId = jobSeq++
+  const ctrl = new AbortController()
+  imports.set(jobId, ctrl)
+  return { jobId, signal: ctrl.signal, done: () => imports.delete(jobId) }
+}
+
 /** Cancel the import of a job; what it had written is removed as removing the evidence would. */
 export function cancelImport(jobId: number): void {
   const ctrl = imports.get(jobId)
@@ -232,6 +240,7 @@ function logDates(name: string, stats: unknown, dates: DateSetting | undefined):
  * evidence's id.
  */
 export async function readAgain(evidence: Evidence, file: File, kase: Case, dates: DateSetting | undefined, hash: (file: File) => Promise<string> = hashOnly): Promise<number> {
+  if (evidence.kind === 'disk') throw new Error('a disk image is read on the server: remove it and add it again')
   const sha256 = await hash(file)
   if (evidence.sha256Client && sha256 !== evidence.sha256Client) throw new Error(`${file.name} is not the file of this evidence: its SHA-256 is ${sha256}, the evidence's ${evidence.sha256Client}`)
   log('info', `[${evidence.name}] evidence #${evidence.id} read again: ${describeDates(dates)}; it is replaced once the new read succeeds`)
@@ -279,7 +288,7 @@ export async function readAgain(evidence: Evidence, file: File, kase: Case, date
  * them the findings, facets and indicators that may count them. An import cancelled before any
  * row was written only loses its evidence entry and the upload staged for it.
  */
-async function dropCancelledImport(file: File, kase: Case, evidenceId: number, jobId: number, left: { uploadId?: string; serverJob?: string }): Promise<void> {
+export async function dropCancelledImport(file: { name: string }, kase: Case, evidenceId: number, jobId: number, left: { uploadId?: string; serverJob?: string }): Promise<void> {
   const db = getDb()
   try {
     if (left.uploadId) await fetch(`/api/upload/${left.uploadId}`, { method: 'DELETE', headers: API_HEADERS }).catch(() => undefined)

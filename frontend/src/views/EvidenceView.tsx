@@ -10,7 +10,9 @@ import { dateSetting, datesRead, describeDates, zoneError } from '../data/dateSe
 import { getSource } from '../data/source'
 import { Jobs } from '../components/ConsolePanel'
 import { IconTrash } from '../components/Icons'
+import { DiskCoverage, DiskImages } from '../components/DiskImages'
 import { PackageCoverage } from '../components/PackageCoverage'
+import { diskStats, resumeImages } from '../data/diskImages'
 import { coverageMembers } from '../data/packageCoverage'
 import { packageCoverageIssues } from '../data/packageCoverage'
 import { evidenceGaps } from '../data/evidenceGaps'
@@ -33,6 +35,10 @@ export function EvidenceView() {
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kase?.id, jobs.length])
+  // an image is read for hours, and the server goes on when the page is closed
+  useEffect(() => {
+    if (kase?.storage === 'server') resumeImages(kase, items)
+  }, [kase, items])
   if (!kase || !ds) return null
   const isServer = kase.storage === 'server'
   // a viewer changes nothing on the server; a case kept in this browser stays its own
@@ -72,6 +78,7 @@ export function EvidenceView() {
         ) : (
           <Dropzone onFiles={(files) => requestIngest(files, kase)} allowFolders />
         )}
+        {isServer && !viewer && <DiskImages kase={kase} onAdded={reload} />}
         {isServer && health?.accounts && (
           <div className="hint">This list holds the files added from this browser. The rows of every file in the case, whoever added it, are on the Events and Mails pages.</div>
         )}
@@ -106,8 +113,8 @@ export function EvidenceView() {
                 </td>
                 <td>{fmtBytes(e.size)}</td>
                 <td>{fmtNum(e.count)}</td>
-                <td className="mono small" title={e.sha256Client}>
-                  {e.sha256Client ? e.sha256Client.slice(0, 16) + '…' : '…'}
+                <td className="mono small" title={e.sha256Client ?? e.sha256Server}>
+                  {e.sha256Client ? e.sha256Client.slice(0, 16) + '…' : e.kind === 'disk' && e.sha256Server ? `${e.sha256Server.slice(0, 16)}… (server)` : '…'}
                 </td>
                 <td>
                   <Badge sev={e.integrity === 'verified' ? 'ok' : e.integrity === 'mismatch' ? 'critical' : 'info'}>{e.integrity}</Badge>
@@ -128,7 +135,12 @@ export function EvidenceView() {
                 </td>
                 <td className="nowrap">{fmtTs(e.addedAt)}</td>
                 <td className="row" onClick={(ev) => ev.stopPropagation()}>
-                  <button className="btn xs" onClick={() => setVerify({ ev: e })} title="re-hash a copy of the file and compare">
+                  <button
+                    className="btn xs"
+                    onClick={() => setVerify({ ev: e })}
+                    disabled={e.kind === 'disk'}
+                    title={e.kind === 'disk' ? 'a disk image is hashed on the server, where it lies' : 're-hash a copy of the file and compare'}
+                  >
                     verify
                   </button>
                   <button className="btn xs danger" onClick={() => remove(e)} disabled={!!viewer} title={viewer ?? 'remove'} aria-label="remove">
@@ -195,9 +207,10 @@ export function EvidenceView() {
           <FileGaps evidence={detail} />
           <EvidenceDates key={detail.id} evidence={detail} kase={kase} onRead={() => setDetail(null)} />
           {detail.kind === 'package' && detail.stats && <PackageCoverage stats={detail.stats} />}
-          {detail.kind !== 'package' && coverageMembers(detail.stats).length > 0 && <PackageCoverage stats={detail.stats!} archive />}
+          {diskStats(detail.stats) && <DiskCoverage stats={diskStats(detail.stats)!} />}
+          {detail.kind !== 'package' && detail.kind !== 'disk' && coverageMembers(detail.stats).length > 0 && <PackageCoverage stats={detail.stats!} archive />}
           {detail.stats && (
-            <details open={detail.kind !== 'package'}>
+            <details open={detail.kind !== 'package' && detail.kind !== 'disk'}>
               <summary className="small dim" style={{ cursor: 'pointer' }}>
                 parser statistics
               </summary>

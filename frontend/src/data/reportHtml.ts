@@ -8,7 +8,7 @@ import { chainSeverity, effectiveSeverity, stepVisible } from './review'
 import { HOST_FIELDS, USER_FIELDS, type Incident } from '../rules/incidents'
 import { ruleAuthorOf, ruleAuthors } from '../rules/authors'
 import type { RelationshipReview } from './relationshipReviews'
-import { packageCoverageIssues } from './packageCoverage'
+import { holdsFiles, packageCoverageIssues } from './packageCoverage'
 import { defang, escapeHtml, isPublicIp, renderMarkdown } from '../util/format'
 import { userKey } from './findingPriority'
 import { hostKey } from './stories'
@@ -349,10 +349,10 @@ export function computeConfidence(d: ReportData, t: ReportText = EN): Confidence
   if (d.undecided) reasons.push(w.undecided(d.undecided))
   const unverified = d.evidence.filter((e) => e.integrity !== 'verified').length
   if (unverified) reasons.push(w.unverified(unverified))
-  const issues = d.evidence.filter((e) => e.kind === 'package').flatMap((e) => packageCoverageIssues(e, t))
+  const issues = d.evidence.filter((e) => holdsFiles(e)).flatMap((e) => packageCoverageIssues(e, t))
   if (issues.length) reasons.push(w.packages(issues.length))
   // a parse that failed, stopped at a limit, or skipped members read less than the file holds
-  const incomplete = d.evidence.filter((e) => e.kind !== 'package' && evidenceIssue(e)).length
+  const incomplete = d.evidence.filter((e) => !holdsFiles(e) && evidenceIssue(e)).length
   if (incomplete) reasons.push(w.incomplete(incomplete))
   if (d.coverageWarnings?.length) reasons.push(w.chains(d.coverageWarnings.length))
   const rules = d.rules
@@ -478,7 +478,7 @@ export function evidencePeriod(evidence: Evidence[]): { from: number | null; to:
   for (const e of evidence) {
     const s = e.stats as { firstTs?: number; lastTs?: number; eventRange?: { firstTs?: number; lastTs?: number }; mailRange?: { firstTs?: number; lastTs?: number } } | undefined
     if (!s) continue
-    if (e.kind === 'package') {
+    if (holdsFiles(e)) {
       take(s.eventRange)
       take(s.mailRange)
     } else take(s)
@@ -1521,7 +1521,7 @@ export function producedLines(d: ReportData, v: Verdict, t: ReportText = EN): st
  */
 export function limitLines(d: ReportData, conf: Confidence, t: ReportText = EN): string[] {
   const w = t.limit
-  const issues = d.evidence.filter((e) => e.kind === 'package').flatMap((e) => packageCoverageIssues(e, t))
+  const issues = d.evidence.filter((e) => holdsFiles(e)).flatMap((e) => packageCoverageIssues(e, t))
   const leadFindings = d.findings.filter((f) => {
     const m = d.measures?.[f.ruleId]
     return !!m && isLead(m)
@@ -1558,7 +1558,7 @@ export function limitLines(d: ReportData, conf: Confidence, t: ReportText = EN):
     d.iocsChecked ? w.iocsChecked(d.iocsChecked, d.iocsTotal ?? d.iocsChecked) : w.iocsNone,
     ...(d.rules && d.rules.lastRun == null ? [w.rulesNotRun] : []),
     ...(d.rules?.evidenceAfter ? [w.evidenceAfter(d.rules.evidenceAfter)] : []),
-    ...d.evidence.filter((e) => e.kind !== 'package' && evidenceIssue(e)).map((e) => w.file(e.name, evidenceIssue(e, t))),
+    ...d.evidence.filter((e) => !holdsFiles(e) && evidenceIssue(e)).map((e) => w.file(e.name, evidenceIssue(e, t))),
     ...conf.reasons.filter((r) => r !== t.completeness.complete).map((r) => w.completeness(r)),
   ]
 }
@@ -1962,7 +1962,7 @@ export function buildReportHtml(d: ReportData): string {
     body: `<p class="intro">${h(t.incident.intro)}</p>${d.incidents.length ? d.incidents.map((i) => incidentCard(t, i, d.measures, d.claims, d.ruleAuthors)).join('\n') : `<div class="empty">${h(t.incident.none)}</div>`}`,
   })
   if (settings.includeEvidence) {
-    const packages = d.evidence.filter((e) => e.kind === 'package')
+    const packages = d.evidence.filter((e) => holdsFiles(e))
     sections.push({
       id: 'evidence',
       title: t.section.evidence,
@@ -1973,13 +1973,13 @@ export function buildReportHtml(d: ReportData): string {
               t.evidence.head,
               d.evidence.map((e) => {
                 // the digest says the file is the one received; this says whether all of it was read
-                const issue = e.kind === 'package' ? packageCoverageIssues(e, t).join('; ') : evidenceIssue(e, t)
+                const issue = holdsFiles(e) ? packageCoverageIssues(e, t).join('; ') : evidenceIssue(e, t)
                 return [
                   h(e.name),
                   h(e.format || e.kind),
                   t.bytes(e.size),
                   t.num(e.count),
-                  `<code>${h(e.sha256Client ?? '')}</code>`,
+                  `<code>${h(e.sha256Client ?? e.sha256Server ?? '')}</code>`,
                   h(t.integrity[e.integrity] ?? e.integrity),
                   issue ? `<span class="warn">${h(t.evidence.incomplete(issue))}</span>` : h(t.evidence.complete),
                   `<span class="nowrap">${t.ts(e.addedAt)}</span>`,

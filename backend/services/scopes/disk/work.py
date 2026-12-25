@@ -274,8 +274,10 @@ class DiskSource(package.PackageSource):
             entry = {"name": f"image!/volume {volume}/{extractor}", "size": more.get("size") or 0, "memberIndex": -1, "count": count}
             entry["sha256"] = self.package_id or None
             self.files.append(entry)
-        entry["status"] = {"read": "parsed", "cut": "parsed", "error": "error", "empty": "metadata"}.get(status, "unsupported")
-        if status in ("read", "cut", "empty"):
+        entry["status"] = {"read": "parsed", "cut": "parsed", "error": "error", "empty": "metadata", "absent": "metadata", "skipped": "skipped"}.get(
+            status, "unsupported"
+        )
+        if status in ("read", "cut", "empty", "absent"):
             if reason:
                 entry["note"] = reason[:300]
         else:

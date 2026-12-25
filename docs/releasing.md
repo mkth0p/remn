@@ -76,7 +76,7 @@ app, and written in `BUILD_ID` at the root of the archive.
 
 `tools/sbom.py` writes it from the lock files, so it lists what an install or a build
 really takes: the Python packages of `backend/requirements.txt`, the optional parsers of
-`backend/requirements-optional.txt`, the npm packages the built browser application is
+`backend/requirements-optional.txt` and `backend/requirements-disk.txt`, the npm packages the built browser application is
 made from (development tools left out), the Rust crates compiled into the EVTX decoder,
 and Hayabusa at the version the `Dockerfile` pins. It does not list the operating-system
 packages of the Docker base image; the image scan in CI reads those.

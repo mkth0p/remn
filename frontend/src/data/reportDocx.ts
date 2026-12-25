@@ -1,6 +1,6 @@
 import type { Severity } from '../db/schema'
 import { chainSeverity, effectiveSeverity, stepVisible } from './review'
-import { packageCoverageIssues } from './packageCoverage'
+import { holdsFiles, packageCoverageIssues } from './packageCoverage'
 import {
   aiTexts,
   assetRow,
@@ -505,13 +505,13 @@ export function reportDocumentXml(d: ReportData): string {
         table(
           t.evidence.head,
           d.evidence.map((e) => {
-            const issue = e.kind === 'package' ? packageCoverageIssues(e, t).join('; ') : evidenceIssue(e, t)
+            const issue = holdsFiles(e) ? packageCoverageIssues(e, t).join('; ') : evidenceIssue(e, t)
             return [
               e.name,
               e.format || e.kind,
               t.bytes(e.size),
               n(e.count),
-              e.sha256Client ?? '',
+              e.sha256Client ?? e.sha256Server ?? '',
               t.integrity[e.integrity] ?? e.integrity,
               issue ? t.evidence.incomplete(issue) : t.evidence.complete,
               t.ts(e.addedAt),
@@ -520,7 +520,7 @@ export function reportDocumentXml(d: ReportData): string {
         ),
       )
     else body.push(para(t.evidence.none))
-    const packages = d.evidence.filter((e) => e.kind === 'package')
+    const packages = d.evidence.filter((e) => holdsFiles(e))
     if (packages.length) {
       body.push(heading(t.evidence.packages, 3))
       body.push(

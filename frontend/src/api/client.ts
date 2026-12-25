@@ -218,6 +218,21 @@ export interface Meta {
   packs?: PackInfo[]
   /** what the rules were measured on (rules/measures.json), when they were */
   measures?: MeasureSources | null
+  /** the kinds of evidence the server reads (backend/services/scopes) */
+  scopes?: ScopeInfo[]
+}
+/** One kind of evidence, as its scope declares it. */
+export interface ScopeInfo {
+  id: string
+  label: string
+  summary: string
+  transports: ('upload' | 'path')[]
+  stores: ('browser' | 'server')[]
+  extensions: string[]
+  /** what evidence of this kind can never show */
+  limits: string[]
+  /** why this server cannot read it, or null */
+  unavailable: string | null
 }
 /** Manifest of a community rule pack (rules/community/<id>/pack.json). */
 export interface PackInfo {

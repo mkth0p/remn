@@ -3,7 +3,7 @@ import { uuid4 } from '../util/uuid'
 import { anchorStoredFindings } from '../data/findingAnchors'
 
 export type Severity = 'info' | 'low' | 'medium' | 'high' | 'critical'
-export type EvidenceKind = 'evtx' | 'mail' | 'package'
+export type EvidenceKind = 'evtx' | 'mail' | 'package' | 'disk'
 export type EvidenceStatus = 'hashing' | 'uploading' | 'parsing' | 'done' | 'error'
 
 export interface CaseSettings {
@@ -105,6 +105,8 @@ export interface Evidence {
   importLock?: string
   /** where the file was parsed: 'browser' when it never left this page */
   parsedIn?: 'browser' | 'server'
+  /** the job reading it on the server, for a disk image: the page may be closed and opened again meanwhile */
+  serverJob?: string
   /** the date order and time zone the file was read in where it does not say (data/dateSetting.ts) */
   dates?: DateSetting
 }
