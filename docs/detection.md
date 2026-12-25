@@ -135,6 +135,16 @@ recordings, so attack_data does not count as held out for it (`WRITTEN_AGAINST`)
 fire on none of the evtx-baseline machines and, so far, on no recording of EVTX-to-MITRE-Attack
 or EVTX-ATTACK-SAMPLES that the other rules miss.
 
+`rules/collection/web-server.yaml` reads web server logs ([Web servers](webservers.md)): commands in a
+script's parameters, scripts in upload folders or named as known web shells, scripts written by PUT,
+answered path traversal, SQL injection, Log4Shell lookups, ProxyShell and ProxyLogon, ToolShell,
+NemesIIS, PHP code execution, secret files served, scanners, bursts of missing pages, password guessing
+and large archives downloaded. They read the address of a request and its answer's status, never a
+body, so a web shell driven by POST shows through where its script is, not through its commands. Flaws
+of a single product other than those named are not covered. These rules have no committed measure yet;
+on two public logs of ordinary traffic and attack (55,689 requests to an Exchange server and 2,630 to a
+Magento shop) they raised one high and twelve low findings, and none.
+
 The SigmaHQ packs keep their upstream levels except where `rules/community/levels.json`
 changes them, which the pack loader applies and a re-import leaves alone. 110 low rules that
 raise nothing on the evtx-baseline machines, which log what they read, are raised to medium, and

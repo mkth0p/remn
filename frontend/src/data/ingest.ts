@@ -41,10 +41,14 @@ export function detectKind(file: File): 'evtx' | 'mail' | 'package' | 'unknown' 
   if (n.endsWith('.evtx')) return 'evtx'
   // Microsoft 365 audit / Entra sign-in exports ride the event pipeline (format sniffed server-side)
   if (/\.(csv|tsv|json|jsonl|ndjson|pf|cab|reg|hiv|xml|txt|log)$/.test(n)) return 'package'
+  if (WEB_LOG.test(n)) return 'package'
   if (isArchive(file) && /evtx|winevt|eventlog|event[-_ ]?logs?|sysmon|security[-_ ]?log/i.test(n)) return 'evtx'
   if (/\.(eml|msg|mbox|mbx|pst|ost)$/.test(n)) return 'mail'
   return startsLikeMail.has(file) ? 'mail' : 'unknown'
 }
+
+// the names web servers and logrotate give a log: access.log.1, access_log-20261210, ssl_access_log, access.log.2.gz
+const WEB_LOG = /(^|[._-])access[._-]?log([._-][\d._-]{1,20})?(\.gz)?$|\.log\.\d{1,8}(\.gz)?$|\.log\.gz$/
 
 /** Files of a drop whose name said nothing and whose start reads as mail (see requestIngest). */
 const startsLikeMail = new WeakSet<File>()

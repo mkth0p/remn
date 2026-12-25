@@ -42,7 +42,7 @@
    "filter": null,
    "order": "rare",
    "stack": {
-    "blank": 223,
+    "blank": 320,
     "distinct": 26,
     "events": 49,
     "field": "image",
@@ -315,7 +315,7 @@
    "filter": null,
    "order": "rare",
    "stack": {
-    "blank": 239,
+    "blank": 336,
     "distinct": 33,
     "events": 33,
     "field": "commandLine",
@@ -659,7 +659,7 @@
    "filter": null,
    "order": "common",
    "stack": {
-    "blank": 241,
+    "blank": 338,
     "distinct": 31,
     "events": 31,
     "field": "serviceName",
@@ -979,7 +979,7 @@
    "filter": null,
    "order": "rare",
    "stack": {
-    "blank": 131,
+    "blank": 228,
     "distinct": 33,
     "events": 141,
     "field": "targetUser",
@@ -1357,7 +1357,7 @@
    "filter": null,
    "order": "rare",
    "stack": {
-    "blank": 111,
+    "blank": 208,
     "distinct": 43,
     "events": 161,
     "field": "providerEventId",
@@ -1805,7 +1805,7 @@
    },
    "order": "rare",
    "stack": {
-    "blank": 22,
+    "blank": 23,
     "distinct": 2,
     "events": 2,
     "field": "processName",

@@ -55,7 +55,7 @@ export async function writeCaseBundle(kase: Case, sink: Sink, progress?: (messag
   })
   for (const key of CASE_KV_KEYS(kase.id!)) {
     // Rebuildable graph and story references name this database's row ids: the importing case rebuilds them.
-    if (key.startsWith('relationship-cache-') || key.startsWith('rule-context-') || key.startsWith('stories-')) continue
+    if (key.startsWith('relationship-cache-') || key.startsWith('rule-context-') || key.startsWith('stories-') || key.startsWith('webserver-')) continue
     const row = await db.kv.get(key)
     if (row) await write({ table: 'kv', row })
   }

@@ -76,7 +76,7 @@ model transports. The story, relationship and enrichment routes stay open for ro
 posts and refuse a body that names a server case.
 
 `FORENSIC_RATE_LIMIT_PER_MIN` budgets the heavy routes per client address: parsing, attachment
-analysis, chains, stories, relationships, enrichment, rule conversion, reputation, the model
+analysis, chains, stories, web servers, relationships, enrichment, rule conversion, reputation, the model
 routes, `upload/init`, and the store's ingest, import, export, rule run, SQL and reputation.
 `FORENSIC_MAX_HEAVY_REQUESTS` and `FORENSIC_MAX_HEAVY_PER_CLIENT` cap how many of those run at
 once. Both are off on a private server and on in browser-only mode; see
@@ -105,6 +105,7 @@ once. Both are off on a private server and on in browser-only mode; see
 | GET | `/api/rules/packs/<pack_id>/license` | signed-in | open |
 | POST | `/api/chains/build` | signed-in | open |
 | POST | `/api/stories/build` | read | open |
+| POST | `/api/webserver/build` | read | open |
 | POST | `/api/relationships/build` | read | open |
 | POST | `/api/enrich/mails` | write | open |
 | POST | `/api/enrich/mails/rescore` | write | open |
@@ -247,6 +248,11 @@ a server case, whose rows the server selects, or `{"events", "mails", "findings"
 for rows the page posts; options `gapHours`, `maxStories`, `maxSteps`, `seedMinRisk`, held to
 bounds. Response: `stories`, `incidents`, `campaigns`, `chains`, `identities`, `hosts`,
 `unstoried` and `stats`. See [Stories](stories.md).
+
+**`POST /api/webserver/build`.** What a web server's process did on the host, tied to the requests
+of its log: `{"storeKey", "findings"}` for a server case, whose rows the server selects, or
+`{"events", "stats", "findings"}` for rows and counts the page gathered. Response: `actions`,
+`files`, `pages`, `hosts`, `limits` and `stats`. See [Web servers](webservers.md).
 
 **`POST /api/relationships/build`.** The relationship graph Explore draws: `{"storeKey",
 "evidenceId", "cursor", "pageSize", "options"}` for a server case, read a page at a time, or

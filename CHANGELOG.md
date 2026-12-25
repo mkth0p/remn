@@ -5,6 +5,23 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- IIS logs in the W3C extended format (`u_ex*.log`, a `W3SVC*` folder, or any log with the IIS
+  `#Software` or `#Fields` header) are read in a package or on their own: one event per request,
+  in UTC, with the client, the server, the method, the path and query, the status and every other
+  column. A path with spaces in it, which IIS writes as it came, is read between the columns either
+  side. Two rules look for the NemesIIS exploit (CVE-2026-142748) in them: a request to the .NET
+  Framework's pages under WinSxS, or carrying the VB.NET the exploit compiles, answered 200
+  (critical) or otherwise (high).
+- A new Web server page ties what a web server's process did on its host (programs started, files
+  written, connections) to the requests in progress at that moment, says what each tie rests on and
+  how sure it is, lists the scripts written to the site with who asked for them, and says what the
+  logs cannot show. On a synthetic break-in, commands sent in an address were tied to their request
+  every time and no sure tie was wrong; code run through an ordinary page of a busy site stays
+  unsettled, and the page says so ([Web servers](docs/webservers.md)).
+- Access logs of Apache, nginx and Tomcat are read beside those of IIS, rotated and compressed files
+  included. Sixteen rules look in them for web shells, exploitation (path traversal, SQL injection,
+  Log4Shell, ProxyShell, ToolShell, PHP code execution), scanning, password guessing and large
+  downloads.
 - A new Anonymization page holds what was in Settings → AI for pseudonyms and shows how the
   replacement went: what the case knows, every name replaced and what it became, the last turns
   in figures (what the second reading caught, names left inside longer words, what an answer
