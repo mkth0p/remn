@@ -317,6 +317,13 @@ export interface UrlRow extends UrlEntry {
   evidenceId: number
 }
 
+/** A step of a sequence rule in a finding: its rows are the next `rows` of the finding's refs (rules/sequence.ts stepRefs). */
+export interface FindingStep {
+  name: string
+  rows: number
+  /** the time of its first row */
+  ts: number | null
+}
 export interface Finding {
   id?: number
   caseId: number
@@ -333,6 +340,8 @@ export interface Finding {
   count: number
   /** the rows the finding cites, by their id in this browser (renumbered when evidence is added again) */
   refs: number[]
+  /** the steps of a sequence rule, whose rows `refs` holds step after step */
+  steps?: FindingStep[]
   /**
    * the record key of each of those rows, in the same order (data/recordKeys.ts): the file's
    * SHA-256 and the record's place in it, which re-ingest and case import leave unchanged; empty

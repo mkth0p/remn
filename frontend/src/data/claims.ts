@@ -22,6 +22,7 @@
 import type { Evidence, Finding } from '../db/schema'
 import { compileCond, ruleReadFields, timePred, type Rule } from '../rules/engine'
 import { getPath, type SettingsLike } from '../rules/filter'
+import { ruleScope } from '../rules/sequence'
 import type { DataSource } from './source'
 import { recordRef, type RecordRef } from './recordKeys'
 import { EN } from './reportText'
@@ -141,11 +142,11 @@ export function checkFinding({ finding: f, rows, rule, settings, evidence }: Fin
   if (missing) unsupported.push({ kind: 'rows-missing', missing, checked: checkedIds.length })
   const tsField = f.source === 'mails' ? 'date' : 'ts'
   let matching = read
-  if (rule && rule.source === f.source && rule.where && read.length) {
+  if (rule && rule.source === f.source && (rule.where || rule.sequence) && read.length) {
     const lacking = unreadable(rule, read)
     if (lacking.length) partial = `the rule reads ${lacking.join(' and ')}, which the rows read back do not carry: it was not checked against them`
     else {
-      const where = compileCond(rule.where, settings)
+      const where = compileCond(ruleScope(rule), settings)
       const exclude = rule.exclude ? compileCond(rule.exclude, settings) : null
       const time = timePred(rule, settings, tsField)
       const then = rule.then?.where ? compileCond(rule.then.where, settings) : null

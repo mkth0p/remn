@@ -143,6 +143,13 @@
   "win-script-engine-selected-by-clsid": "no_selector_match",
   "win-script-host-remote-task-rpc": "no_selector_match",
   "win-sensitive-privilege-enabled": "not_applicable",
+  "win-seq-download-tool-then-run": "no_selector_match",
+  "win-seq-dropped-by-script-run-connects": "no_selector_match",
+  "win-seq-network-session-deploys": "not_applicable",
+  "win-seq-ransomware-preparation": "no_selector_match",
+  "win-seq-rdp-opened-then-used": "no_selector_match",
+  "win-seq-share-write-then-service": "no_selector_match",
+  "win-seq-task-created-then-deleted": "not_applicable",
   "win-service-account-loopback-pipe": "no_selector_match",
   "win-service-account-spawns-system": "no_selector_match",
   "win-service-host-interactive-shell": "no_selector_match",
@@ -517,6 +524,22 @@
     "escalation": null,
     "key": "m365-role-assigned-any|260",
     "severity": "medium"
+   }
+  ],
+  "m365-seq-guessed-password-then-persistence": [
+   {
+    "count": 13,
+    "escalation": null,
+    "key": "m365-seq-guessed-password-then-persistence|alice@contoso.com|29804235",
+    "severity": "high"
+   }
+  ],
+  "m365-seq-mailbox-takeover": [
+   {
+    "count": 6,
+    "escalation": null,
+    "key": "m365-seq-mailbox-takeover|alice@contoso.com|29804251",
+    "severity": "high"
    }
   ],
   "m365-signin-bruteforce-account": [
@@ -1743,6 +1766,8 @@
   "m365-risk-then-inbox-rule",
   "m365-risky-user",
   "m365-role-assigned-any",
+  "m365-seq-guessed-password-then-persistence",
+  "m365-seq-mailbox-takeover",
   "m365-signin-bruteforce-account",
   "m365-signin-legacy-auth",
   "m365-signin-mfa-failed-then-success",
@@ -1984,6 +2009,13 @@
   "win-script-host-remote-task-rpc",
   "win-sensitive-privilege-enabled",
   "win-sensitive-user-right-assigned",
+  "win-seq-download-tool-then-run",
+  "win-seq-dropped-by-script-run-connects",
+  "win-seq-network-session-deploys",
+  "win-seq-ransomware-preparation",
+  "win-seq-rdp-opened-then-used",
+  "win-seq-share-write-then-service",
+  "win-seq-task-created-then-deleted",
   "win-service-account-loopback-pipe",
   "win-service-account-spawns-system",
   "win-service-host-interactive-shell",

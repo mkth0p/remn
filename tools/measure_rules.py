@@ -474,6 +474,7 @@ def readable_rules(R, store) -> list[str]:
     rule needs cloud records. A collection rule is not of an event log recorded for its technique.
     """
     from services.store.casestore import q
+    from services.store.sequences import scope
     from services.store.sqlfilter import EVENT_COLS
 
     ids, chans = R.present_selectors(store)
@@ -483,7 +484,7 @@ def readable_rules(R, store) -> list[str]:
     present = {c for c, n in zip(cols, counts, strict=True) if n}
     out = []
     for rule in _W["rules"]:
-        if R.rule_not_applicable(rule, ids, chans) or not presence_columns(rule.get("where"), EVENT_COLS) <= present:
+        if R.rule_not_applicable(rule, ids, chans) or not presence_columns(scope(rule), EVENT_COLS) <= present:
             continue
         if cloud_rule(rule) and "recordKey" not in present:
             continue
@@ -583,20 +584,21 @@ def scope_sql(R, rule: dict[str, Any]) -> tuple[str, list[str]]:
     reads no Windows event; a keyword rule reads every event with raw XML.
     """
     from services.store.casestore import q
+    from services.store.sequences import scope
     from services.store.sqlfilter import EVENT_COLS
 
     parts, params = [], []
-    ids = R._rule_event_ids(rule.get("where"))
+    ids = R._rule_event_ids(scope(rule))
     if ids:
         parts.append(f'"eventId" IN ({", ".join(str(int(i)) for i in ids)})')
-    chans = R._rule_channels(rule.get("where"))
+    chans = R._rule_channels(scope(rule))
     if chans:
         alts = []
         for value, contains in chans:
             alts.append("strpos(lower(channel), ?) > 0" if contains else "lower(channel) = ?")
             params.append(value)
         parts.append("(" + " OR ".join(alts) + ")")
-    parts += [f"{q(c)} IS NOT NULL" for c in sorted(presence_columns(rule.get("where"), EVENT_COLS))]
+    parts += [f"{q(c)} IS NOT NULL" for c in sorted(presence_columns(scope(rule), EVENT_COLS))]
     return (" AND ".join(parts) or "TRUE"), params
 
 

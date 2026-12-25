@@ -79,6 +79,13 @@ the linked lab, and runs the same in both engines. `tools/evtx_attack_samples.py
 job hold the detections in place: the job fails when a rule that identifies a sample's
 attack stops firing on it, or when the engines disagree on any sample.
 
+`sequences.yaml` (Windows, and one for Microsoft 365) holds rules on several events in order within
+a time window: ransomware preparation, a network session that installs a service or a task, a
+program dropped by a script, run and connecting outside, remote desktop switched on then used, a
+mailbox takeover. They detect no recording the other rules miss; each gathers what several findings
+say apart into one, with the records of each step
+([2026-12-25-sequence-rules.md](reviews/2026-12-25-sequence-rules.md)).
+
 `directory.yaml` reads what a domain controller's Security log says about the directory itself:
 account control flags that weaken an account (no password required, reversible encryption,
 DES only, no Kerberos pre-authentication) or grant delegation, resource-based delegation

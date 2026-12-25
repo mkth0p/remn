@@ -1,0 +1,191 @@
+# Sequences on Windows hosts: several events in order (or several different ones in any order) within a
+# time window, joined on the host, the logon session, the process or the file (docs/rules.md, Sequences).
+# The rules kept here found the attack in at least one public recording and are silent on the clean
+# machines that log what they read; docs/reviews/2026-12-25-sequence-rules.md has the numbers, and the
+# candidates left out.
+id: win-seq-ransomware-preparation
+title: Ransomware preparation - several recovery and defence measures broken on one host
+description: Two or more different kinds of preparation on one host within 30 minutes, in any order - shadow copies or backups deleted, services stopped in bulk, the antivirus or the firewall turned off, event logs cleared, the file system journal deleted, safe mode boot set, or ten recovery notes written within five minutes in user folders, ProgramData or the root of a drive. Each has an ordinary cause on its own; together they are what ransomware operators run just before or while encrypting. Isolate the host first. Benign causes are an image build or a decommissioning script that stops services and clears logs.
+severity: critical
+source: events
+attack: [T1490, T1489, T1685, T1686]
+tags: [ransomware, sequence]
+entities: [computer, subjectUser, user]
+sequence:
+  by: [computer]
+  within: 30m
+  ordered: false
+  min_steps: 2
+  steps:
+    - name: recovery sabotaged
+      where:
+        eventId|in: [1, 4688, 4104]
+        any_of:
+          - commandLine|re: 'vssadmin(\.exe)?"?\s+(delete\s+shadows|resize\s+shadowstorage)|shadowcopy[^\n]{0,200}delete|wbadmin(\.exe)?"?\s+delete|recoveryenabled"?\s+"?no|bootstatuspolicy"?\s+"?ignoreallfailures|reagentc(\.exe)?"?\s+/disable|diskshadow[^\n]{0,200}delete'
+          - commandLine|contains_all: [win32_shadowcopy, delete]
+          - scriptBlockText|contains_all: [win32_shadowcopy, delete]
+    - name: services or processes stopped in bulk
+      where:
+        eventId|in: [1, 4688]
+        commandLine|re: '\bnet1?(\.exe)?"?\s+stop\s|\bsc(\.exe)?"?\s+(\\\\\S+\s+)?(stop|delete)\s|\bsc(\.exe)?"?\s+config\s[^\n]{0,200}start=\s*disabled|taskkill(\.exe)?"?\s[^\n]{0,200}/im\s|stop-service\s|wmic[^\n]{0,200}process[^\n]{0,200}(delete|terminate)'
+      count: 5
+      distinct: commandLine
+      window: 10m
+    - name: security product turned off
+      where:
+        any_of:
+          - { provider|contains: Defender, eventId|in: [5001, 5010, 5012] }
+          - eventId|in: [1, 4688]
+            commandLine|re: 'set-mppreference[^\n]{0,300}-disable\w+\s+(\$?true|1)|disableantispyware[^\n]{0,60}\b1\b|disablerealtimemonitoring[^\n]{0,60}\b1\b|(stop|delete|disabled)[^\n]{0,60}\b(windefend|wdnissvc|sense|mssecflt|sepmasterservice|mbamservice|savservice|ekrn|csfalcon|sentinelagent)\b|(net1?|sc)(\.exe)?"?\s+(stop|delete|config)\s+"?(windefend|wdnissvc|sense|sepmasterservice|mbamservice|savservice|ekrn|sentinelagent)|remove-windowsfeature[^\n]{0,60}windows-defender'
+          - { eventId: 13, targetObject|contains: ['\Windows Defender\DisableAntiSpyware', '\Real-Time Protection\DisableRealtimeMonitoring'], details|contains: '0x00000001' }
+    - name: firewall turned off
+      where:
+        eventId|in: [1, 4688]
+        commandLine|re: 'netsh[^\n]{0,60}(advfirewall\s+set\s+\w+\s+state\s+off|firewall\s+set\s+opmode[^\n]{0,30}disable)|set-netfirewallprofile[^\n]{0,200}-enabled\s+(false|0|\$false)'
+    - name: event logs cleared
+      where:
+        any_of:
+          - { eventId: 1102, provider|contains: Eventlog }
+          - { eventId: 104, provider|contains: Eventlog }
+          - { eventId|in: [1, 4688], commandLine|re: 'wevtutil(\.exe)?"?\s+(cl|clear-log)\s|clear-eventlog\s' }
+    - name: file system journal deleted
+      where:
+        eventId|in: [1, 4688]
+        commandLine|re: 'fsutil(\.exe)?"?\s+usn\s+deletejournal'
+    - name: safe mode boot set
+      where:
+        eventId|in: [1, 4688]
+        commandLine|re: 'bcdedit[^\n]{0,100}\ssafeboot\s+(minimal|network)|bootcfg[^\n]{0,100}/safeboot'
+    - name: ransom notes written
+      where:
+        eventId: 11
+        targetFilename|re: '^[a-z]:\\((users|programdata)\\([^\n]*\\)?)?[^\\]*(read[_ -]?me|recover|decrypt|restore|ransom|instruction)[^\\]*\.(txt|hta|html?)$'
+        targetFilename|not_contains: ['\AppData\', '\node_modules\', '\site-packages\', '\.vscode\']
+      count: 10
+      distinct: targetFilename
+      window: 5m
+---
+id: win-seq-network-session-deploys
+title: Network logon whose session installs a service or creates a scheduled task
+description: A network logon (4624 type 3) from a real address, then a service installed or a scheduled task created with that same logon session, within ten minutes. This is how PsExec, SMBexec, ATexec and most remote execution tools run a command on another host. The source address and the account are in the first step, what was installed in the second. Benign causes are software deployment and remote administration tools; check the source address against the administration hosts.
+severity: high
+source: events
+attack: [T1021.002, T1569.002, T1053.005]
+tags: [lateral-movement, sequence]
+sequence:
+  by: [computer]
+  within: 10m
+  steps:
+    - name: network logon
+      where: { eventId: 4624, logonType: 3, targetUser|not_endswith: '$', ipAddress|exists: true, ipAddress|nin: ['-', '127.0.0.1', '::1'] }
+    - name: service or task created in that session
+      link: [targetLogonId=subjectLogonId]
+      where: { eventId|in: [4697, 4698] }
+entities: [computer, targetUser, ipAddress, serviceName, taskName]
+---
+id: win-seq-share-write-then-service
+title: Program written to an administrative share, then a service or task starts it
+description: A program or script written to ADMIN$ or C$ (5145), then a service or a scheduled task created on the same host within five minutes. Remote execution tools copy their program to the share and start it this way. Needs the detailed file share audit. Benign causes are software deployment tools that work through the administrative shares.
+severity: high
+source: events
+attack: [T1021.002, T1569.002]
+tags: [lateral-movement, sequence]
+sequence:
+  by: [computer]
+  within: 5m
+  steps:
+    - name: program written to an administrative share
+      where: { eventId: 5145, shareName|endswith: ['\ADMIN$', '\C$'], relativeTargetName|re: '\.(exe|dll|bat|ps1|cmd)$', accessMask|in: ['0x2', '0x6', '0x120116', '0x12019f', '0x17019f', '0x13019f', '0x120196', '0x100116', '0x116', '0x130197', '0x110196'] }
+    - name: service installed or task created
+      where: { eventId|in: [4697, 7045, 4698] }
+entities: [computer, subjectUser, ipAddress, relativeTargetName, serviceName]
+---
+id: win-seq-task-created-then-deleted
+title: Scheduled task created and deleted within minutes
+description: A scheduled task created by an account (4698) and the same task deleted (4699) within ten minutes. ATexec and similar tools register a task, run it once and remove it. The content of the task is in the first step. Benign causes are installers and management agents that use a task to run one step.
+severity: high
+source: events
+attack: [T1053.005]
+tags: [execution, lateral-movement, sequence]
+sequence:
+  by: [computer, taskName]
+  within: 10m
+  steps:
+    - name: task created
+      where: { eventId: 4698, subjectUser|not_endswith: '$' }
+    - name: the same task deleted
+      where: { eventId: 4699 }
+entities: [computer, taskName, subjectUser]
+---
+id: win-seq-dropped-by-script-run-connects
+title: Program dropped by a script host, browser or Office, run, then connects outside
+description: A script host, Office, cmd or a download tool writes a program to a user or temporary folder, that program is run, and its process connects to an outside address, all within 30 minutes (Sysmon 11, 1 and 3). The three steps are joined on the file path and on the process. Benign causes are installers started from a script that download their content.
+severity: high
+source: events
+attack: [T1105, T1204.002, T1071]
+tags: [execution, command-and-control, sequence]
+entities: [computer, user, image, destinationIp]
+sequence:
+  by: [computer]
+  within: 30m
+  steps:
+    - name: program written by a script host, Office or a LOLBin
+      where:
+        eventId: 11
+        targetFilename|re: '^[a-z]:\\(users|programdata|windows\\temp|temp|perflogs)\\[^\n]*\.(exe|scr|com|pif)$'
+        image|endswith: ['\powershell.exe', '\pwsh.exe', '\wscript.exe', '\cscript.exe', '\mshta.exe', '\cmd.exe', '\certutil.exe', '\bitsadmin.exe', '\rundll32.exe', '\regsvr32.exe', '\curl.exe', '\winword.exe', '\excel.exe', '\powerpnt.exe', '\outlook.exe', '\onenote.exe', '\eqnedt32.exe']
+    - name: that program run
+      link: [targetFilename=image]
+      where: { eventId: 1, image|exists: true }
+    - name: connection to an outside address
+      link: [processGuid]
+      where:
+        eventId: 3
+        initiated: "true"
+        destinationIp|not_re: '^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|0\.|::1$|0:0:0:0:0:0:0:1$|fe80:|f[cd][0-9a-f]{2}:|22[4-9]\.|23[0-9]\.|255\.)'
+---
+id: win-seq-download-tool-then-run
+title: File fetched with a command-line tool, then run from a user folder by the same parent
+description: A file fetched from the web with certutil, bitsadmin, curl, wget or PowerShell, then a program run from a user, ProgramData or temporary folder by the same parent process within ten minutes. Benign causes are setup scripts that download an installer and start it.
+severity: high
+source: events
+attack: [T1105, T1059]
+tags: [execution, sequence]
+entities: [computer, user, image, commandLine]
+sequence:
+  by: [computer]
+  within: 10m
+  steps:
+    - name: file fetched from the command line
+      where:
+        eventId: 1
+        commandLine|re: 'certutil[^\n]{0,200}(urlcache|verifyctl)[^\n]{0,200}http|bitsadmin[^\n]{0,200}/transfer|\b(curl|wget)(\.exe)?"?\s[^\n]{0,300}https?:|(invoke-webrequest|iwr|downloadfile|start-bitstransfer)[^\n]{0,300}https?:'
+    - name: program run from a user folder by the same parent
+      link: [parentProcessGuid]
+      where:
+        eventId: 1
+        image|re: '^[a-z]:\\(users|programdata|windows\\temp|temp|perflogs)\\'
+---
+id: win-seq-rdp-opened-then-used
+title: Remote desktop switched on, then used
+description: Remote desktop is switched on through the registry or the command line (fDenyTSConnections set to 0), then a remote desktop logon or connection reaches the host within 24 hours. An intruder who opens remote desktop does it to come back that way. Benign causes are an administrator who prepares a server for remote use; check who switched it on and from where the connection came.
+severity: high
+source: events
+attack: [T1021.001, T1112]
+tags: [lateral-movement, persistence, sequence]
+entities: [computer, user, subjectUser, ipAddress, sourceIp]
+sequence:
+  by: [computer]
+  within: 24h
+  steps:
+    - name: remote desktop switched on
+      where:
+        any_of:
+          - { eventId: 13, targetObject|endswith: '\fDenyTSConnections', details|contains: '0x00000000' }
+          - { eventId|in: [1, 4688], commandLine|re: 'fdenytsconnections[^\n]{0,60}\b0\b' }
+    - name: remote desktop connection
+      where:
+        any_of:
+          - { eventId: 4624, logonType: 10 }
+          - { eventId: 1149, provider|contains: TerminalServices }
+          - { eventId: 3, provider|contains: Sysmon, initiated: "false", destinationPort: 3389 }

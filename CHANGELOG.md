@@ -57,6 +57,13 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   package are listed file by file, and the shortcuts in them have their targets read. Each kind of
   evidence is now declared in one place, so another can be added without touching the rest. The
   Linux and FAT file systems are an optional install (`backend/requirements-disk.txt`).
+- Rules can find a sequence: several events in order, or several different ones in any order,
+  within a time window, joined on the host, session, account, process or file, each step counted
+  if need be (`sequence`, docs/rules.md). A finding lists the records behind each step. The server
+  and the browser give the same findings. Nine rules ship with it, among them ransomware
+  preparation on a Windows host and mailbox takeover in Microsoft 365. They were kept out of thirty
+  candidates; what they find, their noise and what was left out are in
+  docs/reviews/2026-12-25-sequence-rules.md.
 - What goes to a model can carry pseudonyms in place of the organisation's names (Settings → AI:
   when the model is outside the organisation, which is the default and means Claude Code; always;
   never). A gateway between the agent and the transport rewrites the question, the tool results,
