@@ -65,9 +65,9 @@ def _ransomware(h: str) -> tuple[Rows, list[Rows]]:
 
 
 def _session_deploys(h: str) -> tuple[Rows, list[Rows]]:
-    service = lambda host, at, session: _sec(
-        host, at, 4697, SubjectUserName="admin", SubjectLogonId=session, ServiceName="abcd", ServiceFileName="%SystemRoot%\\abcd.exe"
-    )  # noqa: E731,E501
+    def service(host, at, session):
+        return _sec(host, at, 4697, SubjectUserName="admin", SubjectLogonId=session, ServiceName="abcd", ServiceFileName="%SystemRoot%\\abcd.exe")
+
     return (
         [_logon(f"{h}A", 0, "0x1a2b"), service(f"{h}A", 1, "0x1a2b")],
         [
