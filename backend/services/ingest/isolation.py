@@ -365,6 +365,19 @@ class _AttachmentWork(_Work):
 KINDS: dict[str, type[_Work]] = {"evtx": _EvtxWork, "mail": _MailWork, "package": _PackageWork, "attachment": _AttachmentWork}
 
 
+def work_for(kind: str) -> type[_Work]:
+    """The class that reads this kind of evidence: one of those above, or the one its scope names
+    (services/scopes), imported here, in the process that reads."""
+    if kind in KINDS:
+        return KINDS[kind]
+    from services import scopes
+
+    scope = scopes.get(kind)
+    if scope is None:
+        raise ValueError(f"no scope reads {kind!r}")
+    return scope.load_work()
+
+
 def empty_state(kind: str, fmt: str) -> dict[str, Any]:
     """What a parse reports when it was stopped before it said anything about itself."""
     from services.parsers import evtx_parser
@@ -375,7 +388,7 @@ def empty_state(kind: str, fmt: str) -> dict[str, Any]:
         from services.ingest.pipeline import MailStats
 
         return {"format": fmt, "stats": MailStats().to_dict(), "members": []}
-    if kind == "package":
+    if kind != "attachment":
         stats = {
             "count": 0,
             "events": 0,
@@ -404,7 +417,7 @@ def mark_stopped(kind: str, state: dict[str, Any], reason: str) -> dict[str, Any
         return state
     if kind in ("evtx", "mail"):
         stats["errors"] = int(stats.get("errors") or 0) + 1
-    elif kind == "package":
+    elif kind != "attachment":
         stats["inventoryComplete"] = False
         for entry in stats.get("files") or []:
             if isinstance(entry, dict) and entry.get("status") == "pending":
@@ -461,7 +474,7 @@ class LocalParse:
 
     def __init__(self, kind: str, spec: dict[str, Any], deadline: float | None, notify: Callable[[], None] | None) -> None:
         self.kind = kind
-        self._work = KINDS[kind](spec, deadline, _engine_runner(deadline, notify))
+        self._work = work_for(kind)(spec, deadline, _engine_runner(deadline, notify))
         self.format = self._work.format
         self._rows: Iterator[dict[str, Any]] | None = None
 
@@ -1156,13 +1169,12 @@ def child_main(kinds: dict[str, type[_Work]] | None = None) -> None:
 
     yara_scan.configure(settings.YARA_RULES_DIR)
     deadline = time.monotonic() + float(job["deadline_s"]) if job.get("deadline_s") is not None else None
-    registry = kinds or KINDS
     work: _Work | None = None
     rows: Iterator[dict[str, Any]] | None = None
     stop: dict[str, Any] | None = None
     hello = False
     try:
-        work = registry[job["kind"]](job, deadline, _remote_engine(channel, inbox))
+        work = (kinds[job["kind"]] if kinds else work_for(job["kind"]))(job, deadline, _remote_engine(channel, inbox))
         channel.send({"t": "hello", "format": work.format, "lockdown": report})
         hello = True
         entries, noted, cost = 0, time.monotonic(), 0.0
