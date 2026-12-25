@@ -9,11 +9,14 @@ from services.scopes.base import ParseRequest, Recognised, Scope
 
 def recognise(name: str, head: bytes, size: int) -> Recognised | None:
     from services.ingest.pipeline import detect_archive
-    from services.parsers import collection
+    from services.parsers import collection, images
 
     archive = detect_archive(name, head)
     if archive:
         return Recognised(archive, 0.9)
+    image = images.is_image(head[:512], at_32k=head[0x8000:0x8008])
+    if image or name.lower().endswith(images.EXTENSIONS):
+        return Recognised(image or "image", 0.9 if image else 0.6)
     if head.startswith(b"MSCF"):
         return Recognised("cab", 0.9)
     if head.startswith(b"regf"):
@@ -45,7 +48,7 @@ SCOPE = Scope(
     recognise=recognise,
     work="services.ingest.isolation:_PackageWork",
     rows=("event", "mail"),
-    extensions=(".zip", ".7z", ".tar", ".tgz", ".cab", ".pf", ".iso", ".img", ".vhd", ".vhdx"),
+    extensions=(".zip", ".7z", ".tar", ".tgz", ".cab", ".pf", ".iso", ".img", ".udf", ".vhd", ".vhdx"),
     options=options,
     limits=("A collection holds the files its collector was told to take: a file that is not in it may still have been on the machine.",),
 )
