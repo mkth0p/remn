@@ -14,8 +14,8 @@ row's values in a server case, the engine's report read by REMN's parser in the 
 store), so an incident holds the findings of both engines on that event. Where a converted
 Sigma pack is enabled, the same rule on the same record still gives one finding from each
 engine. An
-archive of event logs gives it its `.evtx` members, up to half the staging area (4 GiB at
-most); records exported as XML and cloud exports are not its input, and its summary says they
+archive of event logs gives it its `.evtx` members, up to half the staging area (64 GiB
+at most); records exported as XML and cloud exports are not its input, and its summary says they
 were not scanned. In a package the logs are held for it in at most 256 MiB of staging; a log
 read after that is parsed but not scanned, its member says so, and the engine's line in the
 ingest log counts those logs (`notScanned` in its summary, as for an archive past its share). The rules run in REMN's own

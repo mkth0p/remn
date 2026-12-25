@@ -6,6 +6,7 @@ burst detector for windowed rules.
 
 from __future__ import annotations
 
+import contextlib
 import re
 import time
 from collections.abc import Callable
@@ -836,7 +837,11 @@ def run_rules(
     scans = sharedscan.SharedScans(
         store, _shared_stages(rules, settings, present) if present is not None else {}, lambda: TimeLimit(rule_max_s, RULE_STOPPED, cancelled)
     )
-    no_mails = any(r.get("source") == "mails" for r in rules) and not store.cursor().execute("SELECT id FROM mails LIMIT 1").fetchall()
+    no_mails = False
+    if any(r.get("source") == "mails" for r in rules):
+        # stopped by a cancel like every read of a run: the loop then ends at its first rule
+        with contextlib.suppress(QueryStopped), TimeLimit(rule_max_s, RULE_STOPPED, cancelled):
+            no_mails = not store.cursor().execute("SELECT id FROM mails LIMIT 1").fetchall()
     # where a cancel stopped the run: the rule from which on the enabled rules did not run
     stopped_at = len(rules)
     for i, rule in enumerate(rules):

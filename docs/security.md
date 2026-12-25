@@ -297,7 +297,7 @@ finishes.
   files on disk, the bytes unfinished uploads have announced and not yet sent, and the room set
   aside for the package parses running now; an upload and a parse are given room from this one
   count, one after the other, so two of them are never promised the same free space. One archive
-  member copied out for parsing may take at most half the budget, and never more than 4 GiB.
+  member copied out for parsing may take at most half the budget, and never more than 64 GiB.
 - **Private to the server account.** The staging directory is 0700 and each staged file 0600, so
   evidence in transit is not readable by other accounts on the host.
 - **A ceiling on what one parse holds.** A package parse holds artifacts back to decode them in

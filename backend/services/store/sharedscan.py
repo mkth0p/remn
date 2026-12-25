@@ -42,8 +42,10 @@ SIFT_GAIN = 8
 _NAME = re.compile(r"\"(\w+)\"")
 _STRING = re.compile(r"'(?:[^']|'')*'")
 # text put in lower case, and values read out of the data column: what the conditions repeat most
-_DATA = r"json_extract_string\(\"data\", '(?:[^']|'')*'\)"
-_LOWER = re.compile(rf"lower\((?:\"\w+\"|{_DATA})\)|{_DATA}")
+_LOWER = re.compile(
+    r"lower\((?:\"\w+\"|json_extract_string\(\"data\", '(?:[^']|'')*'\))\)"
+    r"|json_extract_string\(\"data\", '(?:[^']|'')*'\)"
+)
 
 
 @dataclass

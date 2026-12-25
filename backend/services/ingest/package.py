@@ -33,7 +33,7 @@ from services.ingest.pipeline import (
     open_tar,
 )
 from services.ingest.reconcile import reconcile
-from services.ingest.staging import size_text
+from services.ingest.staging import MEMBER_MAX, size_text
 from services.parsers import collection, evtx_parser, m365, native, triage
 from services.parsers.mail.common import ParseContext
 
@@ -72,8 +72,11 @@ BUDGET_SPENT = f"native decoding budget for this package is spent ({MAX_NATIVE_D
 # once (the member being read at each nesting level, an expanded 7z, a decoded cabinet, the
 # artifacts held back for group decoding) at most what the area had free when the parse began:
 # the fixed figures alone let one upload expand past a staging area of 4 GiB, or 1 GiB of RAM.
-MAX_MEMBER = 4 * 1024**3
-MAX_TOTAL = 16 * 1024**3
+MAX_MEMBER = MEMBER_MAX
+MAX_TOTAL = 256 * 1024**3
+# what any package may read in all, whatever the staging area's size; past it the total follows
+# the area, so that a small instance is not made to read what it could never hold
+MIN_TOTAL = 16 * 1024**3
 MAX_STRUCTURED = 64 * 1024**2
 
 
@@ -90,6 +93,7 @@ def request_budget(claim: bool = False) -> dict[str, Any]:
         "decodes": 0,
         "decodeSeconds": 0.0,
         "memberCap": min(MAX_MEMBER, capacity // 2),
+        "totalCap": min(MAX_TOTAL, max(MIN_TOTAL, 4 * capacity)),
         "heldCap": room,
         "held": 0,
         "claim": token,
@@ -136,7 +140,7 @@ class PackageSource:
         if "memberCap" not in self.budget:
             # set once per request and shared by every nesting level, like the other allowances
             fresh = request_budget()
-            self.budget.update(memberCap=fresh["memberCap"], heldCap=fresh["heldCap"], held=0)
+            self.budget.update(memberCap=fresh["memberCap"], totalCap=fresh["totalCap"], heldCap=fresh["heldCap"], held=0)
         self.depth = depth
         self.inherited_context = inherited_context or {}
         self.expectations = []
@@ -334,8 +338,8 @@ class PackageSource:
             if cap >= MAX_MEMBER:
                 return f"member exceeds {size_text(MAX_MEMBER)} limit"
             return f"member exceeds {size_text(cap)}, half the staging area, which is the most one member may take"
-        if self.budget["bytes"] + size > MAX_TOTAL:
-            return f"package exceeds {size_text(MAX_TOTAL)} expanded-byte limit"
+        if self.budget["bytes"] + size > self.budget["totalCap"]:
+            return f"package exceeds {size_text(self.budget['totalCap'])} expanded-byte limit"
         room = self.budget["heldCap"] - self.budget["held"] - besides
         if size > room:
             return f"the staging area has room for {size_text(max(0, room))} more while this package is read, and the member is {size_text(size)}"
@@ -365,8 +369,8 @@ class PackageSource:
                         reason = "unsafe member path"
                     elif not expansion.fits(size):
                         reason = f"{expansion.reason}; not expanded"
-                    elif self.budget["bytes"] + chosen + size > MAX_TOTAL:
-                        reason = f"package exceeds {size_text(MAX_TOTAL)} expanded-byte limit"
+                    elif self.budget["bytes"] + chosen + size > self.budget["totalCap"]:
+                        reason = f"package exceeds {size_text(self.budget['totalCap'])} expanded-byte limit"
                     else:
                         # the expanded members stay on disk while each is copied out to be read,
                         # so room is kept for the largest copy as well
@@ -697,7 +701,11 @@ class PackageSource:
                             self.bytes_read += len(chunk)
                             self.budget["bytes"] += len(chunk)
                             self.budget["held"] += len(chunk)
-                            if size > self.budget["memberCap"] or self.budget["bytes"] > MAX_TOTAL or self.budget["held"] > self.budget["heldCap"]:
+                            if (
+                                size > self.budget["memberCap"]
+                                or self.budget["bytes"] > self.budget["totalCap"]
+                                or self.budget["held"] > self.budget["heldCap"]
+                            ):
                                 raise ValueError("expanded-byte limit reached")
                             digest.update(chunk)
                             out.write(chunk)
@@ -729,8 +737,8 @@ class PackageSource:
                             decoded_size = os.path.getsize(decoded)
                             self.budget["bytes"] += decoded_size
                             self.budget["held"] += decoded_size
-                            if self.budget["bytes"] > MAX_TOTAL:
-                                raise ValueError(f"package exceeds {size_text(MAX_TOTAL)} expanded-byte limit")
+                            if self.budget["bytes"] > self.budget["totalCap"]:
+                                raise ValueError(f"package exceeds {size_text(self.budget['totalCap'])} expanded-byte limit")
                             if self.budget["held"] > self.budget["heldCap"]:
                                 raise ValueError(
                                     f"the cabinet expands to {size_text(decoded_size)}, more than the staging area has room for while this package is read"

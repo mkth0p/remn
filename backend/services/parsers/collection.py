@@ -561,7 +561,7 @@ MAX_PARSE_BYTES = 64 * 1024**2
 # normalised, so its size costs time, not memory. MFTECmd's $MFT and $J output and Velociraptor's
 # event log, MFT and USN results run to gigabytes, and cutting them at 64 MiB kept the first few
 # percent of the volume and lost the rest. They are read to the package's own per-member ceiling.
-MAX_STREAM_BYTES = 4 * 1024**3
+MAX_STREAM_BYTES = 64 * 1024**3
 # How much of an export its date order is read from.
 DATE_SAMPLE_BYTES = 1024**2
 # What one JSON record may hold in memory while it is parsed. Larger than any record a collector

@@ -22,7 +22,7 @@ from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
 from services.common import AnalystMessage, sha256_file
-from services.ingest.staging import member_ceiling
+from services.ingest.staging import MEMBER_MAX, member_ceiling
 from services.parsers import evtx_parser, m365
 
 # The mail parsers are imported where mail is read. They bring the attachment analyser, the URL
@@ -37,7 +37,7 @@ log = logging.getLogger(__name__)
 _OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _PST = b"!BDN"
 _EVTX = b"ElfFile\x00"
-MAX_MEMBER_BYTES = 4 * 1024 * 1024 * 1024
+MAX_MEMBER_BYTES = MEMBER_MAX
 _HEADER_LINE = re.compile(rb"^[A-Za-z][A-Za-z0-9-]{1,40}:\s")
 _MAIL_MARKERS = (b"\nFrom:", b"\nSubject:", b"\nReceived:", b"\nMessage-ID:", b"\nMessage-Id:", b"\nTo:", b"\nDate:", b"\nReturn-Path:")
 

@@ -385,7 +385,7 @@ def records_for_store(store: Any, limit: int = 200_000) -> tuple[list[Record], l
     pairs: set[tuple[str, str]] = set()
     for row in rows[:limit]:
         ev = {c: row.get(c) for c in _RECORD_COLUMNS}
-        ev["data"] = {k: v for k, v in zip(_RECORD_DATA, row.get("named") or []) if v is not None}
+        ev["data"] = {k: v for k, v in zip(_RECORD_DATA, row["named"] or []) if v is not None}
         ev["id"] = row.get("first")
         rec = event_record(ev)
         rec.weight = max(1, int(row.get("n") or 1))
