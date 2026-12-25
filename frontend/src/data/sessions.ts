@@ -9,7 +9,7 @@ import { POST_BUDGET } from './stories'
  * The Microsoft 365 sessions of a case (docs/sessions.md): sign-in, audit and mailbox records put
  * back into the session each states, and the sessions someone other than the account's owner used.
  * services/analysis/sessions.py reads them; a server case is read in its store, a browser case
- * posts the fields the build reads. The result is a snapshot in kv and one finding per session.
+ * posts the fields the build reads. The result is a snapshot in kv and the findings of each session.
  */
 
 /** The rule id of the findings a build writes. No rule file has it: the build owns them. */
@@ -211,7 +211,6 @@ export const ACT_LABEL: Record<string, string> = {
 }
 
 const ACT_ATTACK: Record<string, string> = {
-  'mail-read': 'T1114.002',
   'hiding-rule': 'T1564.008',
   forwarding: 'T1114.003',
   consent: 'T1528',
@@ -229,7 +228,7 @@ const HOW_ATTACK: Record<string, string[]> = {
 /** What an intruder does to stay or to hide: it makes a finding weigh more. */
 const LASTING = ['hiding-rule', 'forwarding', 'consent', 'device', 'mfa', 'role', 'credential', 'permission']
 
-/** The rows a finding cites: enough to read it by; the session page opens them all. */
+/** The most rows a finding cites; the session page opens them all. */
 const CITED = 200
 
 /** A record's fields the build reads, and nothing else of it. */
@@ -309,7 +308,7 @@ export async function buildSessions(kase: Case): Promise<SessionResult | null> {
   result.builtAt = Date.now()
   result.inputs = inputs
   await db.kv.put({ key: `sessions-${caseId}`, value: result })
-  const found = result.sessions.map((s) => sessionFinding(caseId, s)) as unknown as Record<string, unknown>[]
+  const found = result.sessions.flatMap((s) => sessionFindings(caseId, s)) as unknown as Record<string, unknown>[]
   await replaceFindings(caseId, [SESSION_RULE], found, kase.storage === 'server' ? serverRowLoader(getSource(kase)) : undefined)
   return result
 }
@@ -328,44 +327,74 @@ export async function sessionsStale(caseId: number, r: SessionResult): Promise<b
   return r.inputs !== (await evidenceStamp(caseId))
 }
 
-/** The rows a finding cites, in order: its first record, its sign-ins and what it did to stay, then the rest. */
-function cited(s: M365Session): number[] {
-  if (s.rowIds.length <= CITED) return s.rowIds
-  const own = new Set(s.rowIds)
-  const telling = (s.steps ?? []).filter((x) => x.act === 'sign-in' || LASTING.includes(x.act)).flatMap((x) => x.rows.filter((r) => own.has(r)))
-  const chosen = new Set([...new Set([s.rowIds[0], ...telling, ...s.rowIds])].slice(0, CITED))
-  return s.rowIds.filter((r) => chosen.has(r))
-}
+const signIn = (x: SessionStep) => x.act === 'sign-in' && x.by !== 'owner'
+const rowsOf = (steps: SessionStep[]) => [...new Set(steps.flatMap((x) => x.rows))]
 
-export function sessionFinding(caseId: number, s: M365Session): Finding {
+/**
+ * The findings of a session. The first cites the sign-ins made by someone else, or the first record of
+ * theirs when no sign-in was read: it is the way in, and a story starts there. What they did to stay
+ * or to hide is a finding of its own, so a story gives it its own phase; the mail and files they read
+ * are the session's records, listed on its page.
+ */
+export function sessionFindings(caseId: number, s: M365Session): Finding[] {
   const attacker = s.verdict === 'attacker'
-  const lasting = LASTING.some((a) => s.acts[a])
   const places = s.places.filter((p) => p.role === s.verdict || p.role === 'relay')
   const did = Object.entries(s.acts)
     .map(([a, n]) => `${ACT_LABEL[a] ?? a} ${n}`)
     .join(', ')
   const why = places.flatMap((p) => p.reasons.map((r) => `- ${r.text}`)).join('\n')
-  return {
+  const steps = s.steps ?? []
+  const lasting = LASTING.filter((a) => s.acts[a])
+  const make = (over: Pick<Finding, 'key' | 'title' | 'description' | 'severity' | 'refs' | 'attack' | 'tags'> & Partial<Finding>): Finding => ({
     caseId,
     ruleId: SESSION_RULE,
-    key: `${SESSION_RULE}|${s.id}`,
-    title: attacker ? `Stolen session of ${s.user}: ${s.howLabel}` : `Session of ${s.user} to check: it may have been used by someone else`,
-    description: `${attacker ? `Certainty ${s.certainty}.` : `The signs are not enough to say so. If it was: ${s.howLabel}.`} ${s.rowCount} record(s) from ${places.map((p) => p.network.label).join(', ') || 'an unknown network'}: ${did}.\n\n${why}`,
-    severity: attacker ? (s.certainty === 'high' ? 'critical' : 'high') : lasting ? 'medium' : 'low',
     confidence: s.certainty || 'low',
     source: 'events',
     ts: s.since ?? s.start,
-    tsEnd: s.until ?? s.end,
-    entities: {
-      user: s.user,
-      ip: [...new Set(places.flatMap((p) => p.ips))].slice(0, 5).join(', '),
-      ...(s.sessionId ? { session: s.sessionId } : {}),
-    },
-    count: s.rowCount,
-    refs: cited(s),
-    attack: attacker ? [...new Set([...(HOW_ATTACK[s.how] ?? ['T1078.004']), ...Object.keys(s.acts).flatMap((a) => ACT_ATTACK[a] ?? [])])] : ['T1078.004'],
-    tags: ['initial-access', 'session', ...(s.how ? [s.how] : [])],
+    entities: { user: s.user, ip: [...new Set(places.flatMap((p) => p.ips))].slice(0, 5).join(', '), ...(s.sessionId ? { session: s.sessionId } : {}) },
+    count: over.refs.length,
     status: 'new',
     createdAt: Date.now(),
+    ...over,
+  })
+  const ways = steps.filter(signIn)
+  const cites = ways.length ? rowsOf(ways) : s.rowIds.slice(0, 1)
+  const out = [
+    make({
+      key: `${SESSION_RULE}|${s.id}`,
+      title: attacker ? `Stolen session of ${s.user}: ${s.howLabel}` : `Session of ${s.user} to check: it may have been used by someone else`,
+      description: `${attacker ? `Certainty ${s.certainty}.` : `The signs are not enough to say so. If it was: ${s.howLabel}.`} ${s.rowCount} record(s) from ${places.map((p) => p.network.label).join(', ') || 'an unknown network'}: ${did}. The Sessions page lists them.\n\n${why}`,
+      severity: attacker ? (s.certainty === 'high' ? 'critical' : 'high') : lasting.length ? 'medium' : 'low',
+      ts: ways[0]?.ts ?? s.since ?? s.start,
+      tsEnd: s.until ?? s.end,
+      refs: cites.slice(0, CITED),
+      count: cites.length,
+      attack: attacker ? (HOW_ATTACK[s.how] ?? ['T1078.004']) : ['T1078.004'],
+      tags: ['initial-access', 'session', ...(s.how ? [s.how] : [])],
+    }),
+  ]
+  if (!attacker) return out
+  for (const act of lasting) {
+    const done = steps.filter((x) => x.act === act && x.by !== 'owner')
+    if (!done.length) continue
+    const rows = rowsOf(done)
+    out.push(
+      make({
+        key: `${SESSION_RULE}|${s.id}|${act}`,
+        title: `Done in the stolen session of ${s.user}: ${ACT_LABEL[act]}`,
+        description: done
+          .slice(0, 10)
+          .map((x) => `- ${x.summary || x.operation} (in the session by its ${x.link.field}, ${x.link.value})`)
+          .join('\n'),
+        severity: 'high',
+        ts: done[0].ts,
+        tsEnd: done[done.length - 1].end,
+        refs: rows.slice(0, CITED),
+        count: rows.length,
+        attack: [ACT_ATTACK[act]],
+        tags: ['session'],
+      }),
+    )
   }
+  return out
 }

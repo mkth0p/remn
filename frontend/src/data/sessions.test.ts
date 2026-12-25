@@ -2,13 +2,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultSettings, RemnDB, setDb, type Case } from '../db/schema'
 import { clearDerivedState } from './caseState'
 import { pruneOrphanFindings } from './findingReviews'
-import { buildSessions, fitRows, loadSessions, SESSION_RULE, sessionFinding, sessionsStale, slimSessionRow, type M365Session, type SessionResult } from './sessions'
+import { buildSessions, fitRows, loadSessions, SESSION_RULE, sessionFindings, sessionsStale, slimSessionRow, type M365Session, type SessionResult, type SessionStep } from './sessions'
 
 const UAL = 'Microsoft 365 Unified Audit Log'
 const SIGNIN = 'Microsoft Entra ID Sign-in'
 const SID = '6694abd0-131d-5ba3-9f40-147d117bd141'
 const kase: Case = { id: 1, name: 'Lab', storage: 'browser', createdAt: 1, updatedAt: 1, settings: defaultSettings() }
 
+const did: Omit<SessionStep, 'act' | 'by' | 'ts' | 'rows'> = {
+  end: 900,
+  count: 1,
+  kind: 'audit',
+  operation: 'op',
+  place: 0,
+  ip: '203.0.113.9',
+  app: '',
+  summary: '',
+  link: { on: 'session', strength: 'strong', field: 'data.sessionId', value: SID, to: null, toField: '', note: '' },
+}
 const session = (over: Partial<M365Session> = {}): M365Session => ({
   id: SID,
   sessionId: SID,
@@ -50,7 +61,11 @@ const session = (over: Partial<M365Session> = {}): M365Session => ({
   rowIds: [2, 3],
   rowCount: 2,
   followed: 0,
-  steps: [],
+  steps: [
+    { ...did, act: 'sign-in', by: 'owner', ts: 100, rows: [1] },
+    { ...did, act: 'sign-in', by: 'attacker', ts: 500, rows: [2] },
+    { ...did, act: 'hiding-rule', by: 'attacker', ts: 900, rows: [3], summary: 'New-InboxRule by alice' },
+  ],
   stepsCut: 0,
   ...over,
 })
@@ -110,15 +125,16 @@ describe('the sessions of a case', () => {
     expect(posted[0].events).toBeUndefined()
   })
 
-  it('writes a finding per session, which a rule run keeps and whose decision survives a new build', async () => {
+  it('writes findings a rule run keeps and whose decisions survive a new build', async () => {
     await buildSessions(kase)
-    const [f] = await db.findings.toArray()
-    expect(f).toMatchObject({ ruleId: SESSION_RULE, severity: 'critical', ts: 500, refs: [2, 3], count: 2 })
-    expect(f.attack).toEqual(['T1539', 'T1550.004', 'T1078.004', 'T1564.008'])
+    const [way, rule] = await db.findings.orderBy('id').toArray()
+    expect(way).toMatchObject({ ruleId: SESSION_RULE, severity: 'critical', ts: 500, refs: [2], attack: ['T1539', 'T1550.004', 'T1078.004'] })
+    expect(rule).toMatchObject({ ruleId: SESSION_RULE, severity: 'high', ts: 900, refs: [3], attack: ['T1564.008'] })
+    expect(rule.description).toContain(`data.sessionId, ${SID}`)
     expect(await pruneOrphanFindings(1, [])).toBe(0)
-    await db.findings.update(f.id!, { status: 'escalated' })
+    await db.findings.update(way.id!, { status: 'escalated' })
     await buildSessions(kase)
-    expect((await db.findings.toArray()).map((x) => x.status)).toEqual(['escalated'])
+    expect((await db.findings.toArray()).map((x) => x.status).sort()).toEqual(['escalated', 'new'])
   })
 
   it('asks nothing of a case without such records, and takes the old reading away', async () => {
@@ -156,20 +172,17 @@ describe('what is sent', () => {
   })
 })
 
-describe('the finding of a session', () => {
-  it('does not call a session stolen when it is only to check', () => {
-    const f = sessionFinding(1, session({ verdict: 'suspect', certainty: 'low', acts: { 'sign-in': 1 } }))
-    expect(f.title).toMatch(/to check/)
-    expect(f.title).not.toMatch(/stolen/i)
-    expect(f).toMatchObject({ severity: 'low', confidence: 'low', attack: ['T1078.004'] })
+describe('the findings of a session', () => {
+  it('do not call a session stolen when it is only to check', () => {
+    const found = sessionFindings(1, session({ verdict: 'suspect', certainty: 'low', acts: { 'sign-in': 1 } }))
+    expect(found).toHaveLength(1)
+    expect(found[0].title).toMatch(/to check/)
+    expect(found[0].title).not.toMatch(/stolen/i)
+    expect(found[0]).toMatchObject({ severity: 'low', confidence: 'low', attack: ['T1078.004'] })
   })
 
-  it('cites the first record and what was done to stay before the mail read', () => {
-    const rowIds = Array.from({ length: 1000 }, (_, i) => i + 1)
-    const steps = [{ act: 'hiding-rule', rows: [990] }] as never
-    const f = sessionFinding(1, session({ rowIds, rowCount: 1000, steps }))
-    expect(f.refs).toHaveLength(200)
-    expect(f.refs[0]).toBe(1)
-    expect(f.refs).toContain(990)
+  it("cite the attacker's first record when none of their sign-ins was read", () => {
+    const [f] = sessionFindings(1, session({ steps: [], rowIds: [8, 9], acts: { 'mail-read': 2 } }))
+    expect(f).toMatchObject({ refs: [8], ts: 500 })
   })
 })

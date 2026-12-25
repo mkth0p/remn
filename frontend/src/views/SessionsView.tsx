@@ -131,7 +131,7 @@ export function SessionsView() {
                 : ''}
           </span>
         </div>
-        <button className="btn sm" disabled={busy} onClick={read}>
+        <button className="btn sm" style={{ marginLeft: 'auto' }} disabled={busy} onClick={read}>
           {busy ? <Spinner /> : null} {res ? 'Read again' : 'Read the sessions'}
         </button>
       </div>
