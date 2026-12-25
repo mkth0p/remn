@@ -286,7 +286,7 @@ def test_the_detection_engine_is_given_every_log(image, tmp_path):
     source.run_engine = engine
     try:
         for row in source:
-            if row.get("serviceName"):
+            if row.get("artifactType") == "service":
                 break  # the logs come first
     finally:
         source.close()
