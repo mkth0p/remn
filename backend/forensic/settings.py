@@ -171,6 +171,9 @@ FORENSIC_PARSE_MAX_MB = _env_int("FORENSIC_PARSE_MAX_MB", 1024 if FORENSIC_BROWS
 # The processor time one parse process may use, in seconds, where the system enforces it (Linux and
 # macOS). It stops a parser caught in a loop on a server without FORENSIC_INGEST_MAX_S. 0 is no limit.
 FORENSIC_PARSE_MAX_CPU_S = _env_int("FORENSIC_PARSE_MAX_CPU_S", 6 * 3600)
+# The decoders a parse of a long event log (32 MiB and more) into a server store is shared between;
+# 0 is one fewer than the processors, eight at most, and 1 reads every log in one process.
+FORENSIC_PARSE_WORKERS = _env_int("FORENSIC_PARSE_WORKERS", 0)
 # An account (name or number) the parse processes run as when the server runs as root on Linux or
 # macOS. Empty runs them as the server's own account. A name the system does not know stops the
 # server here rather than every parse later.

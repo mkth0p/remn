@@ -29,6 +29,7 @@ from services.parsers import evtx_parser, m365
 # and look-alike checks, tldextract and requests, about half the start of a parse process, which
 # a parse of event logs does not need.
 if TYPE_CHECKING:
+    from services.ingest.blocks import Block, Decoder
     from services.parsers.mail.common import ParseContext
 
 log = logging.getLogger(__name__)
@@ -348,7 +349,8 @@ def member_to_tempfile(member: Member, tmp_dir: str, suffix: str = ".member") ->
 # ---------------------------------------------------------------------------
 class EvtxSource:
     """Iterates events from a single EVTX, event records exported as XML, a cloud export, or an
-    archive of them, tagging rows with sourceFile."""
+    archive of them, tagging rows with sourceFile. With a decoder, a long .evtx comes as blocks of
+    rows (services/ingest/blocks.py) rather than row by row."""
 
     def __init__(
         self,
@@ -361,8 +363,10 @@ class EvtxSource:
         deadline: float | None = None,
         seen: m365.RecordKeys | None = None,
         dates: m365.DateSetting | None = None,
+        decoder: Decoder | None = None,
     ) -> None:
         self.name = name
+        self.decoder = decoder
         self.path = path
         self.data = data
         self.tmp_dir = tmp_dir
@@ -382,7 +386,7 @@ class EvtxSource:
         head = (data or b"")[:SNIFF_BYTES] if data is not None else _read_head(path, SNIFF_BYTES)
         self.format = detect_evtx_format(name, head)
 
-    def __iter__(self) -> Iterator[dict[str, Any]]:
+    def __iter__(self) -> Iterator[dict[str, Any] | Block]:
         if self.format in ("evtx", evtx_parser.XML_FORMAT):
             src: Any = self.path if self.path else io.BytesIO(self.data or b"")
             yield from self._iter_one(src, self.name, self.format)
@@ -440,8 +444,13 @@ class EvtxSource:
             self.stats.errors += 1
             self.files.append({"name": source_file, "status": "error", "error": error_text(exc)})
 
-    def _iter_one(self, src: Any, source_file: str, fmt: str = "evtx") -> Iterator[dict[str, Any]]:
+    def _iter_one(self, src: Any, source_file: str, fmt: str = "evtx") -> Iterator[dict[str, Any] | Block]:
         try:
+            if fmt == "evtx" and self.decoder is not None and isinstance(src, str) and self.decoder.takes(src):
+                for block in self.decoder.blocks(src, self.include_raw, self.stats, source_file):
+                    block.set["sourceFile"] = source_file
+                    yield block
+                return
             rows = (
                 evtx_parser.iter_xml_events(src, include_raw=self.include_raw, stats=self.stats)
                 if fmt == evtx_parser.XML_FORMAT

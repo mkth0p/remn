@@ -18,6 +18,7 @@ from typing import Any
 from forensic.build import VERSION
 from services.analysis import hayabusa
 from services.ingest import staging
+from services.ingest.blocks import Block, Decoder
 from services.ingest.pipeline import (
     REST_OF_ARCHIVE,
     SNIFF_BYTES,
@@ -178,6 +179,8 @@ class PackageSource:
         self.not_scanned_bytes = 0
         self.findings: list[dict[str, Any]] = []
         self.engine_summaries: list[dict[str, Any]] = []
+        # decodes a long event log on several processors, when the caller takes blocks of rows
+        self.decoder: Decoder | None = None
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -209,7 +212,14 @@ class PackageSource:
 
     def _emit(self, entry: dict[str, Any], member_name: str, index: int, rows) -> Iterator[dict[str, Any]]:
         """Stamp provenance onto a member's rows and account for them against the package."""
-        for row_index, (kind, row) in enumerate(rows):
+        row_index = -1
+        for kind, row in rows:
+            if isinstance(row, Block):
+                self._stamp(row, entry, member_name, index, row_index + 1)
+                row_index += row.n
+                yield row
+                continue
+            row_index += 1
             if row.get("artifactType") == "collection-summary" and len(self.expectations) < MAX_EXPECTATIONS:
                 self.expectations.append(row["data"])
             row.update(type=kind, packageId=self.package_id, sourceFile=member_name, sourceSha256=entry["sha256"], memberIndex=index)
@@ -229,6 +239,20 @@ class PackageSource:
                 time_range["firstTs"] = ts if time_range["firstTs"] is None else min(ts, time_range["firstTs"])
                 time_range["lastTs"] = ts if time_range["lastTs"] is None else max(ts, time_range["lastTs"])
             yield row
+
+    def _stamp(self, block: Block, entry: dict[str, Any], member_name: str, index: int, start: int) -> None:
+        """What _emit writes on each row, on a block of an event log's rows."""
+        block.set.update(packageId=self.package_id, sourceFile=member_name, sourceSha256=entry["sha256"], memberIndex=index)
+        block.set.update(recordKind="event", parserVersion=f"remn/{VERSION}")
+        block.start = start
+        if self.context.get("host"):
+            block.fill["computer"] = self.context["host"]
+        entry["count"] += block.n
+        self.counts["events"] += block.n
+        time_range = self.ranges["eventRange"]
+        if block.first_ts is not None and block.last_ts is not None:
+            time_range["firstTs"] = block.first_ts if time_range["firstTs"] is None else min(block.first_ts, time_range["firstTs"])
+            time_range["lastTs"] = block.last_ts if time_range["lastTs"] is None else max(block.last_ts, time_range["lastTs"])
 
     def _decode_one(self, held: tuple[dict[str, Any], str, str, int], raw_records=None, failure: str | None = None) -> Iterator[dict[str, Any]]:
         """Turn one held-back artifact into rows, whether a group decoded it or it decoded alone."""
@@ -804,7 +828,9 @@ class PackageSource:
                 elif (
                     head.startswith(b"ElfFile\x00") or low.endswith(".evtx") or m365.detect_format(member.name, head) or evtx_parser.looks_like_event_xml(head)
                 ):
-                    source = EvtxSource(member.name, tmp_path, None, self.tmp_dir, self.include_raw, seen=self.seen_records, dates=self.dates)
+                    source = EvtxSource(
+                        member.name, tmp_path, None, self.tmp_dir, self.include_raw, seen=self.seen_records, dates=self.dates, decoder=self.decoder
+                    )
                     entry["format"] = source.format
                     rows = (("event", r) for r in source)
                 elif (
