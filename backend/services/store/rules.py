@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from services.store import sharedscan
 from services.store.casestore import CaseStore, QueryStopped, TimeLimit, q
 from services.store.sqlfilter import RE_VALUE_MAX, Ctx, FilterError, _setting, compile_cond, long_value_condition, resolve
 
@@ -159,6 +160,31 @@ def _where_sql(rule: dict[str, Any], settings: dict[str, Any], ctx: Ctx, ts_fiel
     return where
 
 
+def _stages(rule: dict[str, Any], settings: dict[str, Any]) -> sharedscan.Stages:
+    """The conditions of _where_sql one by one, for a scan shared with other rules."""
+
+    def compiled(cond: dict[str, Any]) -> tuple[str, list[Any]]:
+        ctx = Ctx(source="events", settings=settings, re_max=RE_VALUE_MAX)
+        return compile_cond(cond, ctx), ctx.params
+
+    out = sharedscan.Stages(where=[compiled({k: v}) for k, v in (rule.get("where") or {}).items()])
+    if rule.get("exclude"):
+        sql, params = compiled(rule["exclude"])
+        out.exclude = [(f"NOT ({sql})", params)]
+    ctx = Ctx(source="events", settings=settings, re_max=RE_VALUE_MAX)
+    if tsql := _time_sql(rule, settings, ctx, "ts"):
+        out.time = [(tsql, ctx.params)]
+    out.event_ids = _rule_event_ids(rule.get("where"))
+    return out
+
+
+def _finds_nothing(rule: dict[str, Any]) -> bool:
+    """Whether a rule none of whose rows are left has no finding: all but one that counts, over
+    the whole case, up to a threshold that nought meets."""
+    threshold = parse_threshold(rule.get("threshold"))
+    return bool(rule.get("group_by")) or not threshold or not _cmp(threshold[0], 0, threshold[1])
+
+
 def rule_problem(rule: dict[str, Any]) -> str | None:
     """Why neither engine would run a rule as written, or None. A key the engines would skip
     without a word is refused instead, so the author learns the rule does less than it says.
@@ -250,10 +276,17 @@ def values_cut_detail(rows: int) -> str:
 
 
 def run_rule(
-    store: CaseStore, rule: dict[str, Any], settings: dict[str, Any], notes: dict[str, Any] | None = None, *, long_fields: set[str] | None = None
+    store: CaseStore,
+    rule: dict[str, Any],
+    settings: dict[str, Any],
+    notes: dict[str, Any] | None = None,
+    *,
+    long_fields: set[str] | None = None,
+    tally: sharedscan.Tally | None = None,
 ) -> list[dict[str, Any]]:
     """The findings of one rule. With notes, what the run says of it (the findings left out, the rows its regular
-    expressions read in part); long_fields, when given, are the only fields in which a row can hold a long value."""
+    expressions read in part); long_fields, when given, are the only fields in which a row can hold a long value;
+    tally, when given, is what a scan shared with other rules counted of its rows."""
     problem = rule_problem(rule)
     if problem:
         raise FilterError(problem)
@@ -271,7 +304,16 @@ def run_rule(
         cut = long_value_rows(store, rule, settings)
         if cut:
             notes["longValues"] = cut
-    where = _where_sql(rule, settings, ctx, ts_field)
+    if tally is not None and not tally.timed and _finds_nothing(rule):
+        return []
+
+    def rows_sql(ctx: Ctx) -> str:
+        """The condition on the rule's rows: their ids when a shared scan listed them, else its own conditions."""
+        if tally is not None and tally.ids is not None:
+            return f"id IN (SELECT unnest({ctx.p(tally.ids)}::BIGINT[]))"
+        return _where_sql(rule, settings, ctx, ts_field)
+
+    where = rows_sql(ctx)
     base = {
         "ruleId": rule["id"],
         "title": rule.get("title") or rule["id"],
@@ -296,13 +338,13 @@ def run_rule(
         # Per-row rules that match thousands of rows are collapsed into one finding per entity combination
         # (e.g. "logon outside business hours: user X on host Y, 154 times") instead of 2000 identical alerts.
         collapse_after = int(rule.get("collapse_after") or COLLAPSE_AFTER)
-        total = int(cur.execute(f"SELECT count(*) FROM {source} WHERE {where}", ctx.params).fetchone()[0])
+        total = tally.timed if tally is not None else int(cur.execute(f"SELECT count(*) FROM {source} WHERE {where}", ctx.params).fetchone()[0])
         if total > collapse_after:
             grouped = dict(rule)
             grouped["group_by"] = [f for f in entity_fields if f in _GROUPABLE.get(source, entity_fields)] or entity_fields[:2]
             grouped["threshold"] = ">= 1"
             grouped["_collapsed"] = True
-            out = run_rule(store, grouped, settings, notes)
+            out = run_rule(store, grouped, settings, notes, tally=tally)
             for f in out:
                 f["escalation"] = (f.get("escalation") or "") or f"collapsed: {total:,} matching rows"
             return out
@@ -337,7 +379,7 @@ def run_rule(
     any_sql = compile_cond(rule["any_in_group"], ctx) if rule.get("any_in_group") else None
     extra_ents = [f for f in entity_fields if f not in group_by]
     eexprs = _entity_exprs(extra_ents, ctx)
-    where = _where_sql(rule, settings, ctx, ts_field)
+    where = rows_sql(ctx)
 
     if not window:
         # a group cites its rows in time order, rows of the same time by id and rows without a time
@@ -694,8 +736,9 @@ def _empty_positive_settings(cond: dict[str, Any] | None, settings: dict[str, An
     return acc
 
 
-def diagnose_zero(store: CaseStore, rule: dict[str, Any], settings: dict[str, Any]) -> dict[str, Any]:
-    """Explain why a rule produced zero findings (funnel: settings -> where -> exclude -> time -> threshold)."""
+def diagnose_zero(store: CaseStore, rule: dict[str, Any], settings: dict[str, Any], tally: sharedscan.Tally | None = None) -> dict[str, Any]:
+    """Explain why a rule produced zero findings (funnel: settings -> where -> exclude -> time -> threshold).
+    The rows left at each step are counted, unless a shared scan has counted them (tally)."""
     source = rule_source(rule)
     ts_field = "date" if source == "mails" else "ts"
     base = {"ruleId": rule["id"], "matched": 0, "afterExclude": 0, "afterTime": 0}
@@ -706,13 +749,14 @@ def diagnose_zero(store: CaseStore, rule: dict[str, Any], settings: dict[str, An
     cur = store.cursor()
     ctx = Ctx(source=source, settings=settings, re_max=RE_VALUE_MAX)
     where = compile_cond(rule.get("where"), ctx)
-    n_where = int(cur.execute(f"SELECT count(*) FROM {source} WHERE {where}", ctx.params).fetchone()[0])
+    n_where = tally.where if tally is not None else int(cur.execute(f"SELECT count(*) FROM {source} WHERE {where}", ctx.params).fetchone()[0])
     if n_where == 0:
         if missing:
             return {**base, "reason": "missing_setting", "detail": f"empty setting(s): {', '.join(missing)}"}
         detail = None
         ids = _rule_event_ids(rule.get("where"))
-        if ids and source == "events":
+        # a run that shares scans has already set aside the rules none of whose event ids are here
+        if ids and source == "events" and tally is None:
             present = int(cur.execute(f'SELECT count(*) FROM events WHERE "eventId" IN ({", ".join(str(i) for i in ids)})').fetchone()[0])
             if present == 0:
                 detail = f"event id(s) {', '.join(map(str, ids))} absent from this case (channel not collected?)"
@@ -721,13 +765,13 @@ def diagnose_zero(store: CaseStore, rule: dict[str, Any], settings: dict[str, An
     w2 = compile_cond(rule.get("where"), ctx2)
     if rule.get("exclude"):
         w2 += f" AND NOT ({compile_cond(rule['exclude'], ctx2)})"
-    n_ex = int(cur.execute(f"SELECT count(*) FROM {source} WHERE {w2}", ctx2.params).fetchone()[0])
+    n_ex = tally.kept if tally is not None else int(cur.execute(f"SELECT count(*) FROM {source} WHERE {w2}", ctx2.params).fetchone()[0])
     if n_ex == 0:
         return {**base, "matched": n_where, "reason": "all_excluded", "detail": "every matching row is on a whitelist (exclude clause)"}
     tsql = _time_sql(rule, settings, ctx2, ts_field)
     n_t = n_ex
     if tsql:
-        n_t = int(cur.execute(f"SELECT count(*) FROM {source} WHERE {w2} AND {tsql}", ctx2.params).fetchone()[0])
+        n_t = tally.timed if tally is not None else int(cur.execute(f"SELECT count(*) FROM {source} WHERE {w2} AND {tsql}", ctx2.params).fetchone()[0])
         if n_t == 0:
             return {
                 **base,
@@ -740,6 +784,21 @@ def diagnose_zero(store: CaseStore, rule: dict[str, Any], settings: dict[str, An
     if rule.get("window"):
         detail += f" within {rule['window']}"
     return {**base, "matched": n_where, "afterExclude": n_ex, "afterTime": n_t, "reason": "below_threshold", "detail": detail}
+
+
+def _shared_stages(rules: list[dict[str, Any]], settings: dict[str, Any], present: tuple[set[int], set[str]]) -> dict[int, sharedscan.Stages]:
+    """The conditions of the event rules that can share a scan, by the rule's place in the run."""
+    out: dict[int, sharedscan.Stages] = {}
+    for i, rule in enumerate(rules):
+        if rule.get("enabled") is False or rule.get("source") != "events":
+            continue
+        try:
+            if not rule_not_applicable(rule, *present) and not rule_problem(rule):
+                out[i] = _stages(rule, settings)
+        except Exception:  # noqa: BLE001
+            # a rule that does not compile says so when it is run
+            continue
+    return out
 
 
 def run_rules(
@@ -773,6 +832,11 @@ def run_rules(
         # held to a rule's limit and stopped by a cancel, as the rules are: a stopped scan cannot tell (None)
         with TimeLimit(rule_max_s, RULE_STOPPED, cancelled):
             long_fields[source] = fields_with_long_values(store, source, fields, settings) if fields else set()
+    # the scans the event rules share, each made when the run reaches the first of its rules
+    scans = sharedscan.SharedScans(
+        store, _shared_stages(rules, settings, present) if present is not None else {}, lambda: TimeLimit(rule_max_s, RULE_STOPPED, cancelled)
+    )
+    no_mails = any(r.get("source") == "mails" for r in rules) and not store.cursor().execute("SELECT id FROM mails LIMIT 1").fetchall()
     # where a cancel stopped the run: the rule from which on the enabled rules did not run
     stopped_at = len(rules)
     for i, rule in enumerate(rules):
@@ -791,10 +855,20 @@ def run_rules(
                 if progress:
                     progress({"index": i + 1, "total": len(rules), "ruleId": rule.get("id"), "findings": 0, "ms": 0})
                 continue
+        tally = sharedscan.Tally(0, 0, 0, []) if no_mails and rule.get("source") == "mails" else None
+        if tally is None:
+            try:
+                tally = scans.tally(i)
+            except QueryStopped:
+                # past the limit together: each is run on its own, under the limit of one rule
+                if cancelled and cancelled():
+                    stopped_at = i
+                    break
+            t0 = time.time()
         notes: dict[str, Any] = {}
         try:
             with TimeLimit(rule_max_s, RULE_STOPPED, cancelled):
-                found = run_rule(store, rule, settings, notes, long_fields=long_fields.get(rule.get("source")))
+                found = run_rule(store, rule, settings, notes, long_fields=long_fields.get(rule.get("source")), tally=tally)
         except QueryStopped as exc:
             if cancelled and cancelled():
                 # stopped by the cancel, not by the limit: the rule did not finish and is not counted
@@ -836,7 +910,7 @@ def run_rules(
         if not found and not failed and diagnose:
             try:
                 with TimeLimit(rule_max_s, RULE_STOPPED, cancelled):
-                    diagnostics.append(diagnose_zero(store, rule, settings))
+                    diagnostics.append(diagnose_zero(store, rule, settings, tally))
             except Exception as exc:  # noqa: BLE001
                 if cancelled and cancelled():
                     # the rule ran and is counted; only the reason it found nothing was not looked for
