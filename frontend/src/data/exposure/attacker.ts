@@ -22,8 +22,8 @@ export interface AttackerInput {
   /** only accesses between these times count, when set (UTC milliseconds) */
   from?: number | null
   to?: number | null
-  /** the mail evidence read as each mailbox, by address in lower case, where the analyst corrected it */
-  mailboxEvidence?: Record<string, number[]>
+  /** the mail evidence read as a mailbox (its address in lower case), where the analyst corrected it */
+  mailboxEvidence?: { mailbox: string; evidenceId: number }[]
 }
 
 export type Actor = 'attacker' | 'owner' | 'undecided'
@@ -45,7 +45,7 @@ export async function loadAttackerInput(caseId: number): Promise<AttackerInput> 
     ownerAddresses: list(v.ownerAddresses),
     from: typeof v.from === 'number' ? v.from : null,
     to: typeof v.to === 'number' ? v.to : null,
-    ...(v.mailboxEvidence ? { mailboxEvidence: v.mailboxEvidence } : {}),
+    ...(Array.isArray(v.mailboxEvidence) && v.mailboxEvidence.length ? { mailboxEvidence: v.mailboxEvidence } : {}),
   }
 }
 
@@ -77,4 +77,18 @@ export function actorOf(a: Source, input: AttackerInput): Actor {
   if (a.sessions.some((s) => has(input.sessions, s))) return attacker()
   if (a.app && has(input.apps, a.app)) return attacker()
   return 'undecided'
+}
+
+/** The input with a source set as the attacker's or the owner's, or as neither: by its address, else its session, else its application. */
+export function markSource(input: AttackerInput, source: { ip: string | null; session: string | null; app: string | null }, actor: Actor): AttackerInput {
+  const [theirs, owners, value] = source.ip
+    ? (['addresses', 'ownerAddresses', source.ip] as const)
+    : source.session
+      ? (['sessions', 'ownerSessions', source.session] as const)
+      : (['apps', null, source.app ?? ''] as const)
+  if (!value) return input
+  const without = (xs: string[]) => xs.filter((x) => x.toLowerCase() !== value.toLowerCase())
+  const next = { ...input, [theirs]: without(input[theirs]), ...(owners ? { [owners]: without(input[owners]) } : {}) }
+  const to = actor === 'attacker' ? theirs : actor === 'owner' ? owners : null
+  return to ? { ...next, [to]: [...next[to], value] } : next
 }

@@ -256,7 +256,13 @@ export function buildExposure(x: ExposureInput): Exposure {
   const forwards = forwardPeriods(accesses, attacker)
   const messages = new Map<string, ExposedMessage>()
 
-  const add = (mailbox: string, id: string | null, mail: MailRef | null, e: MessageEvidence, extra: { subject?: string | null; from?: string | null; folder?: string | null; attachments?: string } = {}) => {
+  const add = (
+    mailbox: string,
+    id: string | null,
+    mail: MailRef | null,
+    e: MessageEvidence,
+    extra: { subject?: string | null; from?: string | null; folder?: string | null; attachments?: string } = {},
+  ) => {
     const key = `${mailbox}\u0000${id ? idKey(id) : `mail:${mail!.id}`}`
     let m = messages.get(key)
     if (!m) {
@@ -336,7 +342,13 @@ export function buildExposure(x: ExposureInput): Exposure {
   for (const p of forwards) {
     const delivered = traces.filter((t) => t.delivered && p.to.includes(t.recipient.toLowerCase()) && (t.ts == null || p.from == null || t.ts >= p.from))
     for (const t of delivered)
-      add(p.mailbox, t.messageId, heldAs(p.mailbox, t.messageId), { rowId: t.rowId, way: 'forwarded', operation: 'MessageTrace', ts: t.ts, ip: null, session: null }, { subject: t.subject, from: t.sender })
+      add(
+        p.mailbox,
+        t.messageId,
+        heldAs(p.mailbox, t.messageId),
+        { rowId: t.rowId, way: 'forwarded', operation: 'MessageTrace', ts: t.ts, ip: null, session: null },
+        { subject: t.subject, from: t.sender },
+      )
     for (const m of x.held?.get(p.mailbox) ?? []) {
       if (m.date == null || p.from == null || m.date < p.from || (p.until != null && m.date > p.until)) continue
       if (m.from.toLowerCase() === p.mailbox) continue // a forward takes what arrives, not what is sent
@@ -421,5 +433,13 @@ export function buildExposure(x: ExposureInput): Exposure {
   const elsewhere: Limit[] = accesses
     .filter((a) => a.kind === 'audit-change' && !boxes.has(a.mailbox) && actorOf(a, attacker) !== 'owner')
     .map((a) => ({ kind: 'audit-changed', mailbox: a.mailbox, operation: a.operation, ts: a.ts }))
-  return { mailboxes, messages: list, sources: accessSources(accesses, attacker), limits: [...cut, ...rowsCut, ...elsewhere] }
+  return {
+    mailboxes,
+    messages: list, // what carries no address, session or application (the service's own work) cannot be told apart, so it is not offered
+    sources: accessSources(
+      accesses.filter((a) => a.ip || a.sessions.length || a.app),
+      attacker,
+    ),
+    limits: [...cut, ...rowsCut, ...elsewhere],
+  }
 }

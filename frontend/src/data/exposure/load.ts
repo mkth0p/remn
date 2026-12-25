@@ -119,7 +119,8 @@ const OWN_SHARE = 0.3
 async function mailEvidenceOf(source: DataSource, mailboxes: string[], files: { id: number }[], input: AttackerInput, signal?: AbortSignal): Promise<Map<string, number[]>> {
   const out = new Map<string, number[]>()
   const share = new Map<number, { mailbox: string; share: number }>()
-  const open = mailboxes.filter((m) => !input.mailboxEvidence?.[m])
+  const chosen = input.mailboxEvidence ?? []
+  const open = mailboxes.filter((m) => !chosen.some((c) => c.mailbox === m))
   for (const f of open.length ? files : []) {
     const own: Condition = { field: 'evidenceId', op: 'eq', value: f.id }
     const total = await source.countMails({ conditions: [own] }, signal)
@@ -132,7 +133,7 @@ async function mailEvidenceOf(source: DataSource, mailboxes: string[], files: { 
     }
   }
   for (const [id, s] of share) out.set(s.mailbox, [...(out.get(s.mailbox) ?? []), id])
-  for (const m of mailboxes) if (input.mailboxEvidence?.[m]) out.set(m, input.mailboxEvidence[m])
+  for (const c of chosen) if (mailboxes.includes(c.mailbox) && files.some((f) => f.id === c.evidenceId)) out.set(c.mailbox, [...(out.get(c.mailbox) ?? []), c.evidenceId])
   return out
 }
 
@@ -164,7 +165,16 @@ export async function loadExposure(kase: Case, input: AttackerInput, signal?: Ab
     for (const r of found.rows) {
       const d = (r.data ?? {}) as Record<string, unknown>
       const id = String(d.InternetMessageId ?? '')
-      if (id) traces.push({ rowId: r.id!, ts: r.ts, messageId: id, subject: String(r.objectName ?? ''), sender: String(r.subjectUser ?? ''), recipient: String(r.targetUser ?? ''), delivered: r.level !== 3 })
+      if (id)
+        traces.push({
+          rowId: r.id!,
+          ts: r.ts,
+          messageId: id,
+          subject: String(r.objectName ?? ''),
+          sender: String(r.subjectUser ?? ''),
+          recipient: String(r.targetUser ?? ''),
+          delivered: r.level !== 3,
+        })
     }
   }
 

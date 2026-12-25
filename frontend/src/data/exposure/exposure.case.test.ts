@@ -1,33 +1,17 @@
-import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { defaultSettings, getDb, RemnDB, setDb, type Case } from '../../db/schema'
+import { getDb, RemnDB, setDb, type Case } from '../../db/schema'
 import { getSource } from '../source'
 import { emptyInput, loadAttackerInput, saveAttackerInput, type AttackerInput } from './attacker'
 import type { Way } from './exposure'
 import { loadExposure, type LoadedExposure } from './load'
 import { scanMessages } from './scan'
+import { ALICE, answer as key, attackerInput, writeTestCase } from './testCase'
 
 /**
  * A compromised mailbox read end to end: files the synthetic generator writes, parsed by the server
  * (tools/exposure_fixture.py), read from a browser case, compared with the answer written down with
  * the plan (samples/synthetic/make_exposure.py).
  */
-interface Fixture {
-  answer: {
-    attacker: { addresses: string[]; sessions: string[] }
-    owner: { addresses: string[] }
-    alice: Record<Way | 'notHeld' | 'never', string[]>
-    answers: Record<string, string>
-    personalData: Record<string, number[]>
-    attachments: { total: number; unread: number }
-  }
-  evidence: { name: string; kind: 'evtx' | 'mail'; rows: Record<string, unknown>[] }[]
-}
-const fixture = JSON.parse(gunzipSync(readFileSync(new URL('../../../../tests/fixtures/exposure/case.json.gz', import.meta.url))).toString('utf8')) as Fixture
-const key = fixture.answer
-const ALICE = 'alice@contoso.example'
-
 let kase: Case
 let input: AttackerInput
 let result: LoadedExposure
@@ -35,22 +19,8 @@ const sorted = (xs: (string | null)[]) => [...xs].map((x) => (x ?? '').toLowerCa
 
 beforeAll(async () => {
   setDb(new RemnDB('exposure-case'))
-  const db = getDb()
-  const id = await db.cases.add({ name: 'x', createdAt: 1, updatedAt: 1, settings: defaultSettings(), storage: 'browser' })
-  kase = (await db.cases.get(id))!
-  for (const e of fixture.evidence) {
-    const evidenceId = await db.evidence.add({ caseId: id, name: e.name, size: 1, kind: e.kind, integrity: 'verified', addedAt: 1, status: 'done', count: e.rows.length })
-    for (const row of e.rows) {
-      if (e.kind === 'evtx') {
-        await db.events.add({ ...row, caseId: id, evidenceId } as never)
-        continue
-      }
-      const { bodyText, bodyHtml, headersText, visibleText, attachmentText, ...mail } = row as Record<string, never>
-      const mailId = await db.mails.add({ ...(mail as object), caseId: id, evidenceId } as never)
-      await db.mailBodies.put({ mailId, caseId: id, bodyText, bodyHtml, headersText, visibleText, attachmentText })
-    }
-  }
-  input = { ...emptyInput(), addresses: key.attacker.addresses, sessions: key.attacker.sessions, ownerAddresses: key.owner.addresses }
+  kase = await writeTestCase()
+  input = attackerInput()
   result = await loadExposure(kase, input)
 })
 
@@ -60,7 +30,13 @@ const limit = (mailbox: string, kind: string) => box(mailbox).limits.filter((l) 
 
 describe('a compromised mailbox', () => {
   it.each(['read', 'sent', 'forwarded', 'synced', 'handled', 'in-forward-period'] as Way[])('lists exactly the messages %s', (way) => {
-    expect(sorted(ofAlice().filter((m) => m.ways.includes(way)).map((m) => m.messageId))).toEqual(sorted(key.alice[way]))
+    expect(
+      sorted(
+        ofAlice()
+          .filter((m) => m.ways.includes(way))
+          .map((m) => m.messageId),
+      ),
+    ).toEqual(sorted(key.alice[way]))
   })
 
   it('names no message the attacker did not reach', () => {
@@ -78,7 +54,13 @@ describe('a compromised mailbox', () => {
       expect(m.evidence.length).toBeGreaterThan(0)
       for (const e of m.evidence) expect(await getDb().events.get(e.rowId)).toBeTruthy()
     }
-    expect(sorted(ofAlice().filter((m) => !m.mail).map((m) => m.messageId))).toEqual(sorted(key.alice.notHeld))
+    expect(
+      sorted(
+        ofAlice()
+          .filter((m) => !m.mail)
+          .map((m) => m.messageId),
+      ),
+    ).toEqual(sorted(key.alice.notHeld))
     // sent and since deleted: the audit record still gives its subject
     expect(ofAlice().find((m) => m.messageId!.startsWith('<fraud2'))).toMatchObject({ subject: 'Urgent payment', mail: null })
   })

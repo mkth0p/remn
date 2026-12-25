@@ -60,7 +60,8 @@ export const OPERATIONS = [...READ, ...SENT, ...HANDLED, ...RULE, ...RULE_OFF, .
 
 const FORWARD_FIELDS = ['ForwardTo', 'ForwardAsAttachmentTo', 'RedirectTo', 'ForwardingSmtpAddress', 'ForwardingAddress']
 /** what narrows an inbox rule to some messages */
-const CONDITION = /(ContainsWords|^From$|^SentTo$|FromAddress|RecipientAddress|^HasAttachment$|^WithImportance$|^MyNameIn|^SentOnlyToMe$|^WithinSizeRange|^MessageTypeMatches$|^FlaggedForAction$|^RuleCondition$)/i
+const CONDITION =
+  /(ContainsWords|^From$|^SentTo$|FromAddress|RecipientAddress|^HasAttachment$|^WithImportance$|^MyNameIn|^SentOnlyToMe$|^WithinSizeRange|^MessageTypeMatches$|^FlaggedForAction$|^RuleCondition$)/i
 
 const text = (v: unknown): string => (v == null ? '' : String(v))
 const json = (v: unknown): unknown => {
@@ -79,10 +80,11 @@ export const idKey = (id: string) => id.trim().toLowerCase()
 
 /** The folder's own name, the last part of its path ("\Inbox", "Top of Personal Folders/Inbox"). */
 export const folderLeaf = (path: string) =>
-  (path
-    .split(/[\\/]/)
-    .filter((p) => p.trim())
-    .pop() ?? ''
+  (
+    path
+      .split(/[\\/]/)
+      .filter((p) => p.trim())
+      .pop() ?? ''
   )
     .trim()
     .toLowerCase()
@@ -117,8 +119,7 @@ export function readAccess(row: EventRow): Access | null {
     // both cmdlets also run in ordinary administration: only turning recording off counts
     if (text(d.UnifiedAuditLogIngestionEnabled).toLowerCase() !== 'false' && !isTrue(d.AuditBypassEnabled)) return null
     kind = 'audit-change'
-  }
-  else if (RULE_OFF.includes(op)) {
+  } else if (RULE_OFF.includes(op)) {
     kind = 'forwarding-off'
     forward = { to: [], rule: text(row.objectName) || null, conditional: false }
   } else if (RULE.includes(op)) {
@@ -154,9 +155,7 @@ export function readAccess(row: EventRow): Access | null {
   const affected = json(d.AffectedItems)
   if (Array.isArray(affected))
     for (const it of affected as Record<string, unknown>[]) if (it && typeof it === 'object' && it.InternetMessageId) describe(text(it.InternetMessageId), it.Subject, it.Attachments)
-  const folders = text(d.Folders)
-    .split('; ')
-    .filter(Boolean)
+  const folders = text(d.Folders).split('; ').filter(Boolean)
   const single = folderOf(d['Item.ParentFolder']) ?? (text(d['Folder.Path']) || null)
   if (!folders.length && single) folders.push(single)
   // a mailbox cmdlet is run by an administrator, or the attacker, on the mailbox its Identity names

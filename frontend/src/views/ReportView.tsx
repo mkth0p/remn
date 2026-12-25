@@ -63,6 +63,7 @@ export function ReportView() {
     setSummaryBy,
     summaryAt,
     setSummaryAt,
+    exposure,
     fontData,
     scope,
   } = useReportData(kase)
@@ -195,6 +196,7 @@ export function ReportView() {
     storiesDismissed: printedStories.dismissed,
     storyDecisionsOrphaned: printedStories.decisionsOrphaned,
     questions,
+    exposure,
     scope,
     ruleAuthors: ruleAuthors(ruleMap.values()),
   })

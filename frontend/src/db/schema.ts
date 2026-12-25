@@ -673,6 +673,8 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'engine-duplicates',
     // the attacker's sessions and addresses the mailbox exposure is worked out from (data/exposure/attacker.ts)
     'exposure',
+    // the counts worked out from them, as the Mailbox exposure page last showed them, for the report
+    'exposure-result',
   ].map((p) => `${p}-${caseId}`)
 
 /** kv keys of one case that carry an extra suffix after the case id (one record per hypothesis). */

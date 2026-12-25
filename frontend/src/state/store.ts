@@ -18,6 +18,7 @@ export type View =
   | 'findings'
   | 'stories'
   | 'graph'
+  | 'exposure'
   | 'timeline'
   | 'iocs'
   | 'ai'

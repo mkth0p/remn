@@ -155,7 +155,7 @@ export const fold = (s: string) =>
 const near = (words: RegExp) => (around: () => string) => words.test(around())
 const cardWords = near(/\b(carte|card|cb|visa|mastercard|amex|cvv|cvc|expir)/)
 const nirWords = near(/securite sociale|\bnir\b|\bn[°o]? ?secu|\binsee\b|immatriculation/)
-const TITLE = "(?:n[°ºo]\\.?|num[ée]ro|number|no\\.?|#)?"
+const TITLE = '(?:n[°ºo]\\.?|num[ée]ro|number|no\\.?|#)?'
 
 const FINDERS: Finder[] = [
   {
@@ -266,17 +266,26 @@ const FINDERS: Finder[] = [
   {
     id: 'postal-address',
     re: /(?<![\w./-])\d{1,4}(?: ?(?:bis|ter|quater|[a-d]))?,? {1,2}(?:rue|avenue|av\.|boulevard|bd\.?|place|chemin|impasse|all[ée]e|route|quai|cours|square|passage) [^\n\d,;<>]{3,60}[\s,;-]{1,6}(?:(?:F-)?\d{5}|[^\n\d<>]{3,40}[\s,-]{1,3}\d{5})(?!\d)/gi,
-    value: (m) => fold(m[0]).replace(/[^a-z0-9]+/g, ' ').trim(),
+    value: (m) =>
+      fold(m[0])
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim(),
   },
   {
     id: 'postal-address',
     re: /(?<![\w./-])\d{1,5}[a-z]? (?:[A-Z][\w'’]{1,20} ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Drive|Dr|Square|Way|Close|Court|Boulevard|Blvd)\b[\s,.][^<>]{0,60}?(?:\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b|\b[A-Z]{2} \d{5}\b)/g,
-    value: (m) => fold(m[0]).replace(/[^a-z0-9]+/g, ' ').trim(),
+    value: (m) =>
+      fold(m[0])
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim(),
   },
   {
     id: 'postal-address',
     re: /(?<!\p{L})\p{Lu}[\p{L}-]{2,30}(?:stra(?:ß|ss)e|str\.|weg|platz|allee) \d{1,4}[a-z]?[\s,]{1,4}(?:D-)?\d{5} \p{Lu}\p{L}+/gu,
-    value: (m) => fold(m[0]).replace(/[^a-z0-9]+/g, ' ').trim(),
+    value: (m) =>
+      fold(m[0])
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim(),
   },
   {
     id: 'password',
@@ -293,7 +302,10 @@ const SUBJECTS: { id: CategoryId; re: RegExp }[] = [
     re: /\b(?:arrets? (?:de travail|maladie)|certificats? medica(?:l|ux)|dossiers? medica(?:l|ux)|comptes?[ -]rendus? (?:medical|d'hospitalisation|operatoire)|hospitalise[es]?|hospitalisation|medecine? (?:traitant|du travail)|ordonnance medicale|traitement medical|accident du travail|mi-temps therapeutique|avis d'inaptitude|pension d'invalidite|handicap(?:e|ee|es)?|rqth|grossesse|enceinte|conge maternite|bilan sanguin|analyses? de sang|feuilles? de soins?|carte vitale|chimiotherapie|depression|burn[ -]?out|sick (?:leave|note)|medical (?:certificate|records?|report|condition|leave)|diagnosed with|hospitali[sz]ed|pregnan(?:t|cy)|maternity leave|disability|blood test|chemotherapy|surgery|doctor's note|health insurance (?:number|claim))\b/,
   },
   { id: 'union', re: /\b(?:delegue[es]? syndica(?:l|le|ux)|adhesion syndicale|cotisations? syndicales?|syndique[es]?|(?:trade|labou?r) union (?:member|membership|dues|representative))\b/ },
-  { id: 'beliefs', re: /\b(?:confession religieuse|convictions? (?:religieuses?|politiques?)|appartenance (?:religieuse|politique|ethnique)|origine ethnique|adherente? au parti|religious beliefs?|political (?:opinions?|affiliation)|ethnic origin|racial origin)\b/ },
+  {
+    id: 'beliefs',
+    re: /\b(?:confession religieuse|convictions? (?:religieuses?|politiques?)|appartenance (?:religieuse|politique|ethnique)|origine ethnique|adherente? au parti|religious beliefs?|political (?:opinions?|affiliation)|ethnic origin|racial origin)\b/,
+  },
   { id: 'private-life', re: /\b(?:orientation sexuelle|vie sexuelle|sexual orientation|sex life|homosexuel(?:le)?s?|transgenre|transgender)\b/ },
   {
     id: 'justice',
