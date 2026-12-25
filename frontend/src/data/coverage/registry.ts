@@ -161,7 +161,7 @@ export const SOURCES: SourceDef[] = [
   {
     id: 'web',
     scope: 'host',
-    channelPrefixes: ['IIS', 'Apache', 'nginx', 'HTTPERR', 'Tomcat'],
+    channelPrefixes: ['IIS', 'Web access', 'Apache', 'nginx', 'HTTPERR', 'Tomcat'],
     categoryPrefixes: ['collection:iis', 'collection:web', 'web access', 'web server'],
     label: w('web server logs', 'journaux du serveur web'),
     collect: w(
