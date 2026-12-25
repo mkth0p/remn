@@ -1,13 +1,13 @@
 import { AddToTimeline } from '../../components/AddToTimeline'
 import { IconAi, IconDownload, IconHost } from '../../components/Icons'
 import { Sev } from '../../components/ui'
-import type { StoryVerdict, StoryView } from '../../data/storyDecisions'
+import type { MergedStory, StoryVerdict, StoryView } from '../../data/storyDecisions'
 import type { NoteOnStory, Story, StoryResult } from '../../data/stories'
 import { downloadAttackFlow } from '../../data/storyFlow'
 import type { Case } from '../../db/schema'
 import { useStore } from '../../state/store'
 import { fmtNum } from '../../util/format'
-import { StoryCallBar, StoryTools } from '../StoryDecisions'
+import { IncidentParts, StoryCallBar, StoryTools } from '../StoryDecisions'
 import { scoreTitle, spanText } from './model'
 import { StoryLinks } from './StoryList'
 import { StoryNote } from './StoryNote'
@@ -38,6 +38,7 @@ export function StoryHead({
   onCampaign,
   onDecide,
   onMerge,
+  onApart,
 }: {
   kase: Case
   story: Story
@@ -51,7 +52,7 @@ export function StoryHead({
   /** what the note is checked for */
   noteNames: string[]
   /** the notes of the stories merged into it */
-  mergedNotes: { title: string; text: string }[]
+  mergedNotes: { id: string; title: string; text: string }[]
   onSaveNote: (text: string) => Promise<void>
   onNoteDirty: (dirty: boolean) => void
   onIdentity: () => void
@@ -61,6 +62,8 @@ export function StoryHead({
   onCampaign: (id: string) => void
   onDecide: (verdict: StoryVerdict, reason: string) => Promise<void>
   onMerge: (target: StoryView, reason: string, orgs?: string[]) => Promise<void>
+  /** take a story out of the incident it reads in */
+  onApart: (part: MergedStory, reason: string) => Promise<void>
 }) {
   const setEntity = useStore((s) => s.setEntity)
   const setFocusChain = useStore((s) => s.setFocusChain)
@@ -139,6 +142,7 @@ export function StoryHead({
           </span>
         )}
       </div>
+      <IncidentParts key={`parts:${story.id}`} view={view} onApart={onApart} />
       <StoryLinks story={story} stories={byStory} onStory={onStory} />
       {view.part === 'story' ? (
         <StoryNote key={story.id} story={story} entry={note} names={noteNames} onSave={onSaveNote} onDirty={onNoteDirty} />
@@ -146,8 +150,8 @@ export function StoryHead({
         <div className="small muted">The note on this story is on its first part.</div>
       )}
       {mergedNotes.map((m) => (
-        <div key={m.title} className="small" style={{ whiteSpace: 'pre-wrap', color: 'var(--fg-2)' }}>
-          <span className="muted">Note on the story of {m.title}, merged into this one:</span> {m.text}
+        <div key={m.id} className="small" style={{ whiteSpace: 'pre-wrap', color: 'var(--fg-2)' }}>
+          <span className="muted">Note on the story of {m.title}, read as part of this one:</span> {m.text}
         </div>
       ))}
       <StoryCallBar key={`call:${story.id}:${view.call?.decidedAt ?? 0}`} view={view} onDecide={onDecide} />

@@ -349,7 +349,7 @@ export interface Story {
 /** Why two stories read as one intrusion. */
 export interface StoryLink {
   story: string
-  kind: 'hop' | 'credentials' | 'process' | 'record' | 'session'
+  kind: 'hop' | 'credentials' | 'process' | 'record' | 'session' | 'mark' | 'again'
   basis: string
   confidence: Confidence
   refs: string[]
@@ -360,6 +360,8 @@ export const LINK_LABEL: Record<StoryLink['kind'], string> = {
   process: 'process tree',
   record: 'one record names both',
   session: 'on the host then',
+  mark: 'left or used in both',
+  again: 'same host, same week',
 }
 /** Stories their strong and medium links join: one intrusion. */
 export interface StoryIncident {
@@ -1443,6 +1445,12 @@ export function groupByIncident<T>(items: T[], story: (item: T) => Story, incide
     }
   }
   return out
+}
+
+/** What stories read as one are about: each of them once, the first three by name. */
+export function incidentTitle(stories: Story[]): string {
+  const names = [...new Set(stories.map((s) => s.title))]
+  return names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '')
 }
 
 /** A story as the report prints it, with the analyst's note on it. */

@@ -54,12 +54,17 @@ export function StoryList({
   active,
   onSelect,
   views,
+  picked,
+  onPick,
 }: {
   stories: Story[]
   incidents?: StoryIncident[]
   active: string | null
   onSelect: (id: string) => void
   views?: Map<string, StoryView>
+  /** the stories ticked to merge; null when none are being picked */
+  picked?: Set<string> | null
+  onPick?: (id: string) => void
 }) {
   return (
     <>
@@ -75,17 +80,31 @@ export function StoryList({
               {spanText(incident.end - incident.start)}
               {incident.cut > 0 && <span style={{ color: 'var(--sev-medium)' }}> · {incident.cut} linked left out (twenty at most)</span>}
             </div>
-            <StoryRows stories={items} active={active} onSelect={onSelect} views={views} />
+            <StoryRows stories={items} active={active} onSelect={onSelect} views={views} picked={picked} onPick={onPick} />
           </div>
         ) : (
-          <StoryRows key={items[0].id} stories={items} active={active} onSelect={onSelect} views={views} />
+          <StoryRows key={items[0].id} stories={items} active={active} onSelect={onSelect} views={views} picked={picked} onPick={onPick} />
         ),
       )}
     </>
   )
 }
 
-function StoryRows({ stories, active, onSelect, views }: { stories: Story[]; active: string | null; onSelect: (id: string) => void; views?: Map<string, StoryView> }) {
+function StoryRows({
+  stories,
+  active,
+  onSelect,
+  views,
+  picked,
+  onPick,
+}: {
+  stories: Story[]
+  active: string | null
+  onSelect: (id: string) => void
+  views?: Map<string, StoryView>
+  picked?: Set<string> | null
+  onPick?: (id: string) => void
+}) {
   return (
     <>
       {stories.map((s) => (
@@ -96,7 +115,19 @@ function StoryRows({ stories, active, onSelect, views }: { stories: Story[]; act
           onClick={() => onSelect(s.id)}
           aria-label={`Story ${s.title}${views?.get(s.id)?.part === 'split' ? ' (second part)' : ''}`}
         >
-          <Dot sev={s.severity} />
+          {picked ? (
+            <input
+              type="checkbox"
+              aria-label={`pick the story of ${s.title} to merge`}
+              checked={picked.has(s.id)}
+              disabled={views?.get(s.id)?.part === 'split'}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              onChange={() => onPick?.(s.id)}
+            />
+          ) : (
+            <Dot sev={s.severity} />
+          )}
           <div style={{ minWidth: 0 }}>
             <div className="ellipsis name">
               {s.kind === 'host' ? <IconHost /> : <IconUser />} {s.title}
