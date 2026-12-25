@@ -312,7 +312,7 @@ class ModeGuardMiddleware:
 # The heavy paths: parsing, correlation, enrichment, conversion, lookups, models, store writes and
 # queries that run rules or SQL. Health, meta, rule packs, chunk PUTs and plain store reads are not budgeted.
 BUDGETED = re.compile(
-    r"^/api/(ingest/|analyze/|chains/|stories/|relationships/|enrich/|rules/convert/|reputation/|ai/|upload/init$|store/[^/]+/(ingest|import|export|rules/run|sql|reputation)$)"
+    r"^/api/(ingest/|analyze/|chains/|stories/|relationships/|enrich/|rules/convert/|reputation/|ai/|upload/init$|store/[^/]+/(ingest|import|export|rules/run|sql|reputation|images/probe|images/register)$)"
 )
 
 

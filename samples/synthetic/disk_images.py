@@ -4,8 +4,10 @@ is made here, so the tests need no disk tool and hold no real evidence."""
 
 from __future__ import annotations
 
+import hashlib
 import struct
 import uuid
+import zlib
 
 SECTOR = 2048
 
@@ -201,3 +203,46 @@ def shortcut(target: str, arguments: str, machine: str = "builder-pc", mac: int 
     birth = uuid.UUID(fields=(0x5F2E1000, 0x1B2C, 0x11F0, 0x80, 0x01, mac))
     out += struct.pack("<IIII", 96, 0xA0000003, 88, 0) + machine.encode().ljust(16, b"\x00") + (birth.bytes_le * 4)
     return out + b"\x00" * 4
+
+
+def ewf(disk: bytes, segments: int = 1, digest: bool = True, acquired: bytes | None = None) -> list[bytes]:
+    """The disk as an EnCase 6 image (E01), split over so many segments. `acquired` is
+    the disk its stored hash is of, when the image is to hold another one."""
+    chunk = 64 * 512
+    chunks = [disk[i : i + chunk].ljust(chunk, b"\x00") for i in range(0, len(disk), chunk)]
+    header = zlib.compress(b"1\nmain\nc\tn\ta\te\tt\nsynthetic\t\t\t\t\n\n")
+    volume = struct.pack("<IIIIQ", 1, len(chunks), 64, 512, len(chunks) * 64).ljust(1048, b"\x00")
+    volume += struct.pack("<I", zlib.adler32(volume))
+    out = []
+    share = -(-len(chunks) // segments)
+    for n in range(segments):
+        data = bytearray(b"EVF\x09\x0d\x0a\xff\x00\x01" + struct.pack("<HH", n + 1, 0))
+
+        def section(kind: bytes, body: bytes, last: bool = False, data=data) -> None:
+            at = len(data)
+            head = kind.ljust(16, b"\x00") + struct.pack("<QQ", at if last else at + 76 + len(body), 76 + len(body)) + b"\x00" * 40
+            data.extend(head + struct.pack("<I", zlib.adler32(head)) + body)
+
+        if n == 0:
+            section(b"header", header)
+            section(b"volume", volume)
+        mine = chunks[n * share : (n + 1) * share]
+        base = len(data) + 76
+        body, table = b"", b""
+        for c in mine:
+            packed = zlib.compress(c, 6)
+            small = len(packed) < len(c)
+            table += struct.pack("<I", len(body) | (0x80000000 if small else 0))
+            body += packed if small else c + struct.pack("<I", zlib.adler32(c))
+        section(b"sectors", body)
+        head = struct.pack("<IIQI", len(mine), 0, base, 0)
+        section(b"table", head + struct.pack("<I", zlib.adler32(head)) + table + struct.pack("<I", zlib.adler32(table)))
+        if n == segments - 1:
+            if digest:
+                sums = hashlib.md5(acquired or disk).digest() + hashlib.sha1(acquired or disk).digest() + b"\x00" * 40
+                section(b"digest", sums + struct.pack("<I", zlib.adler32(sums)))
+            section(b"done", b"", last=True)
+        else:
+            section(b"next", b"", last=True)
+        out.append(bytes(data))
+    return out

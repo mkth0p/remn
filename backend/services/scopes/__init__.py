@@ -6,12 +6,13 @@ from __future__ import annotations
 from typing import Any
 
 from services.scopes.base import Recognised, Scope
+from services.scopes.disk import SCOPE as DISK
 from services.scopes.evtx import SCOPE as EVTX
 from services.scopes.m365 import SCOPE as M365
 from services.scopes.mail import SCOPE as MAIL
 from services.scopes.package import SCOPE as PACKAGE
 
-SCOPES: dict[str, Scope] = {s.id: s for s in (EVTX, MAIL, M365, PACKAGE)}
+SCOPES: dict[str, Scope] = {s.id: s for s in (EVTX, MAIL, M365, PACKAGE, DISK)}
 
 
 def get(scope_id: str) -> Scope | None:

@@ -610,8 +610,9 @@ class IsolatedParse:
             os.chmod(self._root, root.st_mode | 0o001)
         os.chown(self._work, uid, gid)
         os.chmod(self._work, 0o700)
-        if path is None:
-            return None
+        # evidence read in place stays as it is: the account must be able to read it
+        if path is None or (self._spec.get("options") or {}).get("in_place"):
+            return path
         inside = os.path.join(self._work, "upload")
         if os.path.abspath(path) != inside:
             try:
