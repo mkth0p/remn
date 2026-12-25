@@ -4,6 +4,7 @@ import { buildIncidents } from '../rules/incidents'
 import type { Chain } from './chains'
 import { chainCoverageWarnings } from './chains'
 import type { ReportClaims } from './claims'
+import { analyseCoverage } from './coverage/analyse'
 import type { GapSay, GapStatement } from './evidenceGaps'
 import { questionsForReport } from './questions/answers'
 import { evidenceProfile } from './questions/coverage'
@@ -191,6 +192,33 @@ const answers = new Map<string, QuestionAnswer>([
 const note = (kind: CaseNote['kind'], text: string, extra: Partial<CaseNote> = {}): CaseNote => ({ caseId: 1, kind, text, ts: Date.UTC(2026, 3, 2, 8), createdAt: 0, updatedAt: 0, ...extra })
 const evidence = (p: Partial<Evidence>): Evidence => ({ caseId: 1, name: 'Zyx.evtx', size: 10, kind: 'evtx', integrity: 'verified', addedAt: 0, status: 'done', count: 5, ...p }) as Evidence
 
+const H = 3_600_000
+const START = Date.UTC(2026, 3, 2)
+/** what a host with no process auditing and a cleared log, and a tenant with no message access, cover */
+const coverage = analyseCoverage({
+  scan: {
+    logs: [
+      { host: 'ws-017', source: 'Security', category: null, count: 9, undated: 0, first: START + 30 * H, last: START + 60 * H, observed: null, runs: [[START + 30 * H, START + 60 * H, 9]] },
+      { host: null, source: 'Exchange', category: 'M365 Exchange', count: 4, undated: 0, first: START, last: START + 60 * H, observed: null, runs: [[START, START + 60 * H, 4]] },
+    ],
+    hosts: [{ host: 'ws-017', name: 'WS-017', runs: [[START + 30 * H, START + 60 * H, 9]] }],
+    events: [{ host: 'ws-017', source: 'Security', eventId: 4624, count: 9, first: START + 30 * H, last: START + 60 * H, commands: 0, warnings: 0, beyond: 9 }],
+    marks: [{ id: 1, host: 'ws-017', channel: 'Security', eventId: 1102, provider: 'Microsoft-Windows-Eventlog', ts: START + 30 * H, subjectUser: 'qorbin' }],
+    accounts: [],
+    accountsTotal: 0,
+    truncated: false,
+  },
+  mails: { count: 0, first: null, last: null },
+  operations: [],
+  tokenSignins: { count: 0, first: null, last: null },
+  roles: new Map([['ws-017', new Set(['web' as const])]]),
+  sequences: [],
+  accounts: [],
+  tenantAudit: [],
+  period: { from: START, to: START + 60 * H, by: 'analyst' },
+  now: Date.UTC(2026, 3, 10),
+})
+
 /** The same case, its parts that REMN writes put in the words of the given language as the Report page does. */
 function report(language: ReportLanguage): ReportData {
   const t = reportText(language)
@@ -290,6 +318,7 @@ function report(language: ReportLanguage): ReportData {
       check: { entries: 9, intact: false, brokenAt: 4, head: 'ab'.repeat(32) },
     },
     gaps,
+    coverage,
     measures: {
       'zyx-host-rule': readMeasure({ of: 3, fires: 1, clean: { findings: 4, events: 4, machines: 1, scope: 10_000, of: 7 } }, 'bundled'),
       'zyx-other-rule': readMeasure({ of: 3, fires: 0 }, 'bundled'),
@@ -413,7 +442,12 @@ function caseStrings(d: ReportData): string[] {
     name: dfiq(sc.id, sc.name),
     facets: sc.facets.map((fa) => ({ name: dfiq(fa.id, fa.name), questions: fa.questions.map((q) => ({ name: dfiq(q.id, q.name), answer: q.text, citations: q.citations })) })),
   }))
-  walk({ ...d, questions, measuredOn: undefined, coverageWarnings: undefined, campaignInsights: undefined, storiesStale: undefined, measures: undefined }, '', null)
+  // the coverage map is values; the names in it are the case's, all the rest is said by the report
+  walk(
+    { ...d, coverage: d.coverage?.hosts.map((x) => x.name), questions, measuredOn: undefined, coverageWarnings: undefined, campaignInsights: undefined, storiesStale: undefined, measures: undefined },
+    '',
+    null,
+  )
   return [...out].sort((a, b) => b.length - a.length)
 }
 
@@ -434,13 +468,27 @@ const NAMES = [
   'Ollama',
   'System',
   'baseline',
+  // what the coverage map says to collect, and the operations it looks for
+  'Defender for Endpoint',
+  'Get-MgAuditLogSignIn',
+  'Microsoft-Windows-Sysmon/Operational',
+  'Sysmon',
+  'PowerShell',
+  'SRUDB.dat',
+  'System32\\sru',
+  'Audit Premium',
+  'SendOnBehalf',
+  'SendAs',
+  'Send',
   // the pages of the interface, which stays in English, are named as the reader will find them
   'page Stories',
+  'page Coverage',
 ]
 
 /** Words written the same in both languages, which a French report may share with an English one. */
 const SAME = new Set(
   (
+    'an applications audit centre scripts second sites trace web ' +
     'absent archive artefact cause cite conclusion export exfiltration html impact info initial investigation issues long machine machines min ' +
     'part phase phases place point questions script service services six structure ticket verdict ex pe co ef im c2 ia ai de pu id ' +
     'date dates technique techniques licence kerberos ntlm microsoft windows org application exchange onedrive sharepoint mft usn lnk srum ' +
@@ -490,7 +538,8 @@ describe('the report in French', () => {
 
   it('says in French what the evidence lacks, why a claim does not hold and what each incident is', () => {
     const t = reportText('fr')
-    const html = htmlPieces(buildReportHtml(fr)).join('\n')
+    // without the coverage map, which says two of these itself
+    const html = htmlPieces(buildReportHtml({ ...fr, coverage: undefined })).join('\n')
     const doc = docxPieces(reportDocumentXml(fr)).join('\n')
     for (const say of SAYS) expect(html).toContain(t.gap(say))
     expect(html).toContain('ne correspondent plus à la règle')

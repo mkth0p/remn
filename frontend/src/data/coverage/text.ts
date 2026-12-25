@@ -2,12 +2,10 @@
  * The coverage map in words, English and French: the interface prints the English, the report its own
  * language, both from the same values (analyse.ts).
  */
-import { fmtNum, fmtUtc } from '../../util/format'
-import type { ReportLanguage } from '../reportText'
+import { fmtNum } from '../../util/format'
+import { reportText, type ReportLanguage } from '../reportText'
 import type { AspectState, CollectItem, CoverageMap, LimitSay, Missing, Names, Period } from './analyse'
 import { ASPECT, SOURCE, type Words } from './registry'
-
-const day = (ms: number) => fmtUtc(ms).slice(0, 10)
 
 interface Language {
   words: (w: Words) => string
@@ -49,6 +47,9 @@ const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 function build(lang: 'en' | 'fr'): Language {
   const fr = lang === 'fr'
   const words = (w: Words) => w[lang]
+  // times as the report writes them in its language
+  const ts = (ms: number) => reportText(lang).ts(ms)
+  const day = (ms: number) => ts(ms).slice(0, 10)
   const num = (n: number) => (fr ? fmtNum(n).replace(/,/g, '\u202f') : fmtNum(n))
   const list = (xs: string[]) => join(xs, fr ? 'et' : 'and')
   const or = (xs: string[]) => join(xs, fr ? 'ou' : 'or')
@@ -137,20 +138,20 @@ function build(lang: 'en' | 'fr'): Language {
       case 'late': {
         const what = words(ASPECT.get(l.aspect)!.label)
         const items =
-          l.items.map((i) => (fr ? `${at(i.name)} à partir du ${fmtUtc(i.start)}${reason(i.why)}` : `${at(i.name)} from ${fmtUtc(i.start)}${reason(i.why)}`)).join('; ') + rest(l.total, l.items.length)
+          l.items.map((i) => (fr ? `${at(i.name)} à partir du ${ts(i.start)}${reason(i.why)}` : `${at(i.name)} from ${ts(i.start)}${reason(i.why)}`)).join('; ') + rest(l.total, l.items.length)
         return fr
-          ? `La période examinée commence le ${fmtUtc(l.from)}, mais ce qui dirait ${what} ne commence que plus tard : ${items}. Rien ne peut être dit de l'intervalle.`
-          : `The period examined starts at ${fmtUtc(l.from)}, but ${what} is recorded only later: ${items}. Nothing can be said of the time between.`
+          ? `La période examinée commence le ${ts(l.from)}, mais ce qui dirait ${what} ne commence que plus tard : ${items}. Rien ne peut être dit de l'intervalle.`
+          : `The period examined starts at ${ts(l.from)}, but ${what} is recorded only later: ${items}. Nothing can be said of the time between.`
       }
       case 'early': {
         const what = words(ASPECT.get(l.aspect)!.label)
-        const items = l.items.map((i) => (fr ? `${at(i.name)} jusqu'au ${fmtUtc(i.end)}` : `${at(i.name)} until ${fmtUtc(i.end)}`)).join('; ') + rest(l.total, l.items.length)
+        const items = l.items.map((i) => (fr ? `${at(i.name)} jusqu'au ${ts(i.end)}` : `${at(i.name)} until ${ts(i.end)}`)).join('; ') + rest(l.total, l.items.length)
         return fr
-          ? `La période examinée va jusqu'au ${fmtUtc(l.to)}, mais ce qui dirait ${what} s'arrête avant : ${items}.`
-          : `The period examined runs to ${fmtUtc(l.to)}, but the records of ${what} stop before: ${items}.`
+          ? `La période examinée va jusqu'au ${ts(l.to)}, mais ce qui dirait ${what} s'arrête avant : ${items}.`
+          : `The period examined runs to ${ts(l.to)}, but the records of ${what} stop before: ${items}.`
       }
       case 'cleared': {
-        const items = l.items.map((i) => (fr ? `${i.log} le ${fmtUtc(i.ts)}${by(i.by)}` : `${i.log} at ${fmtUtc(i.ts)}${by(i.by)}`)).join('; ') + rest(l.total, l.items.length)
+        const items = l.items.map((i) => (fr ? `${i.log} le ${ts(i.ts)}${by(i.by)}` : `${i.log} at ${ts(i.ts)}${by(i.by)}`)).join('; ') + rest(l.total, l.items.length)
         return fr
           ? `Des journaux de ${l.host} ont été effacés : ${items}. Ce qu'ils contenaient n'est dans les preuves que si une copie antérieure a été collectée.`
           : `Logs of ${l.host} were cleared: ${items}. What they held before is in the evidence only if an earlier copy was collected.`
@@ -167,27 +168,27 @@ function build(lang: 'en' | 'fr'): Language {
               ? 'alors que la machine écrivait dans ses autres journaux'
               : 'while the machine wrote to its other logs'
         return fr
-          ? `${upper(name)} (${at(l.host)}) : aucun enregistrement du ${fmtUtc(l.from)} au ${fmtUtc(l.to)}${more}, ${other}. Enregistrements supprimés, audit arrêté ou export incomplet.`
-          : `${upper(name)} (${at(l.host)}): no record from ${fmtUtc(l.from)} to ${fmtUtc(l.to)}${more}, ${other}. Records were removed, auditing was stopped, or an export is incomplete.`
+          ? `${upper(name)} (${at(l.host)}) : aucun enregistrement du ${ts(l.from)} au ${ts(l.to)}${more}, ${other}. Enregistrements supprimés, audit arrêté ou export incomplet.`
+          : `${upper(name)} (${at(l.host)}): no record from ${ts(l.from)} to ${ts(l.to)}${more}, ${other}. Records were removed, auditing was stopped, or an export is incomplete.`
       }
       case 'dark':
         return fr
-          ? `${l.host} : aucun enregistrement, dans aucun journal, du ${fmtUtc(l.from)} au ${fmtUtc(l.to)}. ${l.stopped ? 'La machine enregistre son arrêt ou sa mise en veille juste avant.' : "Aucun arrêt n'est enregistré juste avant : machine éteinte brutalement, ou journaux manquants."}`
-          : `${l.host}: no record in any log from ${fmtUtc(l.from)} to ${fmtUtc(l.to)}. ${l.stopped ? 'The machine records its shutdown or sleep just before.' : 'No shutdown is recorded just before: the machine lost power, or logs are missing.'}`
+          ? `${l.host} : aucun enregistrement, dans aucun journal, du ${ts(l.from)} au ${ts(l.to)}. ${l.stopped ? 'La machine enregistre son arrêt ou sa mise en veille juste avant.' : "Aucun arrêt n'est enregistré juste avant : machine éteinte brutalement, ou journaux manquants."}`
+          : `${l.host}: no record in any log from ${ts(l.from)} to ${ts(l.to)}. ${l.stopped ? 'The machine records its shutdown or sleep just before.' : 'No shutdown is recorded just before: the machine lost power, or logs are missing.'}`
       case 'audit-off': {
         const items =
-          l.items.map((i) => (fr ? `« ${words(i.subcategory)} » le ${fmtUtc(i.ts)}${by(i.by)}` : `"${words(i.subcategory)}" at ${fmtUtc(i.ts)}${by(i.by)}`)).join('; ') + rest(l.total, l.items.length)
+          l.items.map((i) => (fr ? `« ${words(i.subcategory)} » le ${ts(i.ts)}${by(i.by)}` : `"${words(i.subcategory)}" at ${ts(i.ts)}${by(i.by)}`)).join('; ') + rest(l.total, l.items.length)
         return fr
           ? `Sur ${l.host}, l'audit a été désactivé : ${items}. Le journal Security n'enregistre plus ces actions ensuite.`
           : `On ${l.host}, auditing was turned off: ${items}. The Security log does not record those actions afterwards.`
       }
       case 'audit-lost':
         return fr
-          ? `Le journal Security de ${l.host} a perdu des événements ${l.full ? '(journal plein)' : ''} à partir du ${fmtUtc(l.ts)} (${num(l.count)} avis) : ils n'y ont jamais été écrits.`.replace(
+          ? `Le journal Security de ${l.host} a perdu des événements ${l.full ? '(journal plein)' : ''} à partir du ${ts(l.ts)} (${num(l.count)} avis) : ils n'y ont jamais été écrits.`.replace(
               '  ',
               ' ',
             )
-          : `The Security log of ${l.host} lost events ${l.full ? '(it was full) ' : ''}from ${fmtUtc(l.ts)} (${num(l.count)} notice${s(l.count)}): they were never written to it.`
+          : `The Security log of ${l.host} lost events ${l.full ? '(it was full) ' : ''}from ${ts(l.ts)} (${num(l.count)} notice${s(l.count)}): they were never written to it.`
       case 'tenant-audit-off': {
         const what =
           l.operation === 'Set-Mailbox'
@@ -205,10 +206,10 @@ function build(lang: 'en' | 'fr'): Language {
                 : fr
                   ? "L'enregistrement dans le journal d'audit unifié"
                   : 'Recording to the Unified Audit Log'
-        const until = l.until ? (fr ? ` et rétabli le ${fmtUtc(l.until)}` : ` and turned back on at ${fmtUtc(l.until)}`) : ''
+        const until = l.until ? (fr ? ` et rétabli le ${ts(l.until)}` : ` and turned back on at ${ts(l.until)}`) : ''
         return fr
-          ? `${what.trim()} a été désactivé le ${fmtUtc(l.ts)}${by(l.by)}${until}. L'absence d'enregistrement ${l.until ? 'entre les deux' : 'ensuite'} ne prouve rien.`
-          : `${what.trim()} was turned off at ${fmtUtc(l.ts)}${by(l.by)}${until}. The absence of a record ${l.until ? 'between the two' : 'after that'} proves nothing.`
+          ? `${what.trim()} a été désactivé le ${ts(l.ts)}${by(l.by)}${until}. L'absence d'enregistrement ${l.until ? 'entre les deux' : 'ensuite'} ne prouve rien.`
+          : `${what.trim()} was turned off at ${ts(l.ts)}${by(l.by)}${until}. The absence of a record ${l.until ? 'between the two' : 'after that'} proves nothing.`
       }
       case 'quiet-accounts': {
         const what = l.aspect === 'mail-read' ? (fr ? 'consultation de message (MailItemsAccessed)' : 'message access (MailItemsAccessed)') : fr ? 'connexion' : 'sign-in'
@@ -219,7 +220,7 @@ function build(lang: 'en' | 'fr'): Language {
       case 'reach': {
         const items =
           l.items
-            .map((i) => (fr ? `${at(i.name)} du ${fmtUtc(i.first)} au ${fmtUtc(i.last)}${reason(i.why)}` : `${at(i.name)} from ${fmtUtc(i.first)} to ${fmtUtc(i.last)}${reason(i.why)}`))
+            .map((i) => (fr ? `${at(i.name)} du ${ts(i.first)} au ${ts(i.last)}${reason(i.why)}` : `${at(i.name)} from ${ts(i.first)} to ${ts(i.last)}${reason(i.why)}`))
             .join('; ') + rest(l.total, l.items.length)
         return fr ? `Les journaux couvrent ${items}. Rien n'est affirmé en dehors de ces dates.` : `The logs cover ${items}. Nothing is said of what happened outside those dates.`
       }
@@ -275,8 +276,8 @@ function build(lang: 'en' | 'fr'): Language {
         ? "Aucune période n'est fixée et aucun constat n'est daté : la carte montre tout ce que les preuves couvrent."
         : 'No period is set and no finding has a time: the map shows all the evidence covers.'
       : fr
-        ? `Période examinée : du ${fmtUtc(p.from)} au ${fmtUtc(p.to)}, ${p.by === 'analyst' ? "fixée par l'analyste" : 'du premier au dernier constat de gravité moyenne ou plus'}.`
-        : `Period examined: ${fmtUtc(p.from)} to ${fmtUtc(p.to)}, ${p.by === 'analyst' ? 'set by the analyst' : 'from the first to the last finding of medium severity or more'}.`
+        ? `Période examinée : du ${ts(p.from)} au ${ts(p.to)}, ${p.by === 'analyst' ? "fixée par l'analyste" : 'du premier au dernier constat de gravité moyenne ou plus'}.`
+        : `Period examined: ${ts(p.from)} to ${ts(p.to)}, ${p.by === 'analyst' ? 'set by the analyst' : 'from the first to the last finding of medium severity or more'}.`
 
   const cell = (a: AspectState) => {
     const word =
@@ -296,8 +297,8 @@ function build(lang: 'en' | 'fr'): Language {
               ? 'non enregistré'
               : 'not recorded'
     const cuts: string[] = []
-    if (a.late && a.first != null) cuts.push(fr ? `depuis le ${fmtUtc(a.first)}` : `from ${fmtUtc(a.first)}`)
-    if (a.early && a.last != null) cuts.push(fr ? `jusqu'au ${fmtUtc(a.last)}` : `until ${fmtUtc(a.last)}`)
+    if (a.late && a.first != null) cuts.push(fr ? `depuis le ${ts(a.first)}` : `from ${ts(a.first)}`)
+    if (a.early && a.last != null) cuts.push(fr ? `jusqu'au ${ts(a.last)}` : `until ${ts(a.last)}`)
     const from = a.by.length ? (fr ? `D'après : ${list(a.by.map(source))}.` : `From: ${list(a.by.map(source))}.`) : ''
     const lack = a.missing.length ? `${upper(missing(a.missing))}.` : ''
     return { word, note: cuts.join(', '), why: [from, lack].filter(Boolean).join(' ') }
@@ -316,7 +317,7 @@ function build(lang: 'en' | 'fr'): Language {
             .join('; '),
         ) || '–'
       const dated = held.filter((h) => h.first != null && h.last != null)
-      const span = dated.length ? `${fmtUtc(Math.min(...dated.map((h) => h.first!)))} – ${fmtUtc(Math.max(...dated.map((h) => h.last!)))}` : '–'
+      const span = dated.length ? `${ts(Math.min(...dated.map((h) => h.first!)))} – ${ts(Math.max(...dated.map((h) => h.last!)))}` : '–'
       return [name, span, of('full'), of('part'), of('none')]
     }
     const left = m.hosts.length - REPORT_HOSTS

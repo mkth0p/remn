@@ -15,6 +15,13 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   from an assistant outside REMN; a new preflight check stays open when a text holds a
   pseudonym the case does not know, or an address that is one of its pseudonyms. A pseudonym a
   model writes back with typographic or escaped hyphens is read back too.
+- A Coverage page says what the evidence of a case can and cannot establish, for each host and for
+  a Microsoft 365 tenant and its accounts: what was recorded and over which period, logs cleared,
+  rolled over or silent while the machine went on, auditing that was off. It turns that into plain
+  sentences, printed first under "Where it stops" in the HTML and Word reports, and into a list of
+  what to collect or turn on next with the date by which a service deletes it. A device package
+  without web logs or process auditing now says itself that finding nothing rules nothing out.
+  See docs/coverage.md.
 - What goes to a model can carry pseudonyms in place of the organisation's names (Settings → AI:
   when the model is outside the organisation, which is the default and means Claude Code; always;
   never). A gateway between the agent and the transport rewrites the question, the tool results,
