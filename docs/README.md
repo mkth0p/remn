@@ -22,6 +22,7 @@ Using REMN:
 - [Attack chains](chains.md): how a phishing chain is built and scored, and how it relates to findings and stories
 - [Web servers](webservers.md): access logs tied to what the web server's process did on the host, planted scripts, and what the logs cannot show
 - [Explore: the relationship graph](relationship-intelligence.md): identity and link semantics of the graph Explore browses
+- [Hosts](fleet.md): one row per host against one vulnerability, what each status means, the report, writing a check
 - [Interface](interface.md): the pages, the review workflow, the report, the tests that cover them
 - [Evidence coverage](coverage.md): what was recorded for each host and account, the limits it sets, what to collect next, adding a source
 - [Investigative questions](questions.md): the case as DFIQ's investigative questions and REMN's own, what answers each, whether the case holds the evidence, the analyst's answers in the report

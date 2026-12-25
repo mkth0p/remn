@@ -36,7 +36,7 @@ from services.ingest.pipeline import (
 )
 from services.ingest.reconcile import reconcile
 from services.ingest.staging import size_text
-from services.parsers import collection, evtx_parser, images, m365, native, triage, weblog
+from services.parsers import collection, evtx_parser, images, m365, native, systeminfo, triage, weblog
 from services.parsers.mail.common import ParseContext
 
 MAX_FILES = 20_000
@@ -777,10 +777,26 @@ class PackageSource:
                 self._unstage(self._expanded_7z[0])
                 self._expanded_7z = None
 
+    def _system_host(self, member: Member) -> str | None:
+        """The computer a systeminfo export names, read before the rows so that every row can carry it."""
+        if member.size > systeminfo.MAX_TEXT or not member.name.lower().endswith(".txt") or collection.category(member.name) != "system":
+            return None
+        try:
+            with member.open() as fh:
+                data = fh.read(systeminfo.MAX_TEXT + 1)
+        except (ValueError, OSError, RuntimeError):
+            return None  # the inventory pass reports the member
+        text = data.decode(collection._text_encoding(io.BytesIO(data)), "replace")
+        record = systeminfo.parse(text.splitlines())
+        return str(record["HostName"])[:255] if record else None
+
     def _iterate(self) -> Iterator[dict[str, Any]]:
         # A small explicit manifest supplies collection context regardless of archive order.
         found_layout = False
+        named: set[str] = set()
         for member, reason in self._members(every=True):
+            if not reason and (host := self._system_host(member)):
+                named.add(host)
             found_layout = found_layout or triage.is_triage_layout([member.name])
             if not reason and member.name == "collection-manifest.json":
                 self.manifest_count += 1
@@ -800,6 +816,10 @@ class PackageSource:
             self.context = {}
             self.expectations = []
         self.context = {**self.inherited_context, **self.context}
+        # A Defender for Endpoint package has no manifest and its exports do not name the computer:
+        # systeminfo's output does. Two names in one archive are two hosts, and none is the default.
+        if len(named) == 1 and not self.context.get("host"):
+            self.context["host"] = named.pop()
         self.triage = found_layout
         for index, (member, reason) in enumerate(self._members()):
             if self.budget["files"] >= MAX_FILES:

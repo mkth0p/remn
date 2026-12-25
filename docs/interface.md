@@ -367,6 +367,13 @@ and how surely it is the cause, then what followed. **Scripts written**, **Pages
 **What the logs cannot show** are the other tabs. **Open the records** takes an action and its
 likely request to Events. The page reads the case again when its findings or evidence have changed.
 
+## Hosts
+
+The Hosts page gives every host the case holds a package of one row against one vulnerability:
+exposure, fix and restart, traces found, what the package cannot show and the next step. A host's
+name opens the records behind its row. The statuses, the report and the format of a check are on
+the [hosts page](fleet.md).
+
 ## Rules and Indicators
 
 The Rules page lists the bundled rules, the community packs with a toggle each, and the

@@ -3455,3 +3455,90 @@ h1[tabindex='-1']:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* Hosts: one row per host */
+.fleet-scroll {
+  overflow-x: auto;
+}
+.fleet-table {
+  min-width: 1080px;
+  table-layout: fixed;
+}
+.fleet-table th:nth-child(1) {
+  width: 13%;
+}
+.fleet-table th:nth-child(2) {
+  width: 10%;
+}
+.fleet-table td {
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: none;
+}
+.fleet-line + .fleet-line {
+  margin-top: 4px;
+}
+.fleet-host {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fg-1);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.fleet-verdict {
+  font-weight: 600;
+}
+.fleet-verdict.traces {
+  color: var(--sev-critical);
+}
+.fleet-verdict.exposed {
+  color: var(--sev-high);
+}
+.fleet-verdict.confirm {
+  color: var(--sev-medium);
+}
+.fleet-section {
+  margin-bottom: 18px;
+}
+.fleet-section h2 {
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+.fleet-steps {
+  margin: 0;
+  padding-left: 18px;
+}
+.fleet-trace {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.fleet-cites {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 4px 0;
+}
+.fleet-cite {
+  background: none;
+  border: 0;
+  padding: 1px 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--fg-1);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.fleet-cite:hover {
+  text-decoration: underline;
+}
+.fleet-error {
+  color: var(--sev-high);
+}

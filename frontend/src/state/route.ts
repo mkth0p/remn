@@ -30,6 +30,7 @@ export const CASE_VIEWS: readonly View[] = [
   'graph',
   'webserver',
   'exposure',
+  'hosts',
   'rules',
   'iocs',
   'ai',

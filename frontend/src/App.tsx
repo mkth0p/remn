@@ -40,6 +40,7 @@ import {
   IconCheck,
   IconQuestion,
   IconUser,
+  IconServer,
 } from './components/Icons'
 import { ConsolePanel, Toasts } from './components/ConsolePanel'
 import { TokenGate } from './components/TokenGate'
@@ -81,6 +82,7 @@ const ReportView = page(() => import('./views/ReportView'), 'ReportView')
 const CaseView = page(() => import('./views/CaseView'), 'CaseView')
 const ExposureView = page(() => import('./views/ExposureView'), 'ExposureView')
 const QuestionsView = page(() => import('./views/QuestionsView'), 'QuestionsView')
+const FleetView = page(() => import('./views/FleetView'), 'FleetView')
 const ReviewView = page(() => import('./views/ReviewView'), 'ReviewView')
 const HomeView = page(() => import('./views/HomeView'), 'HomeView')
 const RulesView = page(() => import('./views/RulesView'), 'RulesView')
@@ -101,6 +103,7 @@ const NAV: { id: View; label: string; icon: React.ComponentType; count?: 'events
   { id: 'graph', label: 'Graph', icon: IconGraph },
   { id: 'webserver', label: 'Web server', icon: IconGlobe },
   { id: 'exposure', label: 'Mailbox exposure', icon: IconUser },
+  { id: 'hosts', label: 'Hosts', icon: IconServer },
   { id: 'rules', label: 'Rules', icon: IconRules },
   { id: 'iocs', label: 'Indicators', icon: IconIoc, count: 'iocs' },
   { id: 'ai', label: 'AI analyst', icon: IconAi, section: 'assist' },
@@ -607,6 +610,7 @@ export default function App() {
             {view === 'graph' && <GraphView key={kase?.id} />}
             {view === 'webserver' && <WebServerView key={kase?.id} />}
             {view === 'exposure' && <ExposureView key={kase?.id} />}
+            {view === 'hosts' && <FleetView key={kase?.id} />}
             {view === 'rules' && <RulesView />}
             {view === 'iocs' && <IocsView />}
             {view === 'ai' && <AiView />}

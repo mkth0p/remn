@@ -22,6 +22,7 @@ export type View =
   | 'graph'
   | 'webserver'
   | 'exposure'
+  | 'hosts'
   | 'timeline'
   | 'iocs'
   | 'ai'

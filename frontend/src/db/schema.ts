@@ -690,6 +690,8 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'exposure',
     // the counts worked out from them, as the Mailbox exposure page last showed them, for the report
     'exposure-result',
+    // the host check last opened and the traces the analyst set aside (data/fleet/decisions.ts)
+    'fleet',
   ].map((p) => `${p}-${caseId}`)
 
 /** kv keys of one case that carry an extra suffix after the case id (one record per hypothesis). */

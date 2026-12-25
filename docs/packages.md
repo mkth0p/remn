@@ -298,6 +298,16 @@ explicit record type, keeping migration, rules and deletion compatible. They are
 not classified as Windows/Sysmon events. New rules can target `recordKind`,
 `artifactType`, `category` (for example `collection:process`) and `data.*`.
 
+## The host of a package
+
+A Defender for Endpoint package has no manifest. What `systeminfo` printed in its
+`System Information/SystemInformation.txt` is read as one record in any Windows language: the host
+name, the Windows version, the last start and the installed updates. The rows that name no computer
+then take that host name. In an archive of several packages each keeps its own, and two different
+names in one package name nothing. The last start is printed in the host's date format: the record
+keeps every reading the text allows (`BootTimeReadings`) with its margin in minutes. The
+[Hosts page](fleet.md) compares such packages with one another.
+
 ## Relationships
 
 Open **Stories**, then **Explore**, select the whole case or one evidence item and build
