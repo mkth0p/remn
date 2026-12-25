@@ -22,6 +22,7 @@ Using REMN:
 - [Explore: the relationship graph](relationship-intelligence.md): identity and link semantics of the graph Explore browses
 - [Interface](interface.md): the pages, the review workflow, the report, the tests that cover them
 - [Investigative questions](questions.md): the case as DFIQ's investigative questions and REMN's own, what answers each, whether the case holds the evidence, the analyst's answers in the report
+- [Command line and MCP server](cli.md): evidence to findings, stories and a report without the web interface; a case served to an outside agent, read-only and with pseudonyms
 - [AI analyst](ai.md): the investigating agent, playbooks, the approval inbox and ledger, the four transports, what leaves the machine
 
 Extending and checking:

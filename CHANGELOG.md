@@ -15,6 +15,14 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   from an assistant outside REMN; a new preflight check stays open when a text holds a
   pseudonym the case does not know, or an address that is one of its pseudonyms. A pseudonym a
   model writes back with typographic or escaped hyphens is read back too.
+- REMN runs from the command line: `backend/remn.py analyze` takes evidence files or folders and
+  writes the report, the findings, the stories, a case bundle and a summary, with an exit code a
+  script can act on. It is the application's own code run by Node against a private loopback
+  server, so findings, stories and report are the ones the web interface gives. `backend/remn.py
+  mcp` serves such a case, or a bundle, to an outside agent over the Model Context Protocol:
+  reading only, with pseudonyms in place of the organisation's names unless turned off, no
+  lookup by a third party, and proposals only on request and into a copy of the case. See
+  docs/cli.md.
 - What goes to a model can carry pseudonyms in place of the organisation's names (Settings → AI:
   when the model is outside the organisation, which is the default and means Claude Code; always;
   never). A gateway between the agent and the transport rewrites the question, the tool results,

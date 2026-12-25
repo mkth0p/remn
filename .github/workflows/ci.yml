@@ -300,6 +300,11 @@ jobs:
         run: python tools/evtx_attack_samples.py --library "$RUNNER_TEMP/library" --out "$RUNNER_TEMP/attack"
       - run: npm ci
         working-directory: frontend
+      - name: Command line, from evidence to a report and an agent's session
+        run: |
+          npm run build:cli --prefix frontend
+          pip install -r backend/requirements-dev.txt
+          pytest -q tests/backend/test_cli.py
       - name: Browser engine, key for key against the SQL engine
         run: npx vitest run src/rules/attackSamples.test.ts
         working-directory: frontend

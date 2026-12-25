@@ -1,21 +1,17 @@
 import { useEffect, useState } from 'react'
 import { saveReportSettings, type ClientReport, type ReportSettings } from '../data/review'
-import { buildIncidents } from '../rules/incidents'
 import { toast, useStore } from '../state/store'
 import { downloadBlob } from '../util/export'
 import { buildReportDocx, DOCX_MIME } from '../data/reportDocx'
-import { buildReportHtml, evidencePeriod, impactInventory, ruleAuthors, spineStartingPoint, type ReportData } from '../data/reportHtml'
+import { buildReportHtml, evidencePeriod, impactInventory, spineStartingPoint, type ReportData } from '../data/reportHtml'
 import { draftExecutiveSummary } from '../data/reportSummary'
 import { readBackReport } from '../data/reportReadBack'
 import type { WrittenReader } from '../data/anonymize/reverse'
 import { vaultReader } from '../ai/gateway'
-import { buildCampaignGraph } from '../data/chainGraph'
 import { saveReportIssue, type ReportIssue } from '../data/reportPreflight'
-import { measuredOn } from '../data/ruleMeasures'
-import { buildStories, storiesStaleness } from '../data/stories'
-import { chainCoverageWarnings } from '../data/chains'
+import { buildStories } from '../data/stories'
 import { ClientPanel } from './report/ClientPanel'
-import { reportFigures } from './report/model'
+import { assembleReportData, reportFigures } from './report/model'
 import { ReportBars, ReportHeader } from './report/ReportHeader'
 import { openReport, printReport } from './report/reportOutput'
 import { CaseBundlePanel, ContentsPanel, PreflightPanel, ResponderExports, SummaryPanel } from './report/ReportPanels'
@@ -30,6 +26,7 @@ import { useReportData } from './report/useReportData'
 export function ReportView() {
   const kase = useStore((s) => s.currentCase)
   const setView = useStore((s) => s.setView)
+  const read = useReportData(kase)
   const {
     evidence,
     findings,
@@ -38,20 +35,14 @@ export function ReportView() {
     storyNotes,
     storyDecisions,
     storiesStale,
-    storyNow,
-    chainStats,
     reviews,
     relationships,
     settings,
     setSettings,
     iocs,
-    iocCounts,
-    aiUsage,
     issue,
     setIssue,
     rulesState,
-    gaps,
-    measures,
     ruleMap,
     notes,
     questionScenarios,
@@ -61,11 +52,9 @@ export function ReportView() {
     setSummary,
     summaryBy,
     setSummaryBy,
-    summaryAt,
     setSummaryAt,
-    fontData,
     scope,
-  } = useReportData(kase)
+  } = read
   const [rebuilding, setRebuilding] = useState(false)
   // the preview is drawn during render, which must not read the clock: it shows when the page opened
   const [previewAt] = useState(() => Date.now())
@@ -85,7 +74,7 @@ export function ReportView() {
       dead = true
     }
   }, [caseId, shieldAt])
-  const { questions, selection, printedStories, graphs, claims } = useReportContents({
+  const contents = useReportContents({
     kase,
     settings,
     findings,
@@ -97,8 +86,9 @@ export function ReportView() {
     stories: { result: storyResult, notes: storyNotes, decisions: storyDecisions },
     questions: { scenarios: questionScenarios, answers, profile },
   })
+  const { questions, selection, printedStories, claims } = contents
   if (!kase || !settings) return null
-  const { shown, incidents, membersOf, bySev, curated, tasks, analystNotes, undecided, hiddenConfirmed, unverified, checks, status, words, printedStatus } = reportFigures({
+  const figures = reportFigures({
     settings,
     findings,
     chains,
@@ -112,6 +102,7 @@ export function ReportView() {
     issue,
     pseudonyms: readBackReport({ summary, reviews, findings: selection.findings, timeline: notes, stories: printedStories.stories, questions, relationships }, pseudonyms),
   })
+  const { shown, incidents, bySev, curated, tasks, analystNotes, undecided, unverified, checks, status, words } = figures
   /** The stories read again from the case as it is now; the page reloads what it prints once they are. */
   const rebuildStories = async () => {
     setRebuilding(true)
@@ -145,59 +136,7 @@ export function ReportView() {
   }
 
   // the report made now (download, print, a tab, Word), or at a given time (the preview, drawn during render)
-  const rawReportData = (generatedAt?: number): ReportData => ({
-    kase,
-    generatedAt,
-    settings,
-    summary,
-    summaryBy,
-    summaryAt,
-    falsePositives: buildIncidents(findings, { chains }).filter((i) => (i.kind === 'chain' && i.chain ? reviews[i.chain.id]?.verdict === 'benign' : i.status === 'false_positive')).length,
-    evidence,
-    chains: selection.chains,
-    reviews,
-    // the page reads these in English; the report says them in its own language
-    coverageWarnings: chainCoverageWarnings(chainStats, words),
-    relationships,
-    membersOf,
-    graphs,
-    campaignInsights:
-      settings.includeGraphs && selection.chains.length > 1
-        ? buildCampaignGraph(selection.chains)
-            .insights.slice(0, 8)
-            .map((x) => words.chain.appears(words.chain.node[x.what] ?? x.what, x.label, x.chains))
-        : [],
-    incidents,
-    findings: shown,
-    iocs,
-    timeline: curated,
-    tasks,
-    notes: analystNotes,
-    undecided,
-    unprintedConfirmed: hiddenConfirmed,
-    issue: { status: printedStatus.status, finalAt: printedStatus.finalAt, open: printedStatus.open, waived: printedStatus.waived },
-    rules: rulesState,
-    iocsTotal: iocCounts.total,
-    iocsChecked: iocCounts.checked,
-    fontData,
-    ai: aiUsage,
-    gaps,
-    measures,
-    measuredOn: measuredOn(measureSources, words),
-    claims,
-    stories: printedStories.stories,
-    storiesLeft: printedStories.left,
-    storyIncidents: storyResult?.incidents,
-    storyStats: storyResult?.stats,
-    storiesStale: storyResult && storyNow ? storiesStaleness(storyResult, storyNow, words) : [],
-    storyNotesOrphaned: printedStories.orphans,
-    decidedStories: printedStories.decided,
-    storiesDismissed: printedStories.dismissed,
-    storyDecisionsOrphaned: printedStories.decisionsOrphaned,
-    questions,
-    scope,
-    ruleAuthors: ruleAuthors(ruleMap.values()),
-  })
+  const rawReportData = (generatedAt?: number): ReportData => assembleReportData(kase, settings, read, contents, figures, measureSources, generatedAt)
   // every written text of the report in the case's real names, wherever a pseudonym was left or pasted
   const reportData = (generatedAt?: number): ReportData => readBackReport(rawReportData(generatedAt), pseudonyms).data
   const html = (generatedAt?: number) => buildReportHtml(reportData(generatedAt))

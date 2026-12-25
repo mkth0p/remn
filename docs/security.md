@@ -53,6 +53,11 @@ Nothing, unless the analyst switches it on:
 The [AI page](ai.md) describes the transports. The public-corpus harness and the rule
 pack importer download from their sources on request, never during an investigation.
 
+An outside agent served a case by `backend/remn.py mcp` is one more way out: what its tools
+return goes to whoever runs its model, with pseudonyms unless they are turned off. What it is
+offered and what the pseudonyms do not cover is in
+[command line and MCP server](cli.md#a-case-served-to-an-outside-agent).
+
 ## Hardening in place
 
 - The server binds to `127.0.0.1` and keeps no database. It does not start on an address
