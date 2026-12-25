@@ -134,4 +134,4 @@ events in 8 files), on a 4-core Linux container in December 2026:
 | largest process | 0.8 GB | 0.8 GB |
 | findings, stories | 206, 6 | the same |
 
-Every mail and event was read. Opening the case to serve it took under 2 seconds.
+Every mail and event was read. Opening the case to serve it took about 2 seconds.
