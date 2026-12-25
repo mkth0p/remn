@@ -14,6 +14,8 @@ from itertools import chain, islice
 from pathlib import PurePosixPath
 from typing import Any
 
+from services.parsers import systeminfo
+
 VERSION = "collection/1"
 CATEGORIES = {
     "autoruns": "autorun",
@@ -933,6 +935,11 @@ def records(path: str, name: str, notes: dict[str, Any] | None = None) -> Iterat
                 yield from _dhcp_records(fh, notes)
             elif name.lower().endswith((".txt", ".log")):
                 head = list(islice(fh, 200))
+                if category(name) == "system" and systeminfo.looks_like("".join(head)):
+                    record = systeminfo.parse(chain(head, fh))
+                    if record is not None:
+                        yield record
+                        return
                 if _looks_like_reg_query(head):
                     yield from _reg_query_records(chain(head, fh), notes)
                     return
@@ -1500,6 +1507,8 @@ def _normalize(
             more.extend({"ts": ms, "description": "prefetch earlier run"} for ms in earlier)
     label = row.get("taskName") or row.get("serviceName") or row.get("image") or row.get("path") or get("Name", "DisplayName", "UserName") or kind
     row["summary"] = f"{kind}: {label}"[:2000]
+    if kind == "system" and "UpdatesListed" in raw:
+        row["summary"] = systeminfo.summary(raw)[:2000]
     if kind == "autorun" and row.get("targetObject"):
         launches = f" -> {row['image']}" if row.get("image") else ""
         row["summary"] = f"autorun: {row['targetObject']}\\{row.get('name') or ''}{launches}"[:2000]
