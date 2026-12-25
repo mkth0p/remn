@@ -124,6 +124,7 @@ once. Both are off on a private server and on in browser-only mode; see
 | POST | `/api/store/<key>/count` | read | closed |
 | POST | `/api/store/<key>/aggregate` | read | closed |
 | POST | `/api/store/<key>/stack` | read | closed |
+| POST | `/api/store/<key>/coverage` | read | closed |
 | POST | `/api/store/<key>/timeline` | read | closed |
 | GET | `/api/store/<key>/facets` | read | closed |
 | GET | `/api/store/<key>/row` | read | closed |
@@ -354,6 +355,14 @@ takes. Recorded in the audit log, as evidence leaving the server.
 events: `{"filter", "field", "order": "rare" | "common", "limit"}`. Response `{"rows":
 [{"value", "count", "hosts", "hostList", "first", "last"}], "events", "blank", "distinct",
 "hosts", "truncated"}`.
+
+**`POST /api/store/<key>/coverage`.** What the rows cover, for the Coverage page
+([coverage](coverage.md)): `{"sources", "audited", "operations", "accounts"}`, each a list of at
+most 500 strings: the logs whose silences are wanted, the logs counted by event id, the cloud
+operations counted per account, and accounts to describe whatever their number of rows. Response
+`{"logs": [{"host", "source", "category", "count", "undated", "first", "last", "observed",
+"runs"}], "hosts", "events", "marks", "accounts", "accountsTotal", "truncated"}`; a run is
+`[start, end, rows]`, ended by six hours without a row.
 
 **`POST /api/store/<key>/timeline`.** Counts per time bucket: `{"source", "filter", "bucket":
 "minute" | "hour" | "day"}`. Response `[{"t", "count"}]`.

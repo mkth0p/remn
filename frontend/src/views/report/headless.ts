@@ -9,6 +9,7 @@ import { summariseLedger } from '../../ai/ledger'
 import { vaultReader } from '../../ai/gateway'
 import { listNotes } from '../../data/caseNotes'
 import { loadChains } from '../../data/chains'
+import { loadCoverage } from '../../data/coverage/load'
 import { loadAttackerInput } from '../../data/exposure/attacker'
 import { exposureStale, loadExposureReport } from '../../data/exposure/report'
 import { loadEvidenceGaps } from '../../data/evidenceGaps'
@@ -71,6 +72,7 @@ export async function readReportInputs(kase: Case): Promise<ReportInputs & { set
     issue: await loadReportIssue(id),
     rulesState: { lastRun: staleness.lastRun, evidenceAfter: staleness.evidenceAfter, errors: staleness.errors.length },
     gaps: await loadEvidenceGaps(id, src),
+    coverage: await loadCoverage(kase),
     measures: Object.fromEntries(rules.map((r) => [r.rule.id, readMeasure(r.measured, r.origin)])),
     ruleMap: new Map(rules.filter((r) => !r.error).map((r) => [r.rule.id, r.rule])),
     notes: await listNotes(id),

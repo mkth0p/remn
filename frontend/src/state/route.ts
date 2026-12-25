@@ -20,6 +20,7 @@ import { log, toast, useStore, type View } from './store'
 export const CASE_VIEWS: readonly View[] = [
   'dashboard',
   'evidence',
+  'coverage',
   'events',
   'mails',
   'timeline',

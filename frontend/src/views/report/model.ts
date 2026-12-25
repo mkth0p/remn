@@ -141,6 +141,7 @@ export function assembleReportData(
     fontData: read.fontData,
     ai: read.aiUsage,
     gaps: read.gaps,
+    coverage: read.coverage,
     measures: read.measures,
     measuredOn: measuredOn(measureSources, words),
     claims,

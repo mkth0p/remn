@@ -111,6 +111,9 @@ export async function searchEvents(caseId: number, filter: Filter, opts: { limit
   return { rows, truncated, ...(sampled ? { sampledFrom: cap } : {}) }
 }
 
+/** rows read from the event table at a time */
+const CHUNK = 2000
+
 /**
  * Collection snapshots (autoruns, services, installed programs) have no event time, and Dexie
  * omits rows with a null key from the [caseId+ts] index, so they are invisible to every read
@@ -124,8 +127,26 @@ function undatedEventCollection(caseId: number, pred: (r: Record<string, unknown
     .filter((r) => (r as { ts?: number | null }).ts == null && pred(r as Record<string, unknown>))
 }
 
+const datedEvents = (caseId: number) => getDb().events.where('[caseId+ts]').between([caseId, Dexie.minKey], [caseId, Dexie.maxKey], true, true)
+
+/** Whether the case has rows without a time: two counts the browser reads from its indexes, where the rows would take seconds. */
+async function hasUndated(caseId: number): Promise<boolean> {
+  const [all, dated] = await Promise.all([getDb().events.where('caseId').equals(caseId).count(), datedEvents(caseId).count()])
+  return all > dated
+}
+
+/** The rows of a case without a time, found by their keys: those of the case that the time index does not have. */
+async function eachUndated(caseId: number, visit: (r: EventRow) => void): Promise<void> {
+  if (!(await hasUndated(caseId))) return
+  const db = getDb()
+  const [all, dated] = await Promise.all([db.events.where('caseId').equals(caseId).primaryKeys(), datedEvents(caseId).primaryKeys()])
+  const timed = new Set(dated)
+  const ids = all.filter((id) => !timed.has(id))
+  for (let i = 0; i < ids.length; i += CHUNK) for (const r of await db.events.bulkGet(ids.slice(i, i + CHUNK))) if (r) visit(r)
+}
+
 async function undatedEvents(caseId: number, pred: { from?: number | null; to?: number | null } & ((r: Record<string, unknown>) => boolean), limit: number) {
-  if (pred.from != null || pred.to != null || limit <= 0) return []
+  if (pred.from != null || pred.to != null || limit <= 0 || !(await hasUndated(caseId))) return []
   return undatedEventCollection(caseId, pred).limit(limit).toArray()
 }
 
@@ -156,7 +177,33 @@ export interface AggGroup {
   last: number | null
 }
 
-async function eachEvent(caseId: number, filter: Filter, settings: SettingsLike | undefined, fn: (r: EventRow) => void): Promise<number> {
+/**
+ * The dated events of a case in time order. Read a few thousand at a time: a cursor asks the browser
+ * for each row on its own, which takes about ten times as long.
+ */
+export async function inTimeOrder(caseId: number, from: unknown, to: unknown, visit: (r: EventRow) => void, chunk = CHUNK): Promise<void> {
+  const db = getDb()
+  // one transaction, so that rows written meanwhile are all in or all out
+  await db.transaction('r', db.events, async () => {
+    let start = from
+    let size = chunk
+    // the rows already seen at the time the next chunk starts from
+    let seen = new Set<number>()
+    for (;;) {
+      const rows = await db.events.where('[caseId+ts]').between([caseId, start], [caseId, to], true, true).limit(size).toArray()
+      for (const r of rows) if (!seen.has(r.id!)) visit(r)
+      if (rows.length < size) return
+      const last = rows[rows.length - 1].ts!
+      const same = rows.filter((r) => r.ts === last).map((r) => r.id!)
+      // a chunk of rows that all have one time: read further into them
+      if (last === start) size *= 2
+      seen = last === start ? new Set([...seen, ...same]) : new Set(same)
+      start = last
+    }
+  })
+}
+
+export async function eachEvent(caseId: number, filter: Filter, settings: SettingsLike | undefined, fn: (r: EventRow) => void): Promise<number> {
   const db = getDb()
   const pred = compileFilter(filter, { source: 'events', settings })
   const ids = extractEventIds(filter.conditions, filter.logic)
@@ -175,14 +222,14 @@ async function eachEvent(caseId: number, filter: Filter, settings: SettingsLike 
   } else {
     const from = pred.from ?? Dexie.minKey
     const to = pred.to ?? Dexie.maxKey
-    await db.events.where('[caseId+ts]').between([caseId, from], [caseId, to], true, true).each(visit)
-    if (pred.from == null && pred.to == null) await undatedEventCollection(caseId, pred).each(visit)
+    await inTimeOrder(caseId, from, to, visit)
+    if (pred.from == null && pred.to == null) await eachUndated(caseId, visit)
   }
   return n
 }
 
 /** Group label of one value: addresses ({name, addr}) group by address, other objects by their JSON. */
-function groupKey(x: unknown): string {
+export function groupKey(x: unknown): string {
   if (x == null || x === '') return '(empty)'
   if (typeof x === 'object') {
     const o = x as Record<string, unknown>
@@ -271,7 +318,7 @@ export interface Stack {
 }
 
 /** A host as the stories count it (lineage.host_key): lower case, without its domain; an address stays whole. */
-function stackHost(v: unknown): string | null {
+export function stackHost(v: unknown): string | null {
   if (v == null || v === '') return null
   const h = String(v).toLowerCase()
   const k = /^[0-9.]+$/.test(h) ? h : h.split('.')[0]

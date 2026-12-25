@@ -13,6 +13,7 @@ export type View =
   | 'home'
   | 'dashboard'
   | 'evidence'
+  | 'coverage'
   | 'events'
   | 'mails'
   | 'findings'

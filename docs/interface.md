@@ -121,6 +121,16 @@ an image to show its volumes, and reads it into the case. The job goes on when t
 and is taken up again when the case is opened. The detail of the evidence shows, for each volume,
 what was read of each artifact and why not more ([disk images](sources.md#disk-images)).
 
+## Coverage
+
+![The Coverage page of a case with two hosts and a tenant](images/coverage.png)
+
+Coverage says what the evidence of the case can and cannot establish: the limits in sentences,
+what to collect or turn on next, and what they rest on, for each host, the Microsoft 365 tenant
+and its accounts, over the period the analyst sets or the findings span. The report prints the
+limits first under "Where it stops" and has a section of its own with the table and the list. The
+page has its own [documentation](coverage.md).
+
 ## Events and Mails
 
 Events and Mails share one query bar (search, time range, conditions, business hours,
@@ -489,8 +499,8 @@ waived with a reason; "issue as final" then prints it as final with the time, an
 waivers appear in "Where it stops". A new open check (evidence added, a rule run that
 failed) returns it to draft.
 
-"Where it stops" begins with what the evidence cannot show (`frontend/src/data/evidenceGaps.ts`),
-each statement checkable against the evidence: records missing from an event log's
+"Where it stops" begins with the limits of the [Coverage page](coverage.md), the fourteen heaviest,
+then what each file says it lacks (`frontend/src/data/evidenceGaps.ts`), each statement checkable against the evidence: records missing from an event log's
 numbering, write times that step back where no clock change or restart explains it (a
 record put in later), clocks set back (the times either side do not give the order of
 events), chunks that fail their checksum, record numbers

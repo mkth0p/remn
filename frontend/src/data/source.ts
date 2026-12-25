@@ -11,6 +11,7 @@ import type { Rule, RuleDiag } from '../rules/engine'
 import * as local from './queries'
 import { settingsForRules, runRules as runLocalRules } from './rules'
 import { runQuery } from './queryClient'
+import type { CoverageAsks, CoverageFacts, CoverageRequest, CoverageScan } from './coverage/scan'
 
 export interface AggGroup {
   value: string
@@ -65,6 +66,8 @@ export interface DataSource {
   timelineEvents(filter: Filter, bucket: local.Bucket, signal?: AbortSignal): Promise<{ t: number; count: number }[]>
   /** every value of one event field, rarest first (hosts, then events) or most frequent first */
   stackEvents(filter: Filter, field: string, order: 'rare' | 'common', limit: number, signal?: AbortSignal): Promise<local.Stack>
+  /** what the rows cover, by host, log and account (data/coverage/) */
+  coverage(req: CoverageRequest, asks: CoverageAsks, signal?: AbortSignal): Promise<CoverageFacts>
   searchMails(filter: Filter, limit: number, signal?: AbortSignal): Promise<SearchResult<MailRow>>
   countMails(filter: Filter, signal?: AbortSignal): Promise<number>
   aggregateMails(filter: Filter, field: string, limit: number, signal?: AbortSignal): Promise<Aggregation>
@@ -108,6 +111,9 @@ class BrowserSource implements DataSource {
   }
   stackEvents(filter: Filter, field: string, order: 'rare' | 'common', limit: number, signal?: AbortSignal) {
     return runQuery('stackEvents', [this.id, filter, field, order, limit, this.settings], signal)
+  }
+  coverage(req: CoverageRequest, asks: CoverageAsks, signal?: AbortSignal) {
+    return runQuery('coverageFacts', [this.id, req, asks, this.settings], signal)
   }
   searchMails(filter: Filter, limit: number, signal?: AbortSignal) {
     return runQuery('searchMails', [this.id, filter, { limit, settings: this.settings }], signal)
@@ -214,6 +220,14 @@ class ServerSource implements DataSource {
   }
   stackEvents(filter: Filter, field: string, order: 'rare' | 'common', limit: number, signal?: AbortSignal) {
     return this.post<local.Stack>('stack', { filter, field, order, limit, settings: this.settings }, signal)
+  }
+  async coverage(req: CoverageRequest, asks: CoverageAsks, signal?: AbortSignal): Promise<CoverageFacts> {
+    const [scan, rows, counts] = await Promise.all([
+      this.post<CoverageScan>('coverage', req, signal),
+      this.searchEvents(asks.rows.filter, asks.rows.limit, signal),
+      Promise.all(Object.entries(asks.counts).map(async ([id, a]) => [id, (await this.aggregateEvents(a.filter, a.field, a.limit, signal)).groups] as const)),
+    ])
+    return { scan, rows: rows.rows, counts: Object.fromEntries(counts) }
   }
   searchMails(filter: Filter, limit: number, signal?: AbortSignal) {
     return this.search<MailRow>('mails', filter, limit, signal)

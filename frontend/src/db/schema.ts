@@ -649,6 +649,8 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'chains',
     'ruleDiags',
     'baseline',
+    // the period the analyst set for the evidence coverage map (data/coverage)
+    'coverage-period',
     'mail-calibration',
     'report-summary',
     'report-summary-by',

@@ -1,5 +1,6 @@
 import * as q from './queries'
 import { compileRegex } from '../rules/filter'
+import { coverageFacts } from './coverage/scan'
 
 /**
  * A regular expression the model wrote, tried on a sample string. It runs here, in a query worker,
@@ -26,6 +27,7 @@ export const QUERY_OPS = {
   timelineMails: q.timelineMails,
   pivot: q.pivot,
   caseSummary: q.caseSummary,
+  coverageFacts,
   regexSample,
 }
 

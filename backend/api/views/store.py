@@ -37,6 +37,7 @@ from services.scopes.base import ParseRequest
 from services.store import queries as Q
 from services.store import rules as R
 from services.store.casestore import KEY_RE, QueryStopped, StoreBusyError, StoreLockdownError, StoreVersionError, TimeLimit, registry
+from services.store.coverage import coverage as coverage_of
 from services.store.sqlfilter import FilterError
 from services.store.writers import EventWriter, MailWriter
 
@@ -595,6 +596,18 @@ def stack(request: HttpRequest, key: str):
             st, b.get("filter"), str(b.get("field") or "image"), str(b.get("order") or "rare"), whole_number(b.get("limit"), "limit", 500), b.get("settings")
         ),
     )
+
+
+@permission("read", case="url")
+@require_POST
+def coverage(request: HttpRequest, key: str):
+    def names(b: dict, field: str) -> list[str]:
+        value = b.get(field) or []
+        if not isinstance(value, list) or len(value) > 500 or not all(isinstance(v, str) for v in value):
+            raise BadParameter(f"{field} must be a list of at most 500 strings")
+        return value
+
+    return _query(request, key, lambda st, b: coverage_of(st, names(b, "sources"), names(b, "audited"), names(b, "operations"), names(b, "accounts")))
 
 
 @permission("read", case="url")
