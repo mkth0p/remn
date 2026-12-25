@@ -63,6 +63,35 @@ describe('a case read against a check', () => {
   })
 })
 
+describe('an IIS log in the package', () => {
+  // the rows are what the web server log reader makes of a W3C log
+  const log = async (requests: [string, string, number][]) => {
+    const sourceFile = 'IIS Logs/W3SVC1/u_ex261210.log'
+    const ev = (await db.evidence.get(1))!
+    await db.evidence.update(1, { stats: { files: [...(ev.stats!.files as object[]), { name: sourceFile, status: 'parsed', artifactType: 'iis', count: requests.length }] } } as never)
+    await db.events.bulkAdd(requests.map(([url, status, ts]) => ({ caseId: 1, evidenceId: 1, artifactType: 'iis', eventId: null, url, status, ts, sourceFile, summary: url })) as never)
+    const traces = (await run(kase))[0].traces
+    return (id: string) => traces.find((t) => t.id === id)!
+  }
+  const EXPLOIT = '/.../WinSxS/x/ASPNET_webadmin/default.aspx'
+
+  it('gives a strong trace for an exploit answered 200, and a lead for another answer', async () => {
+    const at = Date.UTC(2026, 11, 10)
+    const t = await log([
+      [EXPLOIT, '200', at],
+      [EXPLOIT, '404', at],
+      ['/index.html', '200', at],
+    ])
+    expect(t('exploit-request')).toMatchObject({ state: 'found', count: 1, severity: 'strong' })
+    expect(t('exploit-attempt')).toMatchObject({ state: 'found', count: 1, severity: 'lead' })
+  })
+  it('that starts after the fix came out says so when nothing is seen', async () => {
+    const at = Date.UTC(2026, 11, 11)
+    const t = await log([['/index.html', '200', at]])
+    expect(t('exploit-request')).toMatchObject({ state: 'none', gaps: [{ kind: 'starts-late', source: 'iis-log', from: at }] })
+  })
+})
+
 describe('the two ways to read the rows', () => {
   it('one pass, or a search for each alternative, find the same', async () => {
     const at = Date.UTC(2026, 11, 10)

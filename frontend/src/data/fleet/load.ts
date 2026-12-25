@@ -104,15 +104,12 @@ async function searchFor(source: DataSource, { where, from }: Wanted, ids: numbe
   return { rows: [...rows.values()], capped }
 }
 
-/** How many records of one event id each file holds, and when they begin and end. */
-async function countIn(source: DataSource, eventId: number, ids: number[], signal?: AbortSignal): Promise<ScanCount[]> {
+/** How many of the rows a plain condition matches each file holds, and when they begin and end. */
+async function countIn(source: DataSource, where: RuleCond, ids: number[], signal?: AbortSignal): Promise<ScanCount[]> {
   // one question for each evidence item: a file of the same path is in every package
   const each = await Promise.all(
     ids.map(async (e) => {
-      const conditions: Condition[] = [
-        { field: 'eventId', op: 'in', value: [eventId] },
-        { field: 'evidenceId', op: 'in', value: [e] },
-      ]
+      const conditions: Condition[] = [...prefilter(where), { field: 'evidenceId', op: 'in', value: [e] }]
       const { groups } = await source.aggregateEvents({ conditions }, 'sourceFile', 5000, signal)
       return groups.map((g) => ({ evidenceId: e, sourceFile: g.value === '(empty)' ? '' : g.value, count: g.count, first: g.first, last: g.last }))
     }),
@@ -120,15 +117,15 @@ async function countIn(source: DataSource, eventId: number, ids: number[], signa
   return each.flat()
 }
 
-/** What every condition matches, and the audit records counted, each asked once however many checks share it. */
-async function readTests(source: DataSource, wanted: Wanted[], counted: number[], ids: number[], signal?: AbortSignal): Promise<{ found: Map<string, Found>; counts: ScanCount[][] }> {
+/** What every condition matches, and the counts asked for, each asked once however many checks share it. */
+async function readTests(source: DataSource, wanted: Wanted[], counted: RuleCond[], ids: number[], signal?: AbortSignal): Promise<{ found: Map<string, Found>; counts: ScanCount[][] }> {
   const tests = [...new Map(wanted.map((w) => [keyOf(w), w])).values()]
   if (!ids.length || (!tests.length && !counted.length)) return { found: new Map(tests.map((t) => [keyOf(t), { rows: [], capped: new Set() }])), counts: counted.map(() => []) }
   if (source.scanEvents) {
-    const r = await scan(source, [...tests, ...counted.map((eventId) => ({ where: { eventId }, count: true }))], ids, signal)
+    const r = await scan(source, [...tests, ...counted.map((where) => ({ where, count: true }))], ids, signal)
     return { found: new Map(tests.map((t, i) => [keyOf(t), r[i]])), counts: r.slice(tests.length).map((x) => x.counts) }
   }
-  const [rows, counts] = await Promise.all([Promise.all(tests.map((t) => searchFor(source, t, ids, signal))), Promise.all(counted.map((id) => countIn(source, id, ids, signal)))])
+  const [rows, counts] = await Promise.all([Promise.all(tests.map((t) => searchFor(source, t, ids, signal))), Promise.all(counted.map((where) => countIn(source, where, ids, signal)))])
   return { found: new Map(tests.map((t, i) => [keyOf(t), rows[i]])), counts }
 }
 
@@ -168,7 +165,7 @@ export async function loadFleet(caseId: number, source: DataSource, checks: Host
     { where: { eventId: [2, 19], 'provider|contains': ['WindowsUpdateClient', 'Microsoft-Windows-Servicing'] } },
     { where: { 'data.HotFixID|exists': true } },
   ]
-  const { found, counts } = await readTests(source, [...lists, ...checks.flatMap((c) => questions(c).map((q) => q.ask))], [4688, 4663], ids, signal)
+  const { found, counts } = await readTests(source, [...lists, ...checks.flatMap((c) => questions(c).map((q) => q.ask))], [{ eventId: 4688 }, { eventId: 4663 }, { artifactType: 'iis' }], ids, signal)
   const [snapshot, boots, installs, exported] = lists.map((l) => found.get(keyOf(l))!)
   for (const l of lists) found.delete(keyOf(l))
   const byUnit = new Map<string, EventRow[]>()
@@ -211,6 +208,18 @@ export async function loadFleet(caseId: number, source: DataSource, checks: Host
     const day = Date.parse(String(r.data?.InstalledOn ?? ''))
     // a day without its zone: it began and ended at some hour of that day somewhere on Earth
     if (Number.isFinite(day) && /^KB\d+$/i.test(String(r.data?.HotFixID))) addInstall(r, String(r.data!.HotFixID), day - 14 * HOUR, day + 36 * HOUR, false)
+  }
+
+  // the inventory gives no dates for a web server log, and one that starts late must say so
+  const unitByKey = new Map(units.map((u) => [u.key, u]))
+  for (const g of counts[2]) {
+    const key = unitKey(g.evidenceId, packagePrefix(g.sourceFile))
+    const u = unitByKey.get(known.has(key) ? key : unitKey(g.evidenceId, ''))
+    const s = u?.sources.get('iis-log')
+    if (!u || !s || g.first == null || g.last == null) continue
+    s.from = Math.min(s.from ?? g.first, g.first)
+    s.to = Math.max(s.to ?? g.last, g.last)
+    u.collected = Math.max(u.collected ?? g.last, g.last)
   }
 
   const hosts = groupHosts(units, systemNames, rowNames)
