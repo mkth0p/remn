@@ -93,6 +93,7 @@ own questions in the same file (ids starting with 0) are REMN's.
 | Data | Where | Source | Terms |
 | --- | --- | --- | --- |
 | Tranco list V367N, the top 10,000 domains, fetched 2026-09-05 | `backend/services/reference/tranco_top10k.txt` (with `tranco.json`) on the server, and `frontend/src/reference/tranco10k.ts`, which is part of the browser application | https://tranco-list.eu; Le Pochat et al., "Tranco: A Research-Oriented Top Sites Ranking Hardened Against Manipulation", NDSS 2019 | The Tranco site states no licence for the list. The list is built from other providers' rankings, among them Cloudflare Radar (CC BY-NC 4.0, non-commercial) and the Chrome UX Report (CC BY-SA 4.0); whether their terms carry over to the list is not settled. |
+| IPtoASN, address ranges and the autonomous systems that announce them, dated 2026-06-17, taken from the npm package `@ip-location-db/iptoasn-asn` and repacked by `tools/build_ip_networks.py` | `backend/services/reference/ip_networks.xz`, on the server | https://iptoasn.com | Open Data Commons Public Domain Dedication and License 1.0 (PDDL-1.0): no condition on use or redistribution |
 
 ## Samples written by real tools, in the test fixtures (`tests/fixtures/real/`)
 

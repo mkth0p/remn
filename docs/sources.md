@@ -163,6 +163,11 @@ events table:
 
 A `.zip` of a whole acquisition folder is walked.
 
+The session a record belongs to is kept wherever the log states it, among them the
+`DeviceProperties` of the audit log's sign-ins, one field each (`DeviceProperties.SessionId`).
+Graph's v1.0 sign-in export leaves the session and token ids out: export from the beta endpoint,
+with the non-interactive sign-ins, to follow a stolen session ([Sessions](sessions.md)).
+
 An Azure Monitor record holds the record under `properties`, with the names of the Graph
 record, and its category says what it is: it gives the row its Graph form gives, the record's
 time taken from the envelope's `time` when it has none. A file of them is of the category of

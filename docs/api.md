@@ -76,7 +76,7 @@ model transports. The story, relationship and enrichment routes stay open for ro
 posts and refuse a body that names a server case.
 
 `FORENSIC_RATE_LIMIT_PER_MIN` budgets the heavy routes per client address: parsing, attachment
-analysis, chains, stories, web servers, relationships, enrichment, rule conversion, reputation, the model
+analysis, chains, stories, web servers, sessions, relationships, enrichment, rule conversion, reputation, the model
 routes, `upload/init`, and the store's ingest, import, export, rule run, SQL and reputation.
 `FORENSIC_MAX_HEAVY_REQUESTS` and `FORENSIC_MAX_HEAVY_PER_CLIENT` cap how many of those run at
 once. Both are off on a private server and on in browser-only mode; see
@@ -106,6 +106,7 @@ once. Both are off on a private server and on in browser-only mode; see
 | POST | `/api/chains/build` | signed-in | open |
 | POST | `/api/stories/build` | read | open |
 | POST | `/api/webserver/build` | read | open |
+| POST | `/api/sessions/build` | read | open |
 | POST | `/api/relationships/build` | read | open |
 | POST | `/api/enrich/mails` | write | open |
 | POST | `/api/enrich/mails/rescore` | write | open |
@@ -253,6 +254,12 @@ bounds. Response: `stories`, `incidents`, `campaigns`, `chains`, `identities`, `
 of its log: `{"storeKey", "findings"}` for a server case, whose rows the server selects, or
 `{"events", "stats", "findings"}` for rows and counts the page gathered. Response: `actions`,
 `files`, `pages`, `hosts`, `limits` and `stats`. See [Web servers](webservers.md).
+
+**`POST /api/sessions/build`.** The Microsoft 365 sessions of a case, those someone other than the
+account's owner used first: `{"storeKey", "settings"}` for a server case, or `{"events",
+"settings"}` for rows the page posts. Response: `sessions` (each with its `places`, its `steps`
+and the `link` that puts each step in it), `quiet` (sessions without a sign, in summary), `limits`
+(what the evidence cannot show, in sentences) and `stats`. See [Sessions](sessions.md).
 
 **`POST /api/relationships/build`.** The relationship graph Explore draws: `{"storeKey",
 "evidenceId", "cursor", "pageSize", "options"}` for a server case, read a page at a time, or

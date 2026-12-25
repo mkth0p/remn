@@ -688,6 +688,10 @@ def flatten_audit(a: dict[str, Any]) -> dict[str, Any]:
             data.update(_named_list(v))
         elif k == "ExtendedProperties" or k == "OperationProperties":
             data.update(_named_list(v))
+        elif k == "DeviceProperties" and isinstance(v, list):
+            # a sign-in's device and session: SessionId is what the records of that session carry too
+            data[k] = _scalar(v)
+            data.update({f"{k}.{name}": value for name, value in _named_list(v).items()})
         elif k == "ModifiedProperties":
             if isinstance(v, list):
                 for it in v:

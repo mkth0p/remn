@@ -17,6 +17,7 @@ export type View =
   | 'mails'
   | 'findings'
   | 'stories'
+  | 'sessions'
   | 'graph'
   | 'webserver'
   | 'timeline'

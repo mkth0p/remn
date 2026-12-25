@@ -56,6 +56,13 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 - A person's first name or surname typed in lower case, or without its accents, is replaced by its
   pseudonym before a text goes to a model or into an anonymized bundle; it used to pass in clear. A
   name that is also an ordinary word (`will`, `mark`) is left alone in lower case, and shown.
+- A new Sessions page follows a stolen Microsoft 365 session through the case. Sign-in, audit and
+  mailbox records are put back into the session each one states, by session, token, request or
+  correlation id, and by address and time when it states none; each record shows which. A session
+  used by someone other than the account's owner (a phishing proxy, a stolen cookie, a device
+  code, a device registered by the intruder) is a finding with its reasons, and starts the story
+  of that account. The network of an address is named from a table that ships with REMN
+  (IPtoASN, public domain), without any lookup. See docs/sessions.md.
 - Pseudonyms keep what names share, in the gateway and in anonymized case bundles: a name is
   replaced part by part and a part's tail is the same wherever it appears, so one person's
   account, mailbox and display name (`jdupont`, `jean.dupont@…`, `Dupont, Jean`, `adm_jdupont`),

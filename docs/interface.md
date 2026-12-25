@@ -2,7 +2,7 @@
 
 The pages follow the order of an investigation. Evidence goes in on the Evidence page;
 Events and Mails are the two tables with their search bar, and the Timeline draws both;
-Findings, Stories, Graph, Web server, Rules and Indicators are what the detection produced; the AI analyst,
+Findings, Stories, Sessions, Graph, Web server, Rules and Indicators are what the detection produced; the AI analyst,
 Review, Case notes and Questions are where the analyst works the case; Report prints it; Settings
 holds the case context the rules and the model read. This page describes each, the
 keyboard, the review workflow and the report, and closes with the tests that cover the
@@ -63,7 +63,7 @@ this one needs to upgrade it, the start says so and waits for that tab to be clo
 reloaded.
 
 On the Mails and Findings lists, `j` and `k` move the selection and `/` focuses the search;
-the Stories, Graph and Review pages move between their steps or cards with `j` and `k` too.
+the Stories, Sessions, Graph and Review pages move between their steps or cards with `j` and `k` too.
 The Review page adds `r`, `e`, `f` and `x` for its decisions. The tables of Events, Mails,
 Findings and Indicators are tables to a screen reader, with their row count, and take the
 keyboard: Tab enters on the row last used, the arrows, Page Up, Page Down, Home and End move
@@ -316,6 +316,18 @@ accounts outside them that the same sources reached; flagged mails and failed lo
 story are grouped by sender domain and address. **Explore** browses the relationship graph:
 its build controls, the entities with a search and a type filter, the neighbours of the
 selected one and its links with their review.
+
+## Sessions
+
+The Sessions page lists the Microsoft 365 sessions someone other than the account's owner used
+([Sessions](sessions.md) explains how they are found), and those to check. The left list has a
+search by account, address, network or session id, a second list of the sessions with no sign,
+and what the evidence allowed: how many records state a session id, and what is missing. On the
+right, the session's id and times, the places it was used from with the signs read there and the
+records of each, and what was done with it. A record opened there shows the identifier that puts
+it in the session, the field that carries it and the record that states the same. **with the
+owner's own records** adds those. `j` and `k` move between records. **Read again** reads the
+sessions without running the rules.
 
 ## Graph
 

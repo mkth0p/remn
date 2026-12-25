@@ -174,7 +174,9 @@ server and checks that every attack story produced a chain with at least two art
 links across host and cloud sources; the two controls are mail-only and are skipped.
 
 The other generators in `samples/synthetic/` serve narrower purposes: `make_m365.py`
-(a business email compromise scenario in the four export formats), `make_big.py`
+(a business email compromise scenario in the four export formats), `make_sessions.py`
+(a labelled tenant with stolen sessions, read by `tools/measure_sessions.py`; figures in
+[Sessions](sessions.md)), `make_big.py`
 (multi-gigabyte inputs for the heavy tests), `rule_samples.py` and
 `mail_calibration.py` (rule and scoring fixtures), `scale_test.py` (query and rule
 timings), `ai_repro.py` (replay of a model turn).
