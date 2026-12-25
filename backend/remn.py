@@ -176,7 +176,8 @@ def serve(stores: Path, work: Path) -> tuple[str, str]:
             "FORENSIC_DEBUG": "0",
         }
     )
-    os.environ.setdefault("FORENSIC_LOG_LEVEL", "WARNING")
+    # a case store asked for before it exists is a 404, which is normal and logged as a warning
+    os.environ.setdefault("FORENSIC_LOG_LEVEL", "ERROR")
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import django
     from django.conf import settings
@@ -227,6 +228,10 @@ def main(argv: list[str] | None = None) -> int:
         child.terminate()
         child.wait()
         code = 130
+    if args.command == "analyze" and code not in (0, 3, 4):
+        # the folder was empty when this began, so what is in it is this run's unfinished work
+        for left in Path(asked["out"]).iterdir():
+            shutil.rmtree(left, ignore_errors=True) if left.is_dir() else left.unlink(missing_ok=True)
     return code if code >= 0 else 1
 
 

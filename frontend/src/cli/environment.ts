@@ -3,14 +3,20 @@
  * served by the REMN server the launcher started (backend/remn.py). Imported before anything else,
  * since the application reads some of these when it loads.
  */
-import 'fake-indexeddb/auto'
+import './indexedDb'
+import { readFile } from 'node:fs/promises'
 import { InProcessWorker } from './workers'
 
 /** The server of this run: loopback, on a port and with a token made for it. */
 export const SERVER = process.env.REMN_CLI_SERVER ?? ''
 
 const plainFetch = globalThis.fetch
-globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => plainFetch(typeof input === 'string' && input.startsWith('/') ? SERVER + input : input, init)) as typeof fetch
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  if (typeof input !== 'string' || !input.startsWith('/')) return plainFetch(input, init)
+  // the page's own files; the server has them only where the web interface is built
+  if (input.startsWith('/fonts/')) return new Response(await readFile(new URL(`../public${input}`, import.meta.url)))
+  return plainFetch(SERVER + input, init)
+}) as typeof fetch
 
 /**
  * Node gives up on a request whose answer has not started after five minutes; the stories of a large

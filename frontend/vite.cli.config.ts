@@ -26,7 +26,8 @@ export default mergeConfig(
           'rules.worker': src('workers/rules.worker.ts'),
           'query.worker': src('workers/query.worker.ts'),
         },
-        output: { format: 'es', entryFileNames: '[name].js', chunkFileNames: 'chunks/[name]-[hash].js' },
+        // side by side: cli/workers.ts finds the workers next to the chunk it is built into
+        output: { format: 'es', entryFileNames: '[name].js', chunkFileNames: '[name]-[hash].js' },
       },
     },
   }),

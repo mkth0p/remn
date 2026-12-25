@@ -101,6 +101,10 @@ export class McpCase {
     return this.tools.some((t) => t.name === name)
   }
 
+  schema(name: string): Record<string, unknown> {
+    return this.tools.find((t) => t.name === name)?.inputSchema ?? {}
+  }
+
   /** One call at a time, in the order they came: the pseudonyms and the ledger are written in turn. */
   call(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<{ text: string; error: boolean }> {
     const run = this.queue.then(() => this.run(name, args, signal))
@@ -166,6 +170,29 @@ type Reply = { jsonrpc: '2.0'; id: Id | null } & ({ result: unknown } | { error:
 const PROTOCOL_KEY = 'io.modelcontextprotocol/protocolVersion'
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
+const FILTER_KEYS = ['conditions', 'logic', 'timeRange', 'hourRange', 'regex', 'text', 'sort']
+
+/**
+ * What of a call the tools would pass over. They ignore an argument they do not know, and a filter
+ * without one of its keys matches everything: an agent would read "14,000 events match" where its
+ * condition was never applied.
+ */
+export function misread(schema: Record<string, unknown>, args: Record<string, unknown>): string | null {
+  const known = Object.keys(isObject(schema.properties) ? schema.properties : {})
+  const strange = Object.keys(args).filter((k) => !known.includes(k))
+  if (strange.length) return `no argument is called ${JSON.stringify(strange[0].slice(0, 60))}: the arguments are ${known.join(', ') || 'none'}`
+  const missing = ((schema.required as string[] | undefined) ?? []).find((k) => args[k] === undefined)
+  if (missing && missing !== 'filter') return `the argument "${missing}" is needed`
+  const filter = args.filter
+  if (filter == null) return null
+  if (!isObject(filter)) return 'filter must be an object: {"conditions":[{"field","op","value"}],"logic":"and"}'
+  const other = Object.keys(filter).filter((k) => !FILTER_KEYS.includes(k))
+  if (other.length) return `a filter has no key ${JSON.stringify(other[0].slice(0, 60))}: its keys are ${FILTER_KEYS.join(', ')}, and a condition goes in "conditions" as {"field","op","value"}`
+  if (filter.conditions !== undefined && !(Array.isArray(filter.conditions) && filter.conditions.every((c) => isObject(c) && typeof c.field === 'string' && typeof c.op === 'string')))
+    return '"conditions" is a list of {"field","op","value"}'
+  return null
+}
+
 export class McpServer {
   private running = new Map<Id, AbortController>()
   constructor(
@@ -216,6 +243,8 @@ export class McpServer {
         const name = String(params.name ?? '')
         if (!this.served.has(name)) return fail(-32602, `Unknown tool: ${name.slice(0, 100)}`)
         if (params.arguments !== undefined && !isObject(params.arguments)) return fail(-32602, 'arguments must be an object')
+        const wrong = misread(this.served.schema(name), (params.arguments as Record<string, unknown> | undefined) ?? {})
+        if (wrong) return done({ content: [{ type: 'text', text: JSON.stringify({ error: wrong }) }], isError: true })
         const ctrl = new AbortController()
         this.running.set(id, ctrl)
         try {
