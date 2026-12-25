@@ -1,7 +1,6 @@
 /** The commands, as backend/remn.py asks for them. */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { existsSync } from 'node:fs'
 import { shieldFor } from '../ai/gateway'
 import { SeenSet } from '../ai/evidence'
 import { runTool } from '../ai/tools'
@@ -38,7 +37,9 @@ async function query(target: string, tool: string, text: string): Promise<number
   const { kase } = await openCase(target)
   const out = await runTool(tool, args as Record<string, unknown>, { kase, seen: new SeenSet() })
   // the markers are for a model; a program reads the JSON between them
-  const json = /<evidence tool="[a-z_]+">\n([\s\S]*)\n<\/evidence>$/.exec(out.content)?.[1] ?? out.content
+  const from = out.content.indexOf('<evidence')
+  const json = from < 0 ? out.content : out.content.slice(out.content.indexOf('\n', from) + 1, out.content.lastIndexOf('\n</evidence>'))
+  if (json.includes('…[truncated ')) say('warning: the result is cut, as it is for a model, and is not whole JSON: ask for fewer rows or fields')
   print(json)
   return out.error ? 1 : 0
 }

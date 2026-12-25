@@ -86,7 +86,7 @@ def parser() -> argparse.ArgumentParser:
     m.add_argument("--term", action="append", default=[], metavar="WORD", help="a name that must never leave: a client, a project (repeatable)")
     m.add_argument("--keep", action="append", default=[], metavar="WORD", help="a word that is not a name and must stay readable (repeatable)")
     m.add_argument("--external", action="store_true", help="also replace the names, domains and addresses of outside parties")
-    m.add_argument("--strict", action="store_true", help="hold back a result in which a name may have been missed")
+    m.add_argument("--strict", action="store_true", help="also replace a name found inside a longer word")
     m.add_argument("--proposals", metavar="FILE", help="offer the propose tools, and write a copy of the case with the proposals to this new bundle")
     m.add_argument("--log", metavar="FILE", help="add a line of JSON per call to this file")
 

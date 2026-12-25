@@ -18,7 +18,7 @@ let copies = 0
 
 /** The built file of a worker (vite.cli.config.ts), from the source file the application names. */
 const fileOf = (url: string): string => {
-  const name = /([a-z]+\.worker)\b/.exec(url)?.[1]
+  const name = ['ingest.worker', 'rules.worker', 'query.worker'].find((w) => url.includes(w))
   if (!name) throw new Error(`not a worker of the application: ${url}`)
   return name
 }
