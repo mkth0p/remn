@@ -41,6 +41,8 @@ export function WebServerView() {
   const setFocus = useStore((s) => s.setFocus)
   const setEventsFilter = useStore((s) => s.setEventsFilter)
   const setEntity = useStore((s) => s.setEntity)
+  // a rule run ends: its findings change what the page says of a request
+  const rulesVersion = useStore((s) => s.rulesVersion)
   const [res, setRes] = useState<WebServerResult | null>(null)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
@@ -73,7 +75,7 @@ export function WebServerView() {
     return () => {
       alive = false
     }
-  }, [read])
+  }, [read, rulesVersion])
 
   if (!kase) return null
 
@@ -110,7 +112,7 @@ export function WebServerView() {
                 : ''}
           </span>
         </div>
-        <button className="btn sm" disabled={busy} onClick={() => void read(true)}>
+        <button className="btn sm" style={{ marginLeft: 'auto' }} disabled={busy} onClick={() => void read(true)}>
           {busy ? <Spinner /> : <IconRefresh />} Read again
         </button>
       </div>
@@ -302,9 +304,9 @@ function Candidate({ request: r, at, client, openRows }: { request: WebRequest; 
         <span className="mono small">{r.status}</span>
       </div>
       <div className="small muted row wrap" style={{ gap: 6 }}>
-        logged {fmtTs(r.ts)} ({gap === 0 ? 'the same second' : `${Math.abs(gap)} s ${gap > 0 ? 'after' : 'before'}`}) from {client(r.client)}
+        logged {fmtTs(r.ts)} ({gap === 0 ? 'the same second' : `${Math.abs(gap)} s ${gap > 0 ? 'after' : 'before'}`}){r.durationKnown && <>, took {fmtNum(Math.max(0, r.end - r.start - 999))} ms</>},
+        from {client(r.client)}
         {r.forwardedFor && <>passed on for {r.forwardedFor}</>}
-        {r.durationKnown && <>, took {fmtNum(Math.max(0, r.end - r.start - 999))} ms</>}
       </div>
       <ul className="small" style={{ margin: '6px 0' }}>
         {r.why.map((w) => (

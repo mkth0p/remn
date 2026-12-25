@@ -19,6 +19,7 @@ Using REMN:
 - [Detection](detection.md): bundled and community rules, Hayabusa, the measured rules, the detection level, mail risk scoring, sender baseline, the two engines
 - [Stories](stories.md): one story per person or host incident, with who is who, sessions, hops and process trees, phases, campaigns, where a story stops
 - [Attack chains](chains.md): how a phishing chain is built and scored, and how it relates to findings and stories
+- [Web servers](webservers.md): access logs tied to what the web server's process did on the host, planted scripts, and what the logs cannot show
 - [Explore: the relationship graph](relationship-intelligence.md): identity and link semantics of the graph Explore browses
 - [Interface](interface.md): the pages, the review workflow, the report, the tests that cover them
 - [Investigative questions](questions.md): the case as DFIQ's investigative questions and REMN's own, what answers each, whether the case holds the evidence, the analyst's answers in the report

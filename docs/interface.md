@@ -2,7 +2,7 @@
 
 The pages follow the order of an investigation. Evidence goes in on the Evidence page;
 Events and Mails are the two tables with their search bar, and the Timeline draws both;
-Findings, Stories, Graph, Rules and Indicators are what the detection produced; the AI analyst,
+Findings, Stories, Graph, Web server, Rules and Indicators are what the detection produced; the AI analyst,
 Review, Case notes and Questions are where the analyst works the case; Report prints it; Settings
 holds the case context the rules and the model read. This page describes each, the
 keyboard, the review workflow and the report, and closes with the tests that cover the
@@ -330,6 +330,15 @@ every chain against the sender addresses, link domains, IPs and hosts they share
 clicked there opens in its own graph. A step clicked in the graph opens its pane: source, time, rows, what ties
 it to the seed and its findings, and **Open** takes it to its mail or events. `j` and `k`
 move between steps. A case with no chains yet points to Stories, which builds them.
+
+## Web server
+
+The Web server page ties what a web server's process did on its host to the requests of its access
+log ([Web servers](webservers.md)). **What it did** lists the programs started, files written and
+connections made; the open one shows the requests in progress at that moment, each with its reasons
+and how surely it is the cause, then what followed. **Scripts written**, **Pages few asked for** and
+**What the logs cannot show** are the other tabs. **Open the records** takes an action and its
+likely request to Events. The page reads the case again when its findings or evidence have changed.
 
 ## Rules and Indicators
 

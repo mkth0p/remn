@@ -16,6 +16,7 @@ detection level are described in [Detection](detection.md).
 | `rules/mail/*.yaml` | mail rules | `mail-` |
 | `rules/m365/bec.yaml` | Microsoft 365 and Entra rows (business email compromise) | `m365-` |
 | `rules/collection/host-artifacts.yaml` | rows read from a collected Windows host (services, autoruns, tasks, Prefetch, Defender) | `collection-` |
+| `rules/collection/web-server.yaml` | requests read from IIS, Apache, nginx and Tomcat logs | `collection-iis-`, `collection-web-` |
 | `rules/community/<pack>/` | the SigmaHQ and Sublime Security packs, converted | `sigma-`, `sublime-` |
 | the Rules page | custom rules, kept in the analyst's browser | any |
 
