@@ -102,8 +102,12 @@ export type LimitSay =
   | { kind: 'late'; aspect: string; from: number; items: { name: string | null; start: number; why?: 'cleared' | 'overwritten' }[]; total: number }
   | { kind: 'early'; aspect: string; to: number; items: { name: string | null; end: number }[]; total: number }
   | { kind: 'cleared'; host: string; items: { log: string; ts: number; by: string | null }[]; total: number }
-  | { kind: 'silent'; host: string | null; source: string; from: number; to: number; more: number }
-  | { kind: 'dark'; host: string; from: number; to: number; stopped: boolean }
+  | { kind: 'silent'; source: string; items: { name: string | null; from: number; to: number; more: number }[]; total: number }
+  /** stopped: a shutdown or sleep is recorded just before; null when the System log that would say it is not there */
+  | { kind: 'dark'; items: { name: string; from: number; to: number; stopped: boolean | null }[]; total: number }
+  /** logs of so few records that nothing follows from what they lack */
+  | { kind: 'thin'; source: string; where: Names }
+  | { kind: 'more-hosts'; of: 'cleared' | 'audit-off' | 'audit-lost'; where: Names }
   | { kind: 'audit-off'; host: string; items: { subcategory: Words; ts: number; by: string | null }[]; total: number }
   | { kind: 'audit-lost'; host: string; ts: number; full: boolean; count: number }
   | { kind: 'tenant-audit-off'; operation: string; target: string | null; ts: number; by: string | null; until: number | null }
@@ -147,12 +151,20 @@ const DAY = 24 * HOUR
 const EDGE_MS = HOUR
 /** a log of a quiet host ends when its last record was written, not when it was collected */
 const END_EDGE_MS = DAY
+/** a gap in a log means something past this many times its usual time between two records … */
+const RHYTHM = 12
+/** … when it holds enough of them to have a usual time */
+const RHYTHM_ROWS = 50
+/** a log a running machine writes to all day, with fewer records than this, is an extract or was emptied */
+const THIN_ROWS = 20
 const NAMES = 6
 const ITEMS = 8
 const WEIGHT = { high: 0, medium: 1, low: 2 }
 
 const min = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.min(a, b))
 const max = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.max(a, b))
+/** the time between two records of a log, over the period it covers */
+const spacing = (h: { count: number; first: number | null; last: number | null }) => (h.first == null || h.last == null || h.count < 2 ? 0 : (h.last - h.first) / h.count)
 const names = (all: string[]): Names => ({ names: all.slice(0, NAMES), total: all.length })
 /** a host as the scan keys it: lower case, without its domain */
 export const hostKey = (v: string) => {
@@ -227,16 +239,23 @@ function hostNeed(need: Need, held: Map<string, Held>, events: Map<number, Cover
     first = min(first, e.first)
     last = max(last, e.last)
   }
-  // auditing that was on all along covers the log's period, whatever the time between two records
-  if (first != null && h.first != null && first - h.first < DAY) first = h.first
-  if (last != null && h.last != null && h.last - last < DAY) last = h.last
+  // Auditing that was on all along covers the log's period, whatever the time between two records. Of
+  // what a machine does not do all the time, the first record says nothing of when its auditing began.
+  const count = found.reduce((n, e) => n + e.count, 0)
+  const slack = need.constant ? Math.max(DAY, RHYTHM * spacing({ count, first, last }), RHYTHM * spacing(h)) : Infinity
+  if (first != null && h.first != null && first - h.first < slack) first = h.first
+  if (last != null && h.last != null && h.last - last < slack) last = h.last
   // … up to the moment it was turned off
   const stopped = need.source === 'security' ? off.find((o) => SUBCATEGORIES[o.guid].events.some((id) => need.events!.includes(id))) : undefined
   if (stopped && last != null && last > stopped.ts) return { ok: { first, last: stopped.ts, stopped: true } }
   return { ok: { first, last } }
 }
 
-function state(def: AspectDef, meets: (n: Need) => Met, period: Period | null): AspectState {
+/**
+ * `slack`: how long after the period's start (and before its end) a source may begin (and stop) and
+ * still cover it: a log of few records, or of a machine that was off, does not start late.
+ */
+function state(def: AspectDef, meets: (n: Need) => Met, period: Period | null, slack: (source: string) => { start: number; end: number }): AspectState {
   const out: AspectState = { aspect: def.id, level: 'none', by: [], first: null, last: null, missing: [] }
   let stopped = false
   const take = (n: Need, level: 'full' | 'part') => {
@@ -261,22 +280,30 @@ function state(def: AspectDef, meets: (n: Need) => Met, period: Period | null): 
   for (const n of def.full) take(n, 'full')
   if (out.level !== 'full') for (const n of def.part) take(n, 'part')
   if (out.level === 'full' && period) {
-    if (out.first != null && out.first > period.from + EDGE_MS) out.late = true
-    if (out.last != null && out.last < period.to - (stopped ? EDGE_MS : END_EDGE_MS)) out.early = true
+    const { start, end } = slack(out.by[0])
+    if (out.first != null && out.first > period.from + start) out.late = true
+    if (out.last != null && out.last < period.to - (stopped ? EDGE_MS : end)) out.early = true
   }
   return out
 }
 
+/** Whether a gap between two runs stands out from the usual time between two records. */
+function unusual(runs: Run[], gap: number): boolean {
+  const rows = runs.reduce((n, r) => n + r[2], 0)
+  return rows >= RHYTHM_ROWS && gap >= (RHYTHM * (runs[runs.length - 1][1] - runs[0][0] - gap)) / rows
+}
+
 /**
  * The silences of a log that is written to all day, while the same machine (or tenant) went on
- * writing to its others: at least `hours` long, with others active for six hours or in three runs.
+ * writing to its others: at least `hours` long and far past the log's own rhythm, with others active for
+ * six hours or in three runs.
  */
 export function silences(runs: Run[], others: Run[], hours: number): [number, number][] {
   const out: [number, number][] = []
   for (let i = 1; i < runs.length; i++) {
     const from = runs[i - 1][1]
     const to = runs[i][0]
-    if (to - from < hours * HOUR) continue
+    if (to - from < hours * HOUR || !unusual(runs, to - from)) continue
     const during = others.map(([a, z]) => [Math.max(a, from + HOUR), Math.min(z, to - HOUR)]).filter(([a, z]) => z >= a)
     const active = during.reduce((n, [a, z]) => n + (z - a), 0)
     if (during.length >= 3 || active >= 6 * HOUR) out.push([from, to])
@@ -321,7 +348,7 @@ function auditOff(marks: CoverageMark[], events: Map<number, CoveredEvent>): Aud
 
 const isEventlog = (m: CoverageMark) => /eventlog/i.test(m.provider ?? '')
 
-function hostMarks(host: { host: string; name: string; held: Held[]; runs: Run[] }, marks: CoverageMark[], off: AuditOff[], period: Period | null): CoverageLimit[] {
+function hostMarks(host: { name: string }, marks: CoverageMark[], off: AuditOff[]): CoverageLimit[] {
   const out: CoverageLimit[] = []
   const cleared = marks
     .filter((m) => (m.eventId === 1102 && m.channel === 'Security') || (m.eventId === 104 && m.channel === 'System' && isEventlog(m)))
@@ -338,26 +365,53 @@ function hostMarks(host: { host: string; name: string; held: Held[]; runs: Run[]
   const lost = marks.filter((m) => m.channel === 'Security' && (m.eventId === 1101 || m.eventId === 1104))
   if (lost.length) out.push({ weight: 'medium', say: { kind: 'audit-lost', host: host.name, ts: lost[0].ts, full: lost.some((m) => m.eventId === 1104), count: lost.length } })
 
-  for (const h of host.held) {
-    const hours = SOURCE.get(h.source)?.steadyHours
-    if (!hours) continue
-    const found = silences(h.runs, host.runs, hours).filter(([a, z]) => !period || (z > period.from && a < period.to))
-    if (!found.length) continue
-    const longest = found.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a))
-    out.push({ weight: h.source === 'security' ? 'high' : 'medium', say: { kind: 'silent', host: host.name, source: h.source, from: longest[0], to: longest[1], more: found.length - 1 } })
-  }
-
-  // nothing at all from the host inside the period
-  if (period)
-    for (let i = 1; i < host.runs.length; i++) {
-      const from = host.runs[i - 1][1]
-      const to = host.runs[i][0]
-      if (to - from < DAY || to < period.from || from > period.to) continue
-      const stopped = marks.some((m) => m.channel === 'System' && [6006, 13, 42].includes(m.eventId) && Math.abs(m.ts - from) <= 10 * 60_000)
-      out.push({ weight: stopped ? 'low' : 'medium', say: { kind: 'dark', host: host.name, from, to, stopped } })
-    }
   return out
 }
+
+/** The logs of the hosts that fell silent, and the hosts that wrote nothing at all, over the whole case. */
+function hostGaps(hosts: HostCoverage[], marks: Map<string, CoverageMark[]>, period: Period | null): CoverageLimit[] {
+  const silent = new Map<string, { name: string; from: number; to: number; more: number }[]>()
+  const dark: { name: string; from: number; to: number; stopped: boolean | null }[] = []
+  const inside = ([a, z]: [number, number]) => !period || (z > period.from && a < period.to)
+  for (const host of hosts) {
+    for (const h of host.held) {
+      const hours = SOURCE.get(h.source)?.steadyHours
+      if (!hours) continue
+      const found = silences(h.runs, host.runs, hours).filter(inside)
+      if (!found.length) continue
+      const [from, to] = longest(found)
+      silent.set(h.source, [...(silent.get(h.source) ?? []), { name: host.name, from, to, more: found.length - 1 }])
+    }
+    // nothing at all from the host inside the period
+    if (!period) continue
+    const off: [number, number][] = []
+    for (let i = 1; i < host.runs.length; i++) {
+      const gap: [number, number] = [host.runs[i - 1][1], host.runs[i][0]]
+      if (gap[1] - gap[0] >= DAY && inside(gap) && unusual(host.runs, gap[1] - gap[0])) off.push(gap)
+    }
+    if (!off.length) continue
+    const [from, to] = longest(off)
+    const system = host.held.some((h) => h.source === 'system')
+    const stops = (marks.get(host.host) ?? []).some((m) => m.channel === 'System' && [6006, 13, 42].includes(m.eventId) && Math.abs(m.ts - from) <= 10 * 60_000)
+    dark.push({ name: host.name, from, to, stopped: stops || (system ? false : null) })
+  }
+  const byLength = <T extends { from: number; to: number }>(xs: T[]) => xs.sort((a, b) => b.to - b.from - (a.to - a.from)).slice(0, ITEMS)
+  const out: CoverageLimit[] = [...silent].map(([source, items]) => ({
+    weight: source === 'security' ? 'high' : 'medium',
+    say: { kind: 'silent', source, total: items.length, items: byLength(items) },
+  }))
+  for (const def of SOURCES.filter((x) => x.steadyHours && x.scope === 'host')) {
+    const thin = hosts.filter((h) => h.held.some((x) => x.source === def.id && x.count < THIN_ROWS)).map((h) => h.name)
+    if (thin.length) out.push({ weight: 'medium', say: { kind: 'thin', source: def.id, where: names(thin) } })
+  }
+  // the machines that were switched off apart from those that say nothing of it
+  for (const said of [false, null, true]) {
+    const items = dark.filter((d) => d.stopped === said)
+    if (items.length) out.push({ weight: said === false ? 'medium' : 'low', say: { kind: 'dark', total: items.length, items: byLength(items) } })
+  }
+  return out
+}
+const longest = (gaps: [number, number][]) => gaps.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a))
 
 /** Why a host's Security, System or other log starts where it does, from its clear records and its record numbering. */
 function startReason(input: CoverageInput, host: string, source: string, first: number): 'cleared' | 'overwritten' | undefined {
@@ -412,23 +466,41 @@ export function analyseCoverage(input: CoverageInput): CoverageMap {
       events.get('security') ?? new Map(),
     )
     offOf.set(host, off)
+    // a log that starts when the machine's others do was not cut short, unless it says so itself
+    const slack = (source: string) => {
+      const h = byId.get(source)
+      const usual = h ? RHYTHM * spacing(h) : 0
+      const alone = h?.first != null && runs.length > 0 && runs[0][0] < h.first - EDGE_MS
+      const cut = h?.first != null && !!startReason(input, host, source, h.first)
+      // too few records to have a period: said of the log itself, once (hostGaps)
+      if (h && h.count < THIN_ROWS && !cut) return { start: Infinity, end: Infinity }
+      return { start: cut ? EDGE_MS : Math.max(alone ? EDGE_MS : DAY, usual), end: Math.max(END_EDGE_MS, usual) }
+    }
     const roles = new Set(input.roles.get(host) ?? [])
     if (byId.has('web')) roles.add('web')
     if (events.get('security')?.has(4768)) roles.add('dc')
     const aspects = ASPECTS.filter((a) => a.scope === 'host').map((a): AspectState =>
-      a.role && !roles.has(a.role) ? { aspect: a.id, level: 'na', by: [], first: null, last: null, missing: [] } : state(a, (n) => hostNeed(n, byId, events.get(n.source) ?? new Map(), off), period),
+      a.role && !roles.has(a.role)
+        ? { aspect: a.id, level: 'na', by: [], first: null, last: null, missing: [] }
+        : state(a, (n) => hostNeed(n, byId, events.get(n.source) ?? new Map(), off), period, slack),
     )
     return { host, name, roles: [...roles], held, other, rows: logs.reduce((n, l) => n + l.count, 0), runs, aspects }
   })
+  const marksOf = new Map<string, CoverageMark[]>()
+  for (const m of scan.marks) if (m.host) marksOf.set(m.host, [...(marksOf.get(m.host) ?? []), m])
+  // a policy pushed to a fleet says the same of every host: the first are spelled out, the others named
+  const said = new Map<string, string[]>()
   for (const h of hosts)
-    limits.push(
-      ...hostMarks(
-        h,
-        scan.marks.filter((m) => m.host === h.host),
-        offOf.get(h.host)!,
-        period,
-      ),
-    )
+    for (const l of hostMarks(h, marksOf.get(h.host) ?? [], offOf.get(h.host)!)) {
+      const seen = said.get(l.say.kind) ?? []
+      said.set(l.say.kind, [...seen, h.name])
+      if (seen.length < ITEMS) limits.push(l)
+    }
+  for (const of of ['cleared', 'audit-off', 'audit-lost'] as const) {
+    const more = (said.get(of) ?? []).slice(ITEMS)
+    if (more.length) add(of === 'audit-lost' ? 'medium' : 'high', { kind: 'more-hosts', of, where: names(more) })
+  }
+  limits.push(...hostGaps(hosts, marksOf, period))
 
   // ---- the tenant: rows that name no computer and are no Windows event
   const cloud = collectHeld(
@@ -447,7 +519,13 @@ export function analyseCoverage(input: CoverageInput): CoverageMap {
     if (n.operations && !n.operations.some((o) => operations.get(o)?.count)) return { missing: { source: n.source, why: 'not-recorded', operations: n.operations } }
     return { ok: { first: h.first, last: h.last } }
   }
-  const tenantAspects = hasTenant ? ASPECTS.filter((a) => a.scope === 'tenant').map((a) => state(a, tenantNeed, period)) : []
+  // an export starts at the date it was asked for: a quiet start of a day is no gap
+  const tenantSlack = (source: string) => {
+    const h = tenantHeld.get(source)
+    const usual = Math.max(DAY, h ? RHYTHM * spacing(h) : 0)
+    return { start: usual, end: usual }
+  }
+  const tenantAspects = hasTenant ? ASPECTS.filter((a) => a.scope === 'tenant').map((a) => state(a, tenantNeed, period, tenantSlack)) : []
 
   // ---- what cannot be told, hosts with the same reasons together
   const judge = (states: { name: string | null; state: AspectState; all: AspectState[] }[]) => {
@@ -497,8 +575,8 @@ export function analyseCoverage(input: CoverageInput): CoverageMap {
   ] as const) {
     const found = silences(runs, others, 24).filter(([a, z]) => !period || (z > period.from && a < period.to))
     if (!found.length) continue
-    const longest = found.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a))
-    add('high', { kind: 'silent', host: null, source, from: longest[0], to: longest[1], more: found.length - 1 })
+    const [from, to] = longest(found)
+    add('high', { kind: 'silent', source, items: [{ name: null, from, to, more: found.length - 1 }], total: 1 })
   }
   const audits = [...input.tenantAudit].sort((a, b) => a.ts - b.ts)
   audits.forEach((a, i) => {

@@ -475,7 +475,7 @@ const NAMES = [
   'Sysmon',
   'PowerShell',
   'SRUDB.dat',
-  'System32\\sru',
+  'Defender',
   'Audit Premium',
   'SendOnBehalf',
   'SendAs',
@@ -488,7 +488,7 @@ const NAMES = [
 /** Words written the same in both languages, which a French report may share with an English one. */
 const SAME = new Set(
   (
-    'an applications audit centre scripts second sites trace web ' +
+    'an applications audit centre scripts second sites sru trace web ' +
     'absent archive artefact cause cite conclusion export exfiltration html impact info initial investigation issues long machine machines min ' +
     'part phase phases place point questions script service services six structure ticket verdict ex pe co ef im c2 ia ai de pu id ' +
     'date dates technique techniques licence kerberos ntlm microsoft windows org application exchange onedrive sharepoint mft usn lnk srum ' +

@@ -141,7 +141,7 @@ function build(lang: 'en' | 'fr'): Language {
           l.items.map((i) => (fr ? `${at(i.name)} à partir du ${ts(i.start)}${reason(i.why)}` : `${at(i.name)} from ${ts(i.start)}${reason(i.why)}`)).join('; ') + rest(l.total, l.items.length)
         return fr
           ? `La période examinée commence le ${ts(l.from)}, mais ce qui dirait ${what} ne commence que plus tard : ${items}. Rien ne peut être dit de l'intervalle.`
-          : `The period examined starts at ${ts(l.from)}, but ${what} is recorded only later: ${items}. Nothing can be said of the time between.`
+          : `The period examined starts at ${ts(l.from)}, but the records of ${what} start later: ${items}. Nothing can be said of the time between.`
       }
       case 'early': {
         const what = words(ASPECT.get(l.aspect)!.label)
@@ -157,24 +157,53 @@ function build(lang: 'en' | 'fr'): Language {
           : `Logs of ${l.host} were cleared: ${items}. What they held before is in the evidence only if an earlier copy was collected.`
       }
       case 'silent': {
-        const name = source(l.source)
-        const more = l.more ? (fr ? ` (la plus longue de ${num(l.more + 1)} interruptions)` : ` (the longest of ${num(l.more + 1)} silences)`) : ''
-        const other =
-          l.host == null
-            ? fr
-              ? "alors que d'autres sources du locataire enregistraient"
-              : 'while other sources of the tenant went on recording'
-            : fr
-              ? 'alors que la machine écrivait dans ses autres journaux'
-              : 'while the machine wrote to its other logs'
+        const tenant = l.items.some((i) => i.name == null)
+        const items =
+          l.items
+            .map((i) => {
+              const more = i.more ? (fr ? ` (la plus longue de ${num(i.more + 1)} interruptions)` : ` (the longest of ${num(i.more + 1)} silences)`) : ''
+              return fr ? `${at(i.name)} du ${ts(i.from)} au ${ts(i.to)}${more}` : `${at(i.name)} from ${ts(i.from)} to ${ts(i.to)}${more}`
+            })
+            .join('; ') + rest(l.total, l.items.length)
+        const other = tenant
+          ? fr
+            ? "alors que d'autres sources du locataire enregistraient"
+            : 'while other sources of the tenant went on recording'
+          : fr
+            ? 'alors que la machine écrivait dans ses autres journaux'
+            : 'while the machine wrote to its other logs'
         return fr
-          ? `${upper(name)} (${at(l.host)}) : aucun enregistrement du ${ts(l.from)} au ${ts(l.to)}${more}, ${other}. Enregistrements supprimés, audit arrêté ou export incomplet.`
-          : `${upper(name)} (${at(l.host)}): no record from ${ts(l.from)} to ${ts(l.to)}${more}, ${other}. Records were removed, auditing was stopped, or an export is incomplete.`
+          ? `${upper(source(l.source))} : aucun enregistrement, ${other}, sur ${items}. Enregistrements supprimés, journalisation arrêtée ou export incomplet.`
+          : `${upper(source(l.source))}: no record, ${other}, on ${items}. Records were removed, logging was stopped, or an export is incomplete.`
       }
-      case 'dark':
+      case 'dark': {
+        const items = l.items.map((i) => (fr ? `${i.name} du ${ts(i.from)} au ${ts(i.to)}` : `${i.name} from ${ts(i.from)} to ${ts(i.to)}`)).join('; ') + rest(l.total, l.items.length)
+        const stopped = l.items[0].stopped
+        const so = stopped
+          ? fr
+            ? 'Un arrêt ou une mise en veille est enregistré juste avant.'
+            : 'A shutdown or sleep is recorded just before.'
+          : stopped === false
+            ? fr
+              ? "Aucun arrêt n'est enregistré juste avant : machine éteinte brutalement, ou journaux manquants."
+              : 'No shutdown is recorded just before: the machine lost power, or logs are missing.'
+            : fr
+              ? 'Machine éteinte, ou journaux manquants : le journal System, qui le dirait, est absent du dossier.'
+              : 'The machine was off, or logs are missing: the System log, which would say, is not in the case.'
+        return fr ? `Aucun enregistrement, dans aucun journal : ${items}. ${so}` : `No record in any log: ${items}. ${so}`
+      }
+      case 'thin':
         return fr
-          ? `${l.host} : aucun enregistrement, dans aucun journal, du ${ts(l.from)} au ${ts(l.to)}. ${l.stopped ? 'La machine enregistre son arrêt ou sa mise en veille juste avant.' : "Aucun arrêt n'est enregistré juste avant : machine éteinte brutalement, ou journaux manquants."}`
-          : `${l.host}: no record in any log from ${ts(l.from)} to ${ts(l.to)}. ${l.stopped ? 'The machine records its shutdown or sleep just before.' : 'No shutdown is recorded just before: the machine lost power, or logs are missing.'}`
+          ? `${upper(source(l.source))} : moins de 20 enregistrements sur ${names(l.where)}. Extrait, ou journal vidé : ce qui n'y figure pas ne prouve rien.`
+          : `${upper(source(l.source))}: fewer than 20 records on ${names(l.where)}. An extract, or a log that was emptied: what it does not hold proves nothing.`
+      case 'more-hosts': {
+        const what = {
+          cleared: fr ? 'Des journaux ont aussi été effacés' : 'Logs were cleared too',
+          'audit-off': fr ? "L'audit a aussi été désactivé" : 'Auditing was turned off too',
+          'audit-lost': fr ? 'Le journal Security a aussi perdu des événements' : 'The Security log lost events too',
+        }[l.of]
+        return `${what} ${fr ? 'sur' : 'on'} ${names(l.where)}.`
+      }
       case 'audit-off': {
         const items =
           l.items.map((i) => (fr ? `« ${words(i.subcategory)} » le ${ts(i.ts)}${by(i.by)}` : `"${words(i.subcategory)}" at ${ts(i.ts)}${by(i.by)}`)).join('; ') + rest(l.total, l.items.length)
@@ -219,9 +248,8 @@ function build(lang: 'en' | 'fr'): Language {
       }
       case 'reach': {
         const items =
-          l.items
-            .map((i) => (fr ? `${at(i.name)} du ${ts(i.first)} au ${ts(i.last)}${reason(i.why)}` : `${at(i.name)} from ${ts(i.first)} to ${ts(i.last)}${reason(i.why)}`))
-            .join('; ') + rest(l.total, l.items.length)
+          l.items.map((i) => (fr ? `${at(i.name)} du ${ts(i.first)} au ${ts(i.last)}${reason(i.why)}` : `${at(i.name)} from ${ts(i.first)} to ${ts(i.last)}${reason(i.why)}`)).join('; ') +
+          rest(l.total, l.items.length)
         return fr ? `Les journaux couvrent ${items}. Rien n'est affirmé en dehors de ces dates.` : `The logs cover ${items}. Nothing is said of what happened outside those dates.`
       }
       case 'no-host':

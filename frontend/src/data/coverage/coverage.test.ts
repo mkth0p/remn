@@ -130,8 +130,8 @@ describe('a Windows host', () => {
     await add([...complete('WS01').filter((r) => !(r.channel === 'Security' && quiet(r))), ...complete('WS02').filter((r) => !quiet(r)), sys('WS02', 6006, { ts: T0 + 3 * D })])
     await examine()
     const m = await load()
-    expect(says(m, 'silent')).toEqual([{ kind: 'silent', host: 'WS01', source: 'security', from: T0 + 3 * D, to: T0 + 5 * D, more: 0 }])
-    expect(says(m, 'dark')).toEqual([{ kind: 'dark', host: 'WS02', from: T0 + 3 * D, to: T0 + 5 * D, stopped: true }])
+    expect(says(m, 'silent')).toEqual([{ kind: 'silent', source: 'security', items: [{ name: 'WS01', from: T0 + 3 * D, to: T0 + 5 * D, more: 0 }], total: 1 }])
+    expect(says(m, 'dark')).toEqual([{ kind: 'dark', items: [{ name: 'WS02', from: T0 + 3 * D, to: T0 + 5 * D, stopped: true }], total: 1 }])
   })
 
   it('ends what was recorded where auditing was turned off, unless it went on being recorded', async () => {
@@ -204,12 +204,23 @@ describe('a Microsoft 365 tenant', () => {
 describe('silences', () => {
   it('needs the others to go on: one stray record is not a machine at work', () => {
     const runs: Run[] = [
-      [0, H, 5],
-      [30 * H, 31 * H, 5],
+      [0, H, 40],
+      [30 * H, 31 * H, 40],
     ]
     expect(silences(runs, [[0, 31 * H, 50]], 24)).toEqual([[H, 30 * H]])
     expect(silences(runs, [...runs, [15 * H, 15 * H, 1]], 24)).toEqual([])
     expect(silences(runs, [[0, 31 * H, 50]], 48)).toEqual([])
+    // two records a day apart are a quiet log, not a silent one
+    expect(
+      silences(
+        [
+          [0, 0, 1],
+          [30 * H, 30 * H, 1],
+        ],
+        [[0, 31 * H, 50]],
+        24,
+      ),
+    ).toEqual([])
   })
 })
 

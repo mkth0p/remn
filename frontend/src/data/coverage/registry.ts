@@ -306,6 +306,7 @@ export const ASPECTS: AspectDef[] = [
         source: 'security',
         events: [4688],
         when: 'commands',
+        constant: true,
         enable: w(
           'Administrative Templates, System, Audit Process Creation: "Include command line in process creation events"',
           'Modèles d’administration, Système, Auditer la création de processus : « Inclure une ligne de commande dans les événements de création de processus »',

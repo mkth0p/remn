@@ -3,7 +3,8 @@
  * IndexedDB, in one pass. Both are held to tests/fixtures/parity/coverage.json.
  */
 import type { EventRow } from '../../db/schema'
-import { eachEvent, stackHost } from '../queries'
+import { compileFilter, getPath, type Filter, type SettingsLike } from '../../rules/filter'
+import { eachEvent, groupKey, stackHost, type AggGroup } from '../queries'
 
 export type Run = [start: number, end: number, rows: number]
 
@@ -74,6 +75,17 @@ export interface CoverageRequest {
   audited: string[]
   operations: string[]
   accounts: string[]
+}
+
+/** What else the map asks of the events: counts by one field, and a few rows themselves. */
+export interface CoverageAsks {
+  counts: Record<string, { filter: Filter; field: string; limit: number }>
+  rows: { filter: Filter; limit: number }
+}
+export interface CoverageFacts {
+  scan: CoverageScan
+  counts: Record<string, AggGroup[]>
+  rows: EventRow[]
 }
 
 const HOUR_MS = 3_600_000
@@ -161,7 +173,27 @@ function span(g: { first: number | null; last: number | null }, ts: number | nul
   g.last = g.last == null ? ts : Math.max(g.last, ts)
 }
 
-export async function scanCoverage(caseId: number, req: CoverageRequest): Promise<CoverageScan> {
+/** The coverage of a browser case and what else the map asks, from one reading of its events. */
+export async function coverageFacts(caseId: number, req: CoverageRequest, asks: CoverageAsks, settings?: SettingsLike): Promise<CoverageFacts> {
+  const counts = Object.entries(asks.counts).map(([id, a]) => ({ id, ...a, pred: compileFilter(a.filter, { source: 'events', settings }), map: new Map<string, AggGroup>() }))
+  const wanted = compileFilter(asks.rows.filter, { source: 'events', settings })
+  const rows: EventRow[] = []
+  const scan = await scanCoverage(caseId, req, (r) => {
+    const row = r as Record<string, unknown>
+    for (const c of counts) {
+      if (!c.pred(row)) continue
+      const value = groupKey(getPath(row, c.field))
+      let g = c.map.get(value)
+      if (!g) c.map.set(value, (g = { value, count: 0, first: null, last: null }))
+      g.count++
+      span(g, r.ts ?? null)
+    }
+    if (rows.length < asks.rows.limit && wanted(row)) rows.push(r)
+  })
+  return { scan, counts: Object.fromEntries(counts.map((c) => [c.id, [...c.map.values()].sort((a, b) => b.count - a.count).slice(0, c.limit)])), rows }
+}
+
+export async function scanCoverage(caseId: number, req: CoverageRequest, also?: (r: EventRow) => void): Promise<CoverageScan> {
   const wanted = new Set(req.sources)
   const audited = new Set(req.audited)
   const operations = new Set(req.operations)
@@ -172,6 +204,7 @@ export async function scanCoverage(caseId: number, req: CoverageRequest): Promis
   const marks: CoverageMark[] = []
 
   await eachEvent(caseId, {}, undefined, (r: EventRow) => {
+    also?.(r)
     const host = stackHost(r.computer)
     const channel = text(r.channel)
     const mde = text(r.provider).endsWith('via Defender for Endpoint')

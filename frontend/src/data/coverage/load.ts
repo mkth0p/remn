@@ -69,36 +69,43 @@ export async function loadCoverage(kase: Case, source: DataSource = getSource(ka
         .map((v) => v.toLowerCase()),
     ),
   ]
-  const groups = (g: { groups: AggGroup[] }) => g.groups.filter((x) => x.value && x.value !== '(empty)')
-  const [scan, web, dc, operations, interactive, audit, mails] = await Promise.all([
-    source.coverage({ sources: RUN_CHANNELS, audited: AUDITED_CHANNELS, operations: OPERATIONS, accounts }, signal),
-    source.aggregateEvents({ conditions: WEB_SIGNS, logic: 'or' }, 'computer', 5000, signal),
-    source.aggregateEvents({ conditions: DC_SIGNS }, 'computer', 5000, signal),
-    source.aggregateEvents({ conditions: [{ field: 'operation', op: 'in', value: OPERATIONS }] }, 'operation', 50, signal),
-    source.aggregateEvents({ conditions: [{ field: 'channel', op: 'eq', value: 'Entra SignIn' }] }, 'data.isInteractive', 10, signal),
-    source.searchEvents({ conditions: [{ field: 'operation', op: 'in', value: TENANT_AUDIT }], sort: { field: 'ts', dir: 'asc' } }, 2000, signal),
+  const [facts, mails] = await Promise.all([
+    source.coverage(
+      { sources: RUN_CHANNELS, audited: AUDITED_CHANNELS, operations: OPERATIONS, accounts },
+      {
+        counts: {
+          web: { filter: { conditions: WEB_SIGNS, logic: 'or' }, field: 'computer', limit: 5000 },
+          dc: { filter: { conditions: DC_SIGNS }, field: 'computer', limit: 5000 },
+          operations: { filter: { conditions: [{ field: 'operation', op: 'in', value: OPERATIONS }] }, field: 'operation', limit: 50 },
+          interactive: { filter: { conditions: [{ field: 'channel', op: 'eq', value: 'Entra SignIn' }] }, field: 'data.isInteractive', limit: 10 },
+        },
+        rows: { filter: { conditions: [{ field: 'operation', op: 'in', value: TENANT_AUDIT }], sort: { field: 'ts', dir: 'asc' } }, limit: 2000 },
+      },
+      signal,
+    ),
     source.aggregateMails({}, 'folder', 5000, signal),
   ])
+  const named = (id: string) => facts.counts[id].filter((x) => x.value && x.value !== '(empty)')
   const roles: CoverageInput['roles'] = new Map()
   for (const [role, found] of [
-    ['web', web],
-    ['dc', dc],
-  ] as [Role, { groups: AggGroup[] }][])
-    for (const g of groups(found)) roles.set(hostKey(g.value), (roles.get(hostKey(g.value)) ?? new Set<Role>()).add(role))
-  const token = interactive.groups.find((g) => isFalse(g.value))
+    ['web', named('web')],
+    ['dc', named('dc')],
+  ] as [Role, AggGroup[]][])
+    for (const g of found) roles.set(hostKey(g.value), (roles.get(hostKey(g.value)) ?? new Set<Role>()).add(role))
+  const token = facts.counts.interactive.find((g) => isFalse(g.value))
   return analyseCoverage({
-    scan,
+    scan: facts.scan,
     mails: {
       count: mails.total,
       first: mails.groups.reduce<number | null>((n, g) => (g.first == null ? n : Math.min(n ?? g.first, g.first)), null),
       last: mails.groups.reduce<number | null>((n, g) => (g.last == null ? n : Math.max(n ?? g.last, g.last)), null),
     },
-    operations: groups(operations),
+    operations: named('operations'),
     tokenSignins: { count: token?.count ?? 0, first: token?.first ?? null, last: token?.last ?? null },
     roles,
     sequences: fileSequences(evidence),
     accounts,
-    tenantAudit: audit.rows.flatMap((r) => {
+    tenantAudit: facts.rows.flatMap((r) => {
       const operation = String(r.operation ?? '')
       const change = auditChange(operation, r.data ?? {})
       if (!change || r.ts == null) return []

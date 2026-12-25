@@ -44,7 +44,7 @@ describe('Coverage page', () => {
     fireEvent.change(screen.getByLabelText('period start, UTC'), { target: { value: '2026-03-20' } })
     fireEvent.change(screen.getByLabelText('period end, UTC'), { target: { value: '2026-04-01 20:00' } })
     fireEvent.click(screen.getByText('set the period'))
-    await waitFor(() => expect(screen.getByText(/The period examined starts at 2026-03-20 00:00:00Z, but who logged on, from where and when is recorded only later/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/The period examined starts at 2026-03-20 00:00:00Z, but the records of who logged on, from where and when start later/)).toBeTruthy())
     expect((await db.kv.get('coverage-period-1'))?.value).toEqual({ from: Date.UTC(2026, 2, 20), to: Date.UTC(2026, 3, 1, 20) })
   })
 })
