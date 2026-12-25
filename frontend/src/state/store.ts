@@ -18,6 +18,7 @@ export type View =
   | 'findings'
   | 'stories'
   | 'graph'
+  | 'hosts'
   | 'timeline'
   | 'iocs'
   | 'ai'

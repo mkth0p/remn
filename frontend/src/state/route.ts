@@ -26,6 +26,7 @@ export const CASE_VIEWS: readonly View[] = [
   'findings',
   'stories',
   'graph',
+  'hosts',
   'rules',
   'iocs',
   'ai',

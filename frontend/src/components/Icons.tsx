@@ -305,6 +305,13 @@ export const IconTarget = (p: P) => (
     <circle cx="12" cy="12" r="1" />
   </svg>
 )
+export const IconServer = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="4" y="4" width="16" height="7" rx="1.5" />
+    <rect x="4" y="13" width="16" height="7" rx="1.5" />
+    <path d="M8 7.5h.01M8 16.5h.01" />
+  </svg>
+)
 export const IconQuestion = (p: P) => (
   <svg {...base(p)}>
     <circle cx="12" cy="12" r="9" />

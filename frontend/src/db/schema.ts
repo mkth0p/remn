@@ -669,6 +669,8 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'question-scenarios',
     // an engine's findings kept inside REMN's finding of the same Sigma rule on the same record (data/engineDuplicates.ts)
     'engine-duplicates',
+    // the host check last opened and the traces the analyst set aside (data/fleet/decisions.ts)
+    'fleet',
   ].map((p) => `${p}-${caseId}`)
 
 /** kv keys of one case that carry an extra suffix after the case id (one record per hypothesis). */
