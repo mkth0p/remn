@@ -60,6 +60,8 @@ export interface DataSource {
   // worker, a server request is cancelled) and rejects with an AbortError (queryClient.isAbort).
   /** `full` asks for every field of each row: without it the server leaves out `data` and the fields its lists do not show */
   searchEvents(filter: Filter, limit: number, signal?: AbortSignal, full?: boolean): Promise<SearchResult<EventRow>>
+  /** many conditions in one pass over the case: the browser store has it, where each search may walk every row */
+  scanEvents?(tests: local.ScanTest[], evidenceIds: number[], perEvidence: number, signal?: AbortSignal): Promise<local.ScanResult[]>
   countEvents(filter: Filter, signal?: AbortSignal): Promise<number>
   aggregateEvents(filter: Filter, field: string, limit: number, signal?: AbortSignal): Promise<Aggregation>
   timelineEvents(filter: Filter, bucket: local.Bucket, signal?: AbortSignal): Promise<{ t: number; count: number }[]>
@@ -96,6 +98,9 @@ class BrowserSource implements DataSource {
   // every scan runs in a query worker (queryClient.ts), off the page's thread
   searchEvents(filter: Filter, limit: number, signal?: AbortSignal) {
     return runQuery('searchEvents', [this.id, filter, { limit, settings: this.settings }], signal)
+  }
+  scanEvents(tests: local.ScanTest[], evidenceIds: number[], perEvidence: number, signal?: AbortSignal) {
+    return runQuery('scanEvents', [this.id, tests, evidenceIds, perEvidence], signal)
   }
   countEvents(filter: Filter, signal?: AbortSignal) {
     return runQuery('countEvents', [this.id, filter, this.settings], signal)

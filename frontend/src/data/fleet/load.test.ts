@@ -63,6 +63,35 @@ describe('a case read against a check', () => {
   })
 })
 
+describe('the two ways to read the rows', () => {
+  it('one pass, or a search for each alternative, find the same', async () => {
+    const at = Date.UTC(2026, 11, 10)
+    const base = { caseId: 1, evidenceId: 1, computer: 'NSWEB07', channel: 'Security', sourceFile: 'Security event log/Security.evtx', summary: 'x' }
+    const w3wp = { parentProcessName: 'C:\\Windows\\System32\\inetsrv\\w3wp.exe', processName: 'C:\\Windows\\System32\\cmd.exe' }
+    await db.events.bulkAdd([
+      { ...base, ts: at, eventId: 4688, ...w3wp },
+      { ...base, ts: at, eventId: 4688, ...w3wp, parentProcessName: 'explorer.exe' },
+      // too old to have to do with the flaw
+      { ...base, ts: Date.UTC(2026, 0, 1), eventId: 4688, ...w3wp },
+      { ...base, ts: at, eventId: 4720 },
+      { ...base, caseId: 2, ts: at, eventId: 4720 },
+    ] as never)
+    const ev = (await db.evidence.get(1))!
+    const files = [...(ev.stats!.files as object[]), { name: base.sourceFile, status: 'parsed', count: 4, sequences: [{ channel: 'Security', computer: 'NSWEB07', count: 4, firstTs: 0, lastTs: at }] }]
+    await db.evidence.update(1, { stats: { ...ev.stats, files } } as never)
+    const whole = getSource(kase)
+    const searching = Object.assign(Object.create(whole), { scanEvents: undefined })
+    const [a, b] = await Promise.all([whole, searching].map(async (s) => runCheck(NEMESIIS, await loadFleet(1, s, [NEMESIIS]), s)))
+    expect(b).toEqual(a)
+    expect(a[0].traces.filter((t) => t.count).map((t) => [t.id, t.count])).toEqual([
+      ['worker-runs-command', 1],
+      ['output-files', 1],
+      ['account-change', 1],
+    ])
+    expect(a[0].traces[0].read[0]).toMatchObject({ kind: 'process-audit', rows: 3 })
+  })
+})
+
 describe('the searches of a condition', () => {
   const where = { artifactType: 'process', any_of: [{ a: 1 }, { 'b|contains': 'x' }], any_of_2: [{ c: 1 }, { d: 1 }] }
   it('are one per alternative, and together match what it matches', () => {

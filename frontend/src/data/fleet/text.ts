@@ -111,7 +111,13 @@ const en: Words = {
       case 'not-listed':
         return `Missing: ${f.wanted.length > 1 ? `none of ${joined(f.wanted, 'or')} is` : `${f.wanted[0]} is not`} in the installed updates.`
       default:
-        return f.state === 'active' ? `${kb} installed and active.` : f.state === 'inactive' ? `${kb} installed but not active: Windows has not restarted since.` : f.state === 'order-unknown' ? `${kb} installed, before or after the last start: the package does not say.` : `${kb} installed.`
+        return f.state === 'active'
+          ? `${kb} installed and active.`
+          : f.state === 'inactive'
+            ? `${kb} installed but not active: Windows has not restarted since.`
+            : f.state === 'order-unknown'
+              ? `${kb} installed, before or after the last start: the package does not say.`
+              : `${kb} installed.`
     }
   },
   boot: (b, restarted, day, time, released) =>
@@ -246,7 +252,13 @@ const fr: Words = {
       case 'not-listed':
         return f.wanted.length > 1 ? `Manquant : aucune mise à jour parmi ${joined(f.wanted, 'et')} n'est installée.` : `Manquant : ${f.wanted[0]} n'est pas installée.`
       default:
-        return f.state === 'active' ? `${kb} installé et actif.` : f.state === 'inactive' ? `${kb} installé mais inactif : Windows n'a pas redémarré depuis.` : f.state === 'order-unknown' ? `${kb} installé, avant ou après le dernier démarrage : le paquet ne le dit pas.` : `${kb} installé.`
+        return f.state === 'active'
+          ? `${kb} installé et actif.`
+          : f.state === 'inactive'
+            ? `${kb} installé mais inactif : Windows n'a pas redémarré depuis.`
+            : f.state === 'order-unknown'
+              ? `${kb} installé, avant ou après le dernier démarrage : le paquet ne le dit pas.`
+              : `${kb} installé.`
     }
   },
   boot: (b, restarted, day, time, released) =>

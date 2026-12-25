@@ -10,6 +10,21 @@ import path from 'node:path'
  */
 const STATUS: Record<string, string> = { traces: 'Traces found', exposed: 'Exposed', unknown: 'Unknown', confirm: 'Fix to confirm', fixed: 'Fix active', 'not-concerned': 'Not concerned' }
 
+const ADDED = `
+id: example-database-flaw
+title: Example flaw in a database
+released: 2026-12-08
+exposure:
+  role: Database
+  present:
+    - { id: worker, title: No web server, where: { artifactType: service, serviceName: NoSuchService } }
+  absent_when_read: service
+fix:
+  updates: [{ kb: KB5000009, builds: [20348] }]
+traces:
+  - { id: logon, title: Logon on the database host, severity: strong, needs: security-log, where: { eventId: 4624, computer|startswith: SRV-SQL } }
+`
+
 async function importFleet(page: Page, dir: string, storage: 'browser' | 'server') {
   await page.goto('/')
   await page.getByRole('button', { name: /^Open case/ }).click()
@@ -44,7 +59,9 @@ for (const storage of ['browser', 'server'] as const)
     for (const check of Object.keys(Object.values(expected)[0])) {
       await page.getByLabel('check', { exact: true }).selectOption(check)
       const statuses = () =>
-        page.locator('.fleet-table tbody tr').evaluateAll((rows) => Object.fromEntries(rows.map((r) => [r.querySelector('.fleet-host')!.textContent!, r.querySelector('.fleet-verdict')!.textContent!])))
+        page
+          .locator('.fleet-table tbody tr')
+          .evaluateAll((rows) => Object.fromEntries(rows.map((r) => [r.querySelector('.fleet-host')!.textContent!, r.querySelector('.fleet-verdict')!.textContent!])))
       await expect.poll(statuses, { message: check, timeout: 30_000 }).toEqual(Object.fromEntries(Object.entries(expected).map(([host, by]) => [host, STATUS[by[check]]])))
     }
 
@@ -52,12 +69,28 @@ for (const storage of ['browser', 'server'] as const)
     await page.getByLabel('check', { exact: true }).selectOption('nemesiis-cve-2026-142748')
     await page.getByRole('button', { name: 'SRV-WEB06' }).click()
     await expect(page.locator('.flyout')).toContainText('o_a1b2c3.txt')
+    for (let left = 2; left; left--) {
+      await expect(page.locator('.flyout').getByRole('button', { name: 'set aside' })).toHaveCount(left)
+      await page.locator('.flyout').getByRole('button', { name: 'set aside' }).first().click()
+      await page.getByLabel('reason').fill('our own test')
+      await page.getByLabel('reason').press('Enter')
+    }
+    await expect(page.locator('.flyout')).toContainText('set aside: our own test')
     await page.locator('.flyout').getByRole('button', { name: 'close' }).click()
+    await expect(page.locator('.fleet-table tr', { hasText: 'SRV-WEB06' }).locator('.fleet-verdict')).toHaveText('Fix to confirm')
 
     const download = page.waitForEvent('download')
     await page.getByRole('button', { name: 'download HTML' }).click()
     const html = readFileSync((await (await download).path())!, 'utf-8')
     for (const host of Object.keys(expected)) expect(html).toContain(host)
     expect(html).toContain('That no trace was seen does not show that the host was not attacked.')
+    expect(html).toContain('our own test')
     await testInfo.attach('report', { body: html, contentType: 'text/html' })
+
+    // a new vulnerability is a text, read at once over the packages already in the case
+    await page.getByRole('button', { name: 'add a check' }).click()
+    await page.getByRole('dialog').getByRole('textbox').fill(ADDED)
+    await page.getByRole('dialog').getByRole('button', { name: 'add', exact: false }).last().click()
+    await expect(page.locator('.fleet-table tr', { hasText: 'SRV-SQL01' }).locator('.fleet-verdict')).toHaveText('Traces found')
+    await expect(page.locator('.fleet-table tr', { hasText: 'SRV-WEB01' }).locator('.fleet-verdict')).toHaveText('Not concerned')
   })

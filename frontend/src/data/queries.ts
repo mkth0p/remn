@@ -3,6 +3,7 @@
  */
 import Dexie from 'dexie'
 import { getDb, type EventRow, type Facet, type MailBody, type MailRow } from '../db/schema'
+import { compileCond, type RuleCond } from '../rules/engine'
 import { compileFilter, extractEventIds, getPath, type Filter, type SettingsLike } from '../rules/filter'
 
 export interface SearchResult<T> {
@@ -126,6 +127,74 @@ function undatedEventCollection(caseId: number, pred: (r: Record<string, unknown
 async function undatedEvents(caseId: number, pred: { from?: number | null; to?: number | null } & ((r: Record<string, unknown>) => boolean), limit: number) {
   if (pred.from != null || pred.to != null || limit <= 0) return []
   return undatedEventCollection(caseId, pred).limit(limit).toArray()
+}
+
+/** One condition of a scan: the rows it matches are returned, or only counted by evidence item and file. */
+export interface ScanTest {
+  where: RuleCond
+  /** leaves out dated rows older than this */
+  from?: number | null
+  count?: boolean
+}
+export interface ScanCount {
+  evidenceId: number
+  sourceFile: string
+  count: number
+  first: number | null
+  last: number | null
+}
+export interface ScanResult {
+  rows: EventRow[]
+  counts: ScanCount[]
+  /** evidence items with more matches than were kept */
+  capped: number[]
+}
+const SCAN_PAGE = 5000
+
+/**
+ * Many conditions over the events of a case in one pass. A search walks the whole case when no index
+ * serves it, so a page that asks thirty questions of 200,000 events would walk it thirty times.
+ */
+export async function scanEvents(caseId: number, tests: ScanTest[], evidenceIds: number[], perEvidence: number): Promise<ScanResult[]> {
+  const db = getDb()
+  const wanted = new Set(evidenceIds)
+  const run = tests.map((t) => ({ ...t, pred: compileCond(t.where), kept: new Map<number, number>(), groups: new Map<string, ScanCount>(), out: { rows: [], counts: [], capped: [] } as ScanResult }))
+  // an index holds the keys of one item in order: the first and the last of each bound the rows to read
+  let [first, last] = [Infinity, -Infinity]
+  for (const id of evidenceIds) {
+    const own = db.events.where('[caseId+evidenceId]').equals([caseId, id])
+    const [a, b] = [await own.first(), await own.last()]
+    if (a) first = Math.min(first, a.id!)
+    if (b) last = Math.max(last, b.id!)
+  }
+  for (let at = first; at <= last;) {
+    const page = await db.events.where(':id').between(at, last, true, true).limit(SCAN_PAGE).toArray()
+    if (!page.length) break
+    at = page.at(-1)!.id! + 1
+    for (const r of page) {
+      if (r.caseId !== caseId || !wanted.has(r.evidenceId)) continue
+      for (const t of run) {
+        if ((t.from != null && r.ts != null && r.ts < t.from) || !t.pred(r as Record<string, unknown>)) continue
+        if (t.count) {
+          const sourceFile = String(r.sourceFile ?? '')
+          const key = `${r.evidenceId} ${sourceFile}`
+          const g = t.groups.get(key) ?? { evidenceId: r.evidenceId, sourceFile, count: 0, first: null, last: null }
+          g.count++
+          if (r.ts != null) {
+            g.first = g.first == null ? r.ts : Math.min(g.first, r.ts)
+            g.last = g.last == null ? r.ts : Math.max(g.last, r.ts)
+          }
+          t.groups.set(key, g)
+          continue
+        }
+        const n = t.kept.get(r.evidenceId) ?? 0
+        if (n < perEvidence) t.out.rows.push(r)
+        else if (n === perEvidence) t.out.capped.push(r.evidenceId)
+        t.kept.set(r.evidenceId, n + 1)
+      }
+    }
+  }
+  return run.map((t) => ({ ...t.out, counts: [...t.groups.values()] }))
 }
 
 export async function countEvents(caseId: number, filter: Filter, settings?: SettingsLike): Promise<number> {

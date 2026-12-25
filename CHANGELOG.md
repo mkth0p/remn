@@ -37,6 +37,14 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   A domain registered under the organisation's name (`acmegroup.com`) is read as a sister
   company's, a listed domain is the organisation's, and a listed name of several words is known
   written joined too.
+- A new Hosts page reads many Defender for Endpoint packages against one vulnerability, one row per
+  host: exposed or not, fix installed and active or not, traces found, what the package cannot show
+  and the next step, each with the records behind it. A host with missing evidence reads "unknown",
+  never clean. It exports as an HTML page, a PDF or a CSV, in English or French. The checks are YAML
+  files and one can be pasted on the page, so a new vulnerability needs no code; three ship, for the
+  IIS and ASP.NET flaws of December 2026. The host name, the last start and the installed updates
+  that `systeminfo` printed in a package are now read, and the package's rows carry that host name.
+  See docs/fleet.md.
 - Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
   the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their
   header and read in the event-log import, alone or in an archive or a package. Process

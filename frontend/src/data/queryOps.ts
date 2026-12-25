@@ -16,6 +16,7 @@ async function regexSample(pattern: string, flags: string, sample: string): Prom
 /** The read queries a query worker runs, by name (workers/query.worker.ts, data/queryClient.ts). */
 export const QUERY_OPS = {
   searchEvents: q.searchEvents,
+  scanEvents: q.scanEvents,
   countEvents: q.countEvents,
   aggregateEvents: q.aggregateEvents,
   stackEvents: q.stackEvents,

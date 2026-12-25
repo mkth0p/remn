@@ -200,7 +200,8 @@ export function nameFromFile(name: string): string {
   const base = segments(name.split(' › ').at(-1) ?? name).at(-1) ?? name
   return base
     .replace(ARCHIVE, '')
-    .replace(/\s*\(\d+\)$/, '')
+    .replace(/\(\d{1,4}\)$/, '')
+    .trimEnd()
     .replace(/[_-]?(investigation[_-]?package|mde[_-]?package|forensics?[_-]?collection).*$/i, '')
 }
 

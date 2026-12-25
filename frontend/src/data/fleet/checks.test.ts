@@ -25,7 +25,15 @@ describe('the checks REMN ships', () => {
     expect(errors).toEqual([])
     expect(checks.length).toBeGreaterThanOrEqual(3)
     for (const c of checks) {
-      const texts = [c.role, c.note, c.ifCompromised, ...c.present.map((t) => t.title), ...c.traces.flatMap((t) => [t.title, t.explain]), ...c.blind.flatMap((b) => [b.title, b.effect]), ...c.updates.map((u) => u.confirm)]
+      const texts = [
+        c.role,
+        c.note,
+        c.ifCompromised,
+        ...c.present.map((t) => t.title),
+        ...c.traces.flatMap((t) => [t.title, t.explain]),
+        ...c.blind.flatMap((b) => [b.title, b.effect]),
+        ...c.updates.map((u) => u.confirm),
+      ]
       for (const t of texts) if (t != null) expect(typeof t === 'object' && !!t.en && !!t.fr, `${c.id}: ${JSON.stringify(t)}`).toBe(true)
       // a list of updates goes stale, so a check says until when its own holds
       expect(c.knownUntil, c.id).toBeGreaterThan(c.released)

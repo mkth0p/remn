@@ -45,7 +45,10 @@ describe('hosts', () => {
 
   it('join the packages that name the same machine, short or in full', () => {
     const a = evidence('one.zip', one())
-    const b = evidence('two.zip', [...one(), parsed('Security event log/Security.evtx', '', 4, { artifactType: undefined, sequences: [{ channel: 'Security', computer: 'web01.north.example', count: 4 }] })])
+    const b = evidence('two.zip', [
+      ...one(),
+      parsed('Security event log/Security.evtx', '', 4, { artifactType: undefined, sequences: [{ channel: 'Security', computer: 'web01.north.example', count: 4 }] }),
+    ])
     const hosts = names([a, b], { [a.id!]: 'WEB01' })
     expect(hosts.map((h) => [h.name, h.units.length])).toEqual([['WEB01', 2]])
   })

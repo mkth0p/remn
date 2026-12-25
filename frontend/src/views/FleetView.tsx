@@ -29,6 +29,8 @@ export function FleetView() {
   const evidenceCount = useStore((s) => s.counts.evidence)
   const importing = useStore((s) => s.jobs.some((j) => j.phase !== 'done' && j.phase !== 'error'))
   const [checks, setChecks] = useState<{ checks: HostCheck[]; custom: Record<string, string>; errors: string[] } | null>(null)
+  // the checks known when the page opened are read in one pass; one added later is read on its own
+  const [known, setKnown] = useState<HostCheck[] | null>(null)
   const [decisions, setDecisions] = useState<FleetDecisions | null>(null)
   const [fleet, setFleet] = useState<FleetData | null>(null)
   const [results, setResults] = useState<{ check: string; rows: HostResult[] } | null>(null)
@@ -40,7 +42,10 @@ export function FleetView() {
 
   useEffect(() => {
     loadChecks()
-      .then(setChecks)
+      .then((c) => {
+        setChecks(c)
+        setKnown(c.checks)
+      })
       .catch((e: Error) => setError(e.message))
     if (caseId)
       loadDecisions(caseId)
@@ -49,14 +54,14 @@ export function FleetView() {
   }, [caseId])
   useEffect(() => {
     // an import writes the inventory the hosts are read from when it ends
-    if (!kase || importing) return
+    if (!kase || importing || !known) return
     const ac = new AbortController()
     setError(null)
-    loadFleet(kase.id!, getSource(kase), ac.signal)
+    loadFleet(kase.id!, getSource(kase), known, ac.signal)
       .then((f) => !ac.signal.aborted && setFleet(f))
       .catch((e: Error) => !isAbort(e) && setError(e.message))
     return () => ac.abort()
-  }, [kase, importing, evidenceCount])
+  }, [kase, importing, evidenceCount, known])
   const check = checks?.checks.find((c) => c.id === decisions?.checkId) ?? checks?.checks[0] ?? null
   useEffect(() => {
     if (!kase || !fleet || !check || !decisions) return

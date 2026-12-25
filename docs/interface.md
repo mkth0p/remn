@@ -331,6 +331,13 @@ clicked there opens in its own graph. A step clicked in the graph opens its pane
 it to the seed and its findings, and **Open** takes it to its mail or events. `j` and `k`
 move between steps. A case with no chains yet points to Stories, which builds them.
 
+## Hosts
+
+The Hosts page gives every host the case holds a package of one row against one vulnerability:
+exposure, fix and restart, traces found, what the package cannot show and the next step. A host's
+name opens the records behind its row. The statuses, the report and the format of a check are on
+the [hosts page](fleet.md).
+
 ## Rules and Indicators
 
 The Rules page lists the bundled rules, the community packs with a toggle each, and the
