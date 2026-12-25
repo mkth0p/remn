@@ -46,8 +46,11 @@ import hashlib
 import re
 from bisect import bisect_left
 from collections import Counter, defaultdict
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
+from functools import lru_cache
 from typing import Any
+
+from services.reference.lists import builtin_list
 
 from .chains import _IDENT_SQL, authentication_outcome, build_chains, mail_recipients, netbios_hints, same_org_domain
 from .identity import CONFIDENCE_RANK, MEDIUM, STRONG, WEAK, Form, Record, Resolver, account_forms, base_name, event_record, kind_of, mail_record, resolve
@@ -150,6 +153,19 @@ ROWS_SCOPE = "the rows this build read (not the whole case)"
 # an incident joins at most this many stories, the highest-scoring first (Defender XDR caps what
 # one incident correlates too); the others stay stories of their own and the incident says so
 INCIDENT_CAP = 20
+# what an intruder left or used (_marks) joins two stories up to this far apart: a web shell is come
+# back to weeks later. An outside address joins stories of two subjects only within the gap: a week
+# later it can be someone else's
+_RETURN_MS = 30 * 24 * 3600_000
+# a host with a sure sign of an intruder and another within the week is one compromise until shown otherwise
+_AGAIN_MS = 7 * 24 * 3600_000
+# the programs that answer the network: a shell one of them starts is its attacker's, whoever they are
+_WORKERS = frozenset(
+    "w3wp.exe httpd.exe nginx.exe tomcat.exe tomcat7.exe tomcat8.exe tomcat9.exe tomcat10.exe java.exe php-cgi.exe php.exe sqlservr.exe umworkerprocess.exe ws_tomcatservice.exe".split()
+)
+_HTTP_METHODS = frozenset({"get", "post", "head", "put", "delete", "options", "patch", "propfind", "connect", "trace", "debug"})
+# a remote administration tool's own service: two administrators' use of it is not one intrusion
+_TOOL_SERVICES = frozenset({"psexesvc", "paexec", "remcomsvc"})
 
 
 def _sev(v: Any) -> int:
@@ -361,9 +377,15 @@ class _Case:
             lst.sort()
         # each rule's measure by rule id (build_stories reads rules/measures.json), and the case's rarity counts once a step asks
         self.measures: dict[str, Any] = {}
+        self.hosts_with: Callable[[tuple[str, str]], int] | None = None
         self._rarity: _Rarity | None = None
         self._ip_findings: dict[str, list[dict[str, Any]]] | None = None
         self._ip_users: dict[str, set[str]] = {}
+
+    def rarity(self) -> _Rarity:
+        if self._rarity is None:
+            self._rarity = _Rarity(self)
+        return self._rarity
 
     def kind(self, iid: str) -> str:
         return self.resolver.by_id[iid]["kind"] if iid in self.resolver.by_id else "person"
@@ -493,6 +515,7 @@ def build_stories(
     chains: dict[str, Any] | None = None,
     resolver: Resolver | None = None,
     measures: dict[str, Any] | None = None,
+    hosts_with: Callable[[tuple[str, str]], int] | None = None,
     gap_hours: float = 48.0,
     max_stories: int = 200,
     max_steps: int = 400,
@@ -501,7 +524,8 @@ def build_stories(
 
     `measures` are the rules' measures by rule id (rules/measures.json when None): how far each
     finding can be believed weighs in its story's score, and a host's flags make a story only on
-    evidence (_standing), of which a rule's measure is part."""
+    evidence (_standing), of which a rule's measure is part. `hosts_with` counts the hosts of the whole
+    case that show a mark (_marks); without it the hosts of the rows given are counted."""
     settings = settings or {}
     events = list(events)
     mails = list(mails)
@@ -511,6 +535,7 @@ def build_stories(
     findings = [f for f in given if f.get("status") != "false_positive" and f.get("ruleId") != "chain"]
     case = _Case(events, mails, findings, settings, resolver)
     case.measures = rule_measures() if measures is None else measures
+    case.hosts_with = hosts_with
     # the phishing chains read the same rows: the page keeps them for the review and the report
     chain_result = chains if chains is not None else build_chains(mails, events, findings, settings)
     chains = chain_result.get("chains") or []
@@ -591,7 +616,7 @@ def build_stories(
     # the stories that are one intrusion link; a host's flags are a story only on evidence of their own
     # or a link to a person's story, and otherwise a lead listed with the flags in no story (low findings
     # that add up are that evidence: they met their own bar of rules and tactics)
-    links = _links(case, [s for s, _ in built], gap, dismissed, on_host)
+    links = _links(case, [s for s, _ in built], gap, dismissed, on_host, shared)
     persons = {s["id"] for s, _ in built if s["kind"] == "person"}
     standing = [
         (
@@ -603,6 +628,7 @@ def build_stories(
         )
         for s, anchors in built
     ]
+    standing = _stand_together(standing, links)
     leads = 0
     for story, anchors, why in standing:
         if story["kind"] == "host" and not why:
@@ -1045,6 +1071,7 @@ def _links(
     gap: int,
     dismissed: Collection[str],
     on_host: dict[str, tuple[list[str], str]],
+    shared: Collection[str] = frozenset(),
 ) -> dict[tuple[str, str], dict[str, Any]]:
     """The links between stories that are one intrusion, the surest of each pair of stories:
 
@@ -1055,7 +1082,10 @@ def _links(
       person's session;
     - record: one event names both people (a password reset of one by the other);
     - session: the people who were at a host when its flags were raised; medium for the one person on
-      it who raised flags of their own within the gap, weak for each of several or for one who raised none.
+      it who raised flags of their own within the gap, weak for each of several or for one who raised none;
+    - mark: what the intruder left or used is flagged in both (_marks): the same outside address, domain,
+      file, service or task, or the same network-facing program starting the shells of one host;
+    - again: a host with a sure sign of an intruder (_sure) has another, past the gap but within a week.
 
     A hop links as surely as it is, and a host's flags after a hop by time and place only (medium),
     unless the host story holds the hop's own records; a connection to a remote-access port is weak.
@@ -1193,7 +1223,206 @@ def _links(
                 )
                 add(a, b, "record", basis, conf, [r])
 
+    _mark_links(case, stories, gap, shared, add)
+    _again_links(case, stories, gap, add)
     return out
+
+
+_MARK_WORDS = {
+    "ip": "the outside address {}",
+    "domain": "the outside domain {}",
+    "file": "the file {}",
+    "hash": "a program of SHA-256 {}",
+    "service": "the service {}",
+    "task": "the scheduled task {}",
+    "worker": "{} starting the flagged programs",
+}
+
+
+@lru_cache(maxsize=1)
+def _most_visited() -> frozenset[str]:
+    return frozenset(builtin_list("tranco_10k") or ())
+
+
+def _attempt(row: dict[str, Any]) -> bool:
+    """A knock on the door that did not open it: a failed logon, a web request refused (4xx). A
+    scanner knocks on every server; its address on two of them says nothing of one intrusion."""
+    if authentication_outcome(row) == "failure":
+        return True
+    return _op(row) in _HTTP_METHODS and bool(re.fullmatch(r"4\d\d", str(row.get("status") or "").strip()))
+
+
+def _own_file(path: Any) -> str:
+    """A file by its path, or '' for one of Windows' or an installed program's: those are on every host.
+    A command line keeps its program only, and a profile's folder no name, so one file dropped in two
+    people's Downloads is one mark."""
+    p = str(path or "").strip().lower().replace("/", "\\")
+    m = re.match(r'^"([^"]+)"', p) or re.match(r"^(.+?\.(?:exe|dll|sys|ps1|bat|cmd|vbs|js|hta|aspx|ashx|asmx|jsp|php))(?=\s|$)", p)
+    p = m.group(1) if m else p
+    if "\\" not in p or p.startswith(("\\systemroot", "%systemroot%", "%windir%", "system32\\")):
+        return ""
+    if re.match(r"^(?:[a-z]:|%systemdrive%)\\(?:windows\\(?!temp\\)|program files)", p):
+        return ""
+    return re.sub(r"^([a-z]:\\users\\)(?!public\\)[^\\]+\\", r"\1*\\", p)
+
+
+def _marks(case: _Case, row: dict[str, Any]) -> set[tuple[str, str]]:
+    """What an event shows that an intruder brings along: an outside domain (never one of the most
+    visited), a file that is not Windows' or an installed program's and its digest, a service or a
+    task, an outside address connected to, and the network-facing program that started a program."""
+    rarity = case.rarity()
+    out: set[tuple[str, str]] = set()
+    eid = _eid(row)
+    sysmon = "sysmon" in (str(row.get("provider") or "") + str(row.get("channel") or "")).lower()
+    if (sysmon and eid in (3, 22)) or eid == 3008:
+        dom = rarity.outside(case, _query_name(row)) if _query_name(row) else None
+        if dom and dom not in _most_visited():
+            out.add(("domain", dom))
+    if sysmon and eid == 3:
+        ip = ip_of(row.get("destinationIp"))
+        if ip and not is_internal_ip(ip) and not _query_name(row):
+            out.add(("ip", ip))
+    if _is_process_creation(row):
+        image = row.get("image") or row.get("processName")
+        if f := _own_file(image):
+            out.add(("file", f))
+            if m := re.search(r"(?i)sha256=([0-9a-f]{64})", str(row.get("hashes") or "")):
+                out.add(("hash", m.group(1).lower()))
+        parent = _program(row.get("parentImage") or row.get("parentProcessName"))
+        if parent in _WORKERS and _program(image) != parent:
+            out.add(("worker", parent))
+    elif sysmon and eid == 11 and (f := _own_file(row.get("targetFilename"))):
+        out.add(("file", f))
+    elif eid in (7045, 4697) and not sysmon:
+        name = str(row.get("serviceName") or "").strip().lower()
+        if name and name not in _TOOL_SERVICES:
+            out.add(("service", name))
+            if f := _own_file(row.get("serviceFile")):
+                out.add(("file", f))
+    elif eid in (4698, 4702):
+        name = str(row.get("taskName") or "").strip().lower()
+        if name and not name.startswith("\\microsoft\\"):
+            out.add(("task", name))
+    return out
+
+
+def _mark_links(case: _Case, stories: list[dict[str, Any]], gap: int, shared: Collection[str], add: Any) -> None:
+    """Link the stories whose own flags show one mark of the intruder (medium: what they share is
+    theirs by its rarity, not by a record that names both).
+
+    A mark counts when a finding of medium or more, of a rule not seen firing on clean machines, is on
+    the record that shows it, and at least half of the hosts it is on have it flagged: an agent on
+    forty hosts one rule flagged on two is the organisation's. One flagged in more than INCIDENT_CAP
+    subjects' stories says less of an intrusion than of the rule, and joins none. An address counts
+    when it did something, not when it was turned away."""
+    flagged: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)  # mark -> story -> the record that shows it
+    on: dict[tuple[str, str], set[str]] = defaultdict(set)  # mark -> the hosts whose flags show it
+    by_id = {s["id"]: s for s in stories}
+    for s in stories:
+        for st in s["steps"]:
+            if st["tie"]["kind"] not in ("flag", "chain") or st["source"] != "events":
+                continue
+            for ref in st["refs"]:
+                fs = [f for f in case.f_by_ref.get(ref, []) if _sev(f.get("severity")) >= 2 and not _noisy(case.measures.get(str(f.get("ruleId"))))]
+                row, _ = case.rows[ref]
+                if not fs or _attempt(row):
+                    continue
+                marks = _marks(case, row)
+                ip = ip_of(row.get("ipAddress"))
+                if ip and not is_internal_ip(ip) and (ip in s["attackerAddresses"] or (s["kind"] == "host" and _attacker_basis(case, "", ip))):
+                    marks.add(("ip", ip))
+                for m in marks:
+                    if m[0] == "ip" and m[1] in shared:
+                        continue
+                    if m[0] == "worker":
+                        m = (m[0], f"{m[1]}|{st['host']}")
+                    flagged[m].setdefault(s["id"], ref)
+                    on[m].add(st["host"] or "")
+    several = {m: held for m, held in flagged.items() if len(held) > 1}
+    if not several:
+        return
+    seen: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for row, source in case.rows.values():
+        if source == "events" and (host := case.lineage.host_key(row.get("computer"))):
+            for m in _marks(case, row):
+                if m in several:
+                    seen[m].add(host)
+    for mark, held in sorted(several.items()):
+        kind, value = mark
+        subjects = {by_id[i]["subject"]["id"] for i in held}
+        if len(subjects) > INCIDENT_CAP:
+            continue
+        everywhere = case.hosts_with(mark) if case.hosts_with and kind != "worker" else 0
+        if 2 * len(on[mark]) < max(everywhere, len(seen[mark])):
+            continue
+        what = _MARK_WORDS[kind].format(value.split("|", 1)[0])
+        before: list[dict[str, Any]] = []
+        for b in sorted((by_id[i] for i in held), key=lambda s: (s["start"], s["id"])):
+            # each joins the nearest before it of its own subject and of another's: a chain, not every pair
+            for same in (True, False):
+                near = [a for a in before if (a["subject"]["id"] == b["subject"]["id"]) is same]
+                a = max(near, key=lambda s: (s["end"], s["id"]), default=None)
+                if a is None:
+                    continue
+                apart = max(0, b["start"] - a["end"])
+                if apart > (gap if kind == "ip" and not same else _RETURN_MS):
+                    continue
+                when = f"{_days_words(apart)} apart" if apart else "at the same time"
+                where = f"on {a['title']}" if same else f"of {a['title']} and of {b['title']}"
+                add(a, b, "mark", f"{what} is in flagged records {where}, {when}", MEDIUM, [held[a["id"]], held[b["id"]]])
+            before.append(b)
+
+
+def _sure(case: _Case, f: dict[str, Any]) -> bool:
+    """A finding that says intrusion by itself: critical, or of high severity from a rule measured to detect and not seen firing on clean machines."""
+    m = case.measures.get(str(f.get("ruleId")))
+    sev = _sev(f.get("severity"))
+    return not _noisy(m) and (sev >= 5 or (sev >= 4 and _quiet_detection(m)))
+
+
+def _again_links(case: _Case, stories: list[dict[str, Any]], gap: int, add: Any) -> None:
+    """Link a host's story to the nearest before it, its own or a person's, whose flags show the same
+    host in an intruder's hands (medium: by place, and by how sure each side is alone). Within the gap
+    the host's flags were read with who was on it then (_Seats), which says more: nothing is added."""
+    sure: dict[str, list[tuple[int, int, dict[str, Any], str]]] = defaultdict(list)  # host -> (first, last, story, record)
+    for s in stories:
+        at: dict[str, tuple[int, int, str]] = {}
+        for st in s["steps"]:
+            if st["tie"]["kind"] == "flag" and st["host"] and any(_sure(case, f) for f in st["findings"]):
+                first, _, ref = at.get(st["host"], (st["ts"], 0, st["id"]))
+                at[st["host"]] = (first, st["tsEnd"], ref)
+        for host, (first, last, ref) in at.items():
+            sure[host].append((first, last, s, ref))
+    for host, held in sure.items():
+        held.sort(key=lambda x: (x[0], x[2]["id"]))
+        for i, (first, _, b, ref) in enumerate(held):
+            prior = [x for x in held[:i] if gap < first - x[1] <= _AGAIN_MS and "host" in (b["kind"], x[2]["kind"])]
+            if not prior:
+                continue
+            _, last, a, was = max(prior, key=lambda x: (x[1], x[2]["id"]))
+            name = case.lineage.hosts.get(host, {}).get("name") or host
+            add(a, b, "again", f"{name} shows an intruder twice in one week, {_days_words(first - last)} apart", MEDIUM, [was, ref])
+
+
+def _days_words(ms: int) -> str:
+    d = ms / 86_400_000
+    return f"{d:.1f} days" if d >= 2 else _span_words(ms)
+
+
+def _stand_together(
+    standing: list[tuple[dict[str, Any], list[str], str | None]], links: dict[tuple[str, str], dict[str, Any]]
+) -> list[tuple[dict[str, Any], list[str], str | None]]:
+    """A host's lone lead that shows a mark of the intruder of a story that stands is no lone lead: it stands on that link."""
+    why = {s["id"]: w or ("" if s["kind"] == "host" else "a person's") for s, _, w in standing}
+    more = True
+    while more:
+        more = False
+        for (a, b), link in links.items():
+            if link["kind"] != "mark" or bool(why[a]) == bool(why[b]):
+                continue
+            why[a if why[b] else b] = f"a link to another story: {link['basis']}"
+            more = True
+    return [(s, anchors, w or (why[s["id"]] if s["kind"] == "host" else None) or None) for s, anchors, w in standing]
 
 
 def _quiet_detection(m: Any) -> bool:
@@ -1328,8 +1557,7 @@ def _phase_of(case: _Case, row: dict[str, Any], source: str, fs: list[dict[str, 
 def _steps(case: _Case, members: _Members, attacker: set[str], max_steps: int) -> tuple[list[dict[str, Any]], int]:
     """The members as steps in time order, folded where they repeat, and how many were cut past max_steps."""
     lin = case.lineage
-    if case._rarity is None:
-        case._rarity = _Rarity(case)
+    rarity = case.rarity()
     raw = []
     for ref, m in members.items():
         row, source = case.rows[ref]
@@ -1369,7 +1597,7 @@ def _steps(case: _Case, members: _Members, attacker: set[str], max_steps: int) -
                 "process": p["id"] if p else None,
                 "hops": [h["id"] for h in lin.hops_of(ref)][:5],
                 # how common its program pair, logon path or outside domain is in the case
-                "rarity": case._rarity.of_step(case, ref, row, source, p),
+                "rarity": rarity.of_step(case, ref, row, source, p),
                 "routine": not fs and m["tie"] != "flag" and _fold_key(row, source) is not None,
                 "_fold": _fold_key(row, source, lin.host_key(row.get("computer"))),
             }
@@ -1790,6 +2018,8 @@ def _accumulated(story: dict[str, Any], rules: int, days: int) -> dict[str, Any]
 
 
 def _query_name(row: dict[str, Any]) -> str:
+    if _op(row) in _HTTP_METHODS:
+        return ""  # a web log's query is a request's, not a name looked up
     data = row.get("data") if isinstance(row.get("data"), dict) else {}
     return str(row.get("query") or data.get("QueryName") or row.get("destinationHostname") or "").strip().rstrip(".").lower()
 
@@ -2660,6 +2890,28 @@ def _nearest_first(table: str, col: str, where: str, first: str = "") -> str:
     )
 
 
+# the columns that show a mark, for counting the hosts of a case that have it
+_MARK_COLUMNS = {
+    "ip": ("destinationIp",),
+    "domain": ("query", "destinationHostname"),
+    "file": ("image", "processName", "targetFilename", "serviceFile"),
+    "hash": ("hashes",),
+    "service": ("serviceName",),
+    "task": ("taskName",),
+}
+
+
+def _hosts_with(cur: Any, mark: tuple[str, str]) -> int:
+    """How many hosts of a server case show a mark, whether or not a rule flagged it there."""
+    kind, value = mark
+    whole = kind in ("ip", "service", "task")
+    # a file in a profile is counted in every profile
+    needle = value.split("*", 1)[-1] if kind == "file" else value
+    tests = [f'lower("{c}") = ?' if whole else f"strpos(replace(lower(\"{c}\"), '/', '\\'), ?) > 0" for c in _MARK_COLUMNS[kind]]
+    cur.execute(f'SELECT count(DISTINCT lower("computer")) FROM events WHERE {" OR ".join(tests)}', [needle] * len(tests))
+    return int(cur.fetchone()[0] or 0)
+
+
 def stories_for_store(store: Any, settings: dict[str, Any] | None, findings: list[dict[str, Any]] | None = None, **opts: Any) -> dict[str, Any]:
     """Select the flagged records of a server case and what surrounds them by SQL, then build its stories."""
     import json as _json
@@ -2812,6 +3064,7 @@ def stories_for_store(store: Any, settings: dict[str, Any] | None, findings: lis
         settings,
         resolver=resolver,
         measures=opts["measures"] if opts.get("measures") is not None else rule_measures(),
+        hosts_with=lambda mark: _hosts_with(cur, mark),
         **{k: v for k, v in opts.items() if k in ("gap_hours", "max_stories", "max_steps")},
     )
     result["stats"]["truncated"] = sorted(truncated)
