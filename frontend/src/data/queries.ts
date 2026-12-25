@@ -155,7 +155,7 @@ export interface AggGroup {
   last: number | null
 }
 
-async function eachEvent(caseId: number, filter: Filter, settings: SettingsLike | undefined, fn: (r: EventRow) => void): Promise<number> {
+export async function eachEvent(caseId: number, filter: Filter, settings: SettingsLike | undefined, fn: (r: EventRow) => void): Promise<number> {
   const db = getDb()
   const pred = compileFilter(filter, { source: 'events', settings })
   const ids = extractEventIds(filter.conditions, filter.logic)
@@ -270,7 +270,7 @@ export interface Stack {
 }
 
 /** A host as the stories count it (lineage.host_key): lower case, without its domain; an address stays whole. */
-function stackHost(v: unknown): string | null {
+export function stackHost(v: unknown): string | null {
   if (v == null || v === '') return null
   const h = String(v).toLowerCase()
   const k = /^[0-9.]+$/.test(h) ? h : h.split('.')[0]

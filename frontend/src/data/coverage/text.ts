@@ -1,0 +1,272 @@
+/**
+ * The coverage map in words, English and French: the interface prints the English, the report its own
+ * language, both from the same values (analyse.ts).
+ */
+import { fmtNum, fmtUtc } from '../../util/format'
+import type { ReportLanguage } from '../reportText'
+import type { CollectItem, LimitSay, Missing, Names, Period } from './analyse'
+import { ASPECT, SOURCE, type Words } from './registry'
+
+const day = (ms: number) => fmtUtc(ms).slice(0, 10)
+
+interface Language {
+  words: (w: Words) => string
+  list: (xs: string[]) => string
+  or: (xs: string[]) => string
+  num: (n: number) => string
+  names: (n: Names) => string
+  missing: (xs: Missing[]) => string
+  limit: (l: LimitSay) => string
+  collect: (c: CollectItem) => { what: string; why: string; when: string }
+  period: (p: Period | null) => string
+}
+
+const join = (xs: string[], last: string) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} ${last} ${xs[xs.length - 1]}`)
+const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
+function build(lang: 'en' | 'fr'): Language {
+  const fr = lang === 'fr'
+  const words = (w: Words) => w[lang]
+  const num = (n: number) => (fr ? fmtNum(n).replace(/,/g, '\u202f') : fmtNum(n))
+  const list = (xs: string[]) => join(xs, fr ? 'et' : 'and')
+  const or = (xs: string[]) => join(xs, fr ? 'ou' : 'or')
+  const source = (id: string) => words(SOURCE.get(id)!.label)
+  const s = (n: number) => (fr ? (n > 1 ? 's' : '') : n === 1 ? '' : 's')
+  const names = (n: Names) =>
+    n.total > n.names.length ? `${n.names.join(', ')} ${fr ? `et ${num(n.total - n.names.length)} autre${s(n.total - n.names.length)}` : `and ${num(n.total - n.names.length)} more`}` : list(n.names)
+  const rest = (total: number, shown: number) => (total > shown ? (fr ? ` ; ${num(total - shown)} de plus` : `; ${num(total - shown)} more`) : '')
+  const ids = (m: Missing) => (m.operations ?? m.events ?? []).join(', ')
+
+  /** a kind of evidence with its article, and whether it takes a plural verb */
+  const the = (id: string): { name: string; many: boolean } => {
+    const name = source(id)
+    const many = fr ? /^journaux/.test(name) : /logs$/.test(name)
+    return { name: fr ? `${many ? 'les' : 'le'} ${name}` : `the ${name}`, many }
+  }
+  const why = (m: Missing): string => {
+    const { name, many } = the(m.source)
+    const bare = source(m.source)
+    const hold = fr ? (many ? 'contiennent' : 'contient') : many ? 'hold' : 'holds'
+    switch (m.why) {
+      case 'not-recorded':
+        return m.operations
+          ? fr
+            ? `${bare} : présent, sans aucun enregistrement ${or(m.operations)} (non audité, ou laissé hors de l'export)`
+            : `the records of the ${bare} are there with no ${or(m.operations)} among them (not audited, or left out of the export)`
+          : fr
+            ? `${name} ne ${hold} aucun événement ${ids(m)} : ils n'étaient pas enregistrés${m.certain ? '' : ", ou il ne s'en est produit aucun"}`
+            : `${name} ${hold} no event ${ids(m)}: they were not being recorded${m.certain ? '' : ', or none happened'}`
+      case 'boot-only':
+        return fr
+          ? `${name} ne ${hold} que les événements ${ids(m)} que Windows écrit à son démarrage : l'audit de la création de processus n'était pas activé`
+          : `${name} ${hold} only the events ${ids(m)} Windows writes while it starts: process creation was not audited`
+      case 'no-commands':
+        return fr
+          ? `les événements ${ids(m)} du ${bare} ne donnent pas la ligne de commande (option à part, désactivée par défaut)`
+          : `the events ${ids(m)} of ${name} carry no command line (a separate setting, off by default)`
+      case 'suspicious-only':
+        return fr
+          ? `${name} ne ${hold} que les blocs de script que PowerShell juge suspects de lui-même : la journalisation complète n'était pas activée`
+          : `${name} ${hold} only the script blocks PowerShell itself finds suspicious: full script block logging was not on`
+      case 'interactive-only':
+        return fr ? `${name} ne ${hold} aucune connexion non interactive (elles s'exportent à part)` : `${name} ${hold} no non-interactive sign-in (they are exported separately)`
+      case 'outside':
+        return fr ? `${bare} : hors de la période examinée` : `${name} ${many ? 'lie' : 'lies'} outside the period examined`
+      default:
+        return bare
+    }
+  }
+  const missing = (xs: Missing[]): string => {
+    const absent = [...new Set(xs.filter((m) => m.why === 'absent').map((m) => source(m.source)))]
+    const said = xs.filter((m) => m.why !== 'absent').map(why)
+    if (absent.length) said.push(fr ? `absent${s(absent.length)} du dossier : ${list(absent)}` : `not in the case: ${list(absent)}`)
+    return said.join(' ; ').replace(/ ; /g, fr ? ' ; ' : '; ')
+  }
+  const at = (n: string | null) => n ?? (fr ? 'le locataire Microsoft 365' : 'the Microsoft 365 tenant')
+  const by = (who: string | null) => (who ? (fr ? ` par ${who}` : ` by ${who}`) : '')
+
+  /** why a log starts where it does */
+  const reason = (w?: string) =>
+    w === 'cleared'
+      ? fr
+        ? ', où le journal a été effacé'
+        : ', where the log was cleared'
+      : w === 'overwritten'
+        ? fr
+          ? ', les enregistrements plus anciens ayant été écrasés'
+          : ', older records having been overwritten'
+        : ''
+
+  const limit = (l: LimitSay): string => {
+    switch (l.kind) {
+      case 'aspect': {
+        const a = ASPECT.get(l.aspect)!
+        const what = upper(words(a.label))
+        const where = l.where ? (fr ? ` sur ${names(l.where)}` : ` on ${names(l.where)}`) : ''
+        if (l.level === 'none')
+          return fr
+            ? `${what}${where} : les preuves ne permettent pas de le dire (${missing(l.missing)}). ${words(a.so)}`
+            : `${what}${where} cannot be told from the evidence (${missing(l.missing)}). ${words(a.so)}`
+        const traces = list(l.by.map(source))
+        return fr
+          ? `${what}${where} : connu en partie seulement, par des traces qui ne gardent pas chaque occurrence : ${traces} (${missing(l.missing)}). ${words(a.so)}`
+          : `${what}${where} is known only in part, from traces that do not keep every occurrence: ${traces} (${missing(l.missing)}). ${words(a.so)}`
+      }
+      case 'late': {
+        const what = words(ASPECT.get(l.aspect)!.label)
+        const items =
+          l.items.map((i) => (fr ? `${at(i.name)} à partir du ${fmtUtc(i.start)}${reason(i.why)}` : `${at(i.name)} from ${fmtUtc(i.start)}${reason(i.why)}`)).join('; ') + rest(l.total, l.items.length)
+        return fr
+          ? `La période examinée commence le ${fmtUtc(l.from)}, mais ce qui dirait ${what} ne commence que plus tard : ${items}. Rien ne peut être dit de l'intervalle.`
+          : `The period examined starts at ${fmtUtc(l.from)}, but ${what} is recorded only later: ${items}. Nothing can be said of the time between.`
+      }
+      case 'early': {
+        const what = words(ASPECT.get(l.aspect)!.label)
+        const items = l.items.map((i) => (fr ? `${at(i.name)} jusqu'au ${fmtUtc(i.end)}` : `${at(i.name)} until ${fmtUtc(i.end)}`)).join('; ') + rest(l.total, l.items.length)
+        return fr
+          ? `La période examinée va jusqu'au ${fmtUtc(l.to)}, mais ce qui dirait ${what} s'arrête avant : ${items}.`
+          : `The period examined runs to ${fmtUtc(l.to)}, but the records of ${what} stop before: ${items}.`
+      }
+      case 'cleared': {
+        const items = l.items.map((i) => (fr ? `${i.log} le ${fmtUtc(i.ts)}${by(i.by)}` : `${i.log} at ${fmtUtc(i.ts)}${by(i.by)}`)).join('; ') + rest(l.total, l.items.length)
+        return fr
+          ? `Des journaux de ${l.host} ont été effacés : ${items}. Ce qu'ils contenaient n'est dans les preuves que si une copie antérieure a été collectée.`
+          : `Logs of ${l.host} were cleared: ${items}. What they held before is in the evidence only if an earlier copy was collected.`
+      }
+      case 'silent': {
+        const name = source(l.source)
+        const more = l.more ? (fr ? ` (la plus longue de ${num(l.more + 1)} interruptions)` : ` (the longest of ${num(l.more + 1)} silences)`) : ''
+        const other =
+          l.host == null
+            ? fr
+              ? "alors que d'autres sources du locataire enregistraient"
+              : 'while other sources of the tenant went on recording'
+            : fr
+              ? 'alors que la machine écrivait dans ses autres journaux'
+              : 'while the machine wrote to its other logs'
+        return fr
+          ? `${upper(name)} (${at(l.host)}) : aucun enregistrement du ${fmtUtc(l.from)} au ${fmtUtc(l.to)}${more}, ${other}. Enregistrements supprimés, audit arrêté ou export incomplet.`
+          : `${upper(name)} (${at(l.host)}): no record from ${fmtUtc(l.from)} to ${fmtUtc(l.to)}${more}, ${other}. Records were removed, auditing was stopped, or an export is incomplete.`
+      }
+      case 'dark':
+        return fr
+          ? `${l.host} : aucun enregistrement, dans aucun journal, du ${fmtUtc(l.from)} au ${fmtUtc(l.to)}. ${l.stopped ? 'La machine enregistre son arrêt ou sa mise en veille juste avant.' : "Aucun arrêt n'est enregistré juste avant : machine éteinte brutalement, ou journaux manquants."}`
+          : `${l.host}: no record in any log from ${fmtUtc(l.from)} to ${fmtUtc(l.to)}. ${l.stopped ? 'The machine records its shutdown or sleep just before.' : 'No shutdown is recorded just before: the machine lost power, or logs are missing.'}`
+      case 'audit-off': {
+        const items =
+          l.items.map((i) => (fr ? `« ${words(i.subcategory)} » le ${fmtUtc(i.ts)}${by(i.by)}` : `"${words(i.subcategory)}" at ${fmtUtc(i.ts)}${by(i.by)}`)).join('; ') + rest(l.total, l.items.length)
+        return fr
+          ? `Sur ${l.host}, l'audit a été désactivé : ${items}. Le journal Security n'enregistre plus ces actions ensuite.`
+          : `On ${l.host}, auditing was turned off: ${items}. The Security log does not record those actions afterwards.`
+      }
+      case 'audit-lost':
+        return fr
+          ? `Le journal Security de ${l.host} a perdu des événements ${l.full ? '(journal plein)' : ''} à partir du ${fmtUtc(l.ts)} (${num(l.count)} avis) : ils n'y ont jamais été écrits.`.replace(
+              '  ',
+              ' ',
+            )
+          : `The Security log of ${l.host} lost events ${l.full ? '(it was full) ' : ''}from ${fmtUtc(l.ts)} (${num(l.count)} notice${s(l.count)}): they were never written to it.`
+      case 'tenant-audit-off': {
+        const what =
+          l.operation === 'Set-Mailbox'
+            ? fr
+              ? `L'audit de la boîte ${l.target ?? ''}`
+              : `Auditing of the mailbox ${l.target ?? ''}`
+            : l.operation === 'Set-MailboxAuditBypassAssociation'
+              ? fr
+                ? `L'audit des accès aux boîtes par ${l.target ?? 'un compte'}`
+                : `Auditing of mailbox access by ${l.target ?? 'an account'}`
+              : l.operation === 'Set-OrganizationConfig'
+                ? fr
+                  ? "L'audit des boîtes de toute l'organisation"
+                  : 'Mailbox auditing of the whole organisation'
+                : fr
+                  ? "L'enregistrement dans le journal d'audit unifié"
+                  : 'Recording to the Unified Audit Log'
+        const until = l.until ? (fr ? ` et rétabli le ${fmtUtc(l.until)}` : ` and turned back on at ${fmtUtc(l.until)}`) : ''
+        return fr
+          ? `${what.trim()} a été désactivé le ${fmtUtc(l.ts)}${by(l.by)}${until}. L'absence d'enregistrement ${l.until ? 'entre les deux' : 'ensuite'} ne prouve rien.`
+          : `${what.trim()} was turned off at ${fmtUtc(l.ts)}${by(l.by)}${until}. The absence of a record ${l.until ? 'between the two' : 'after that'} proves nothing.`
+      }
+      case 'quiet-accounts': {
+        const what = l.aspect === 'mail-read' ? (fr ? 'consultation de message (MailItemsAccessed)' : 'message access (MailItemsAccessed)') : fr ? 'connexion' : 'sign-in'
+        return fr
+          ? `Aucune ${what} n'est enregistrée pour ${names(l.where)}, alors que le locataire en a pour d'autres comptes : il n'y en a pas eu, le compte n'est pas audité, ou l'export l'a laissé de côté.`
+          : `No ${what} is recorded for ${names(l.where)}, though the tenant has some for other accounts: there was none, the account is not audited, or the export left it out.`
+      }
+      case 'reach': {
+        const items =
+          l.items
+            .map((i) => (fr ? `${at(i.name)} du ${fmtUtc(i.first)} au ${fmtUtc(i.last)}${reason(i.why)}` : `${at(i.name)} from ${fmtUtc(i.first)} to ${fmtUtc(i.last)}${reason(i.why)}`))
+            .join('; ') + rest(l.total, l.items.length)
+        return fr ? `Les journaux couvrent ${items}. Rien n'est affirmé en dehors de ces dates.` : `The logs cover ${items}. Nothing is said of what happened outside those dates.`
+      }
+      case 'no-host':
+        return fr
+          ? `${num(l.rows)} ligne${s(l.rows)} ne nomme${l.rows > 1 ? 'nt' : ''} aucune machine et ne compte${l.rows > 1 ? 'nt' : ''} pour aucun hôte.`
+          : `${num(l.rows)} row${s(l.rows)} name${l.rows === 1 ? 's' : ''} no computer and count${l.rows === 1 ? 's' : ''} for no host.`
+      case 'cut':
+        return fr
+          ? 'Le dossier contient plus de journaux que la carte de couverture ne peut en lire : elle est incomplète.'
+          : 'The case holds more logs than the coverage map reads: the map is incomplete.'
+    }
+  }
+
+  const collect = (c: CollectItem) => {
+    const src = SOURCE.get(c.source)!
+    const where = c.where ? (fr ? ` sur ${names(c.where)}` : ` on ${names(c.where)}`) : ''
+    const labels = list(c.aspects.map((a) => words(ASPECT.get(a)!.label)))
+    const what =
+      c.kind === 'enable'
+        ? fr
+          ? `À activer${where} : ${words(c.need!.enable!)}`
+          : `To turn on${where}: ${words(c.need!.enable!)}`
+        : c.kind === 'extend'
+          ? fr
+            ? `${upper(words(src.label))}${where}, depuis le début de la période : ${words(src.collect)}`
+            : `${upper(words(src.label))}${where}, from the start of the period: ${words(src.collect)}`
+          : `${upper(words(src.label))}${where}: ${words(src.collect)}`.replace(': ', fr ? ' : ' : ': ')
+    const why =
+      c.kind === 'enable'
+        ? fr
+          ? `Pour la suite : le passé ne se récupère pas. Aide à savoir ${labels}.`
+          : `For what comes next: the past cannot be recovered. Helps tell ${labels}.`
+        : fr
+          ? `Aide à savoir ${labels}.`
+          : `Helps tell ${labels}.`
+    const when =
+      c.before != null
+        ? fr
+          ? `avant le ${day(c.before)} : le début de la période expire ensuite`
+          : `before ${day(c.before)}: the start of the period expires then`
+        : c.since != null
+          ? fr
+            ? `rien d'antérieur au ${day(c.since)} n'est encore conservé par défaut`
+            : `nothing older than ${day(c.since)} is still kept by default`
+          : ''
+    return { what, why, when }
+  }
+
+  return {
+    words,
+    list,
+    or,
+    num,
+    names,
+    missing,
+    limit,
+    collect,
+    period: (p) =>
+      !p
+        ? fr
+          ? "Aucune période n'est fixée et aucun constat n'est daté : la carte montre tout ce que les preuves couvrent."
+          : 'No period is set and no finding has a time: the map shows all the evidence covers.'
+        : fr
+          ? `Période examinée : du ${fmtUtc(p.from)} au ${fmtUtc(p.to)}, ${p.by === 'analyst' ? "fixée par l'analyste" : 'du premier au dernier constat de gravité moyenne ou plus'}.`
+          : `Period examined: ${fmtUtc(p.from)} to ${fmtUtc(p.to)}, ${p.by === 'analyst' ? 'set by the analyst' : 'from the first to the last finding of medium severity or more'}.`,
+  }
+}
+
+const EN = build('en')
+const FR = build('fr')
+export const coverageText = (language: ReportLanguage | undefined): Language => (language === 'fr' ? FR : EN)

@@ -11,6 +11,7 @@ import type { Rule, RuleDiag } from '../rules/engine'
 import * as local from './queries'
 import { settingsForRules, runRules as runLocalRules } from './rules'
 import { runQuery } from './queryClient'
+import type { CoverageRequest, CoverageScan } from './coverage/scan'
 
 export interface AggGroup {
   value: string
@@ -64,6 +65,8 @@ export interface DataSource {
   timelineEvents(filter: Filter, bucket: local.Bucket, signal?: AbortSignal): Promise<{ t: number; count: number }[]>
   /** every value of one event field, rarest first (hosts, then events) or most frequent first */
   stackEvents(filter: Filter, field: string, order: 'rare' | 'common', limit: number, signal?: AbortSignal): Promise<local.Stack>
+  /** what the rows cover, by host, log and account (data/coverage/) */
+  coverage(req: CoverageRequest, signal?: AbortSignal): Promise<CoverageScan>
   searchMails(filter: Filter, limit: number, signal?: AbortSignal): Promise<SearchResult<MailRow>>
   countMails(filter: Filter, signal?: AbortSignal): Promise<number>
   aggregateMails(filter: Filter, field: string, limit: number, signal?: AbortSignal): Promise<Aggregation>
@@ -107,6 +110,9 @@ class BrowserSource implements DataSource {
   }
   stackEvents(filter: Filter, field: string, order: 'rare' | 'common', limit: number, signal?: AbortSignal) {
     return runQuery('stackEvents', [this.id, filter, field, order, limit, this.settings], signal)
+  }
+  coverage(req: CoverageRequest, signal?: AbortSignal) {
+    return runQuery('scanCoverage', [this.id, req], signal)
   }
   searchMails(filter: Filter, limit: number, signal?: AbortSignal) {
     return runQuery('searchMails', [this.id, filter, { limit, settings: this.settings }], signal)
@@ -213,6 +219,9 @@ class ServerSource implements DataSource {
   }
   stackEvents(filter: Filter, field: string, order: 'rare' | 'common', limit: number, signal?: AbortSignal) {
     return this.post<local.Stack>('stack', { filter, field, order, limit, settings: this.settings }, signal)
+  }
+  coverage(req: CoverageRequest, signal?: AbortSignal) {
+    return this.post<CoverageScan>('coverage', req, signal)
   }
   searchMails(filter: Filter, limit: number, signal?: AbortSignal) {
     return this.search<MailRow>('mails', filter, limit, signal)
