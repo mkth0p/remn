@@ -22,6 +22,7 @@ does. The Sublime pack runs on the mails and on a few of their own (sublime.json
 from __future__ import annotations
 
 import json
+import random
 import os
 import sys
 import tempfile
@@ -223,6 +224,7 @@ def main() -> None:
     cap_case()
     long_case()
     scale_case()
+    sequence_case()
     sublime_case(ml_rows)
 
 
@@ -487,6 +489,138 @@ def scale_case() -> None:
         encoding="utf-8",
     )
     print(f"{len(SCALE_RULES)} rules on the paths of a large case: {', '.join(f'{k} found {len(v)}' for k, v in sorted(findings.items()))}")
+
+
+# Sequence rules on rows of their own, drawn at random with a fixed seed: many ties in time, rows that
+# meet two steps, empty joining values, rows without a time, and groups that lack a step.
+SEQUENCE_ROWS = 600
+SEQUENCE_RULES: list[dict[str, Any]] = [
+    {
+        "id": "sequence-ordered",
+        "sequence": {
+            "by": ["computer"],
+            "within": "40s",
+            "steps": [
+                {"name": "logon", "where": {"eventId": 4624}},
+                {"name": "service", "where": {"eventId|in": [4697, 4624]}},
+                {"name": "log cleared", "where": {"eventId": 1102}},
+            ],
+        },
+        "entities": ["computer", "serviceName"],
+    },
+    {
+        "id": "sequence-counted",
+        "sequence": {
+            "by": ["computer"],
+            "within": "5m",
+            "steps": [
+                {"name": "failures", "where": {"eventId": 4625}, "count": 3, "window": "1m"},
+                {"name": "logon", "link": ["ipAddress"], "within": "1m", "where": {"eventId": 4624}},
+                {"name": "services", "where": {"eventId": 4697}, "count": 2, "distinct": "serviceName"},
+            ],
+        },
+    },
+    {
+        "id": "sequence-linked",
+        "exclude": {"targetUser": "dan"},
+        "sequence": {
+            "within": "1m",
+            "steps": [
+                {"name": "logon", "where": {"eventId": 4624}},
+                {"name": "service", "link": ["targetUser=subjectUser", "computer"], "where": {"eventId": 4697}, "exclude": {"serviceName": "s1"}},
+            ],
+        },
+        "entities": ["targetUser", "subjectUser", "ipAddress"],
+        "max_findings": 5,
+    },
+    {
+        "id": "sequence-renamed",
+        "where": {"computer|in": ["WS01", "WS02"]},
+        "sequence": {
+            "by": ["targetUser", "computer"],
+            "within": "30s",
+            "steps": [
+                {"name": "logon", "where": {"eventId": 4624}},
+                {"name": "service", "by": ["subjectUser", "computer"], "where": {"eventId": 4697}},
+            ],
+        },
+    },
+    {
+        "id": "sequence-any-order",
+        "sequence": {
+            "by": ["computer"],
+            "within": "10s",
+            "ordered": False,
+            "min_steps": 3,
+            "steps": [
+                {"name": "log cleared", "where": {"eventId": 1102}},
+                {"name": "services", "where": {"eventId": 4697}, "count": 2},
+                {"name": "failure", "where": {"eventId|in": [4625, 1102]}},
+                {"name": "logon", "where": {"eventId": 4624, "targetUser": "amy"}},
+            ],
+        },
+    },
+    {
+        "id": "sequence-never",
+        "sequence": {"by": ["computer"], "within": "1s", "steps": [{"name": "a", "where": {"eventId": 1102}}, {"name": "b", "where": {"eventId": 4720}}]},
+    },
+]
+
+
+def sequence_rows() -> list[dict[str, Any]]:
+    rng = random.Random(7)  # noqa: S311 - invented rows, the same at each run
+    users = ["amy", "Bob", "bob", "cat", "dan", ""]
+    rows: list[dict[str, Any]] = []
+    t = 0
+    for i in range(SEQUENCE_ROWS):
+        t += rng.choice([0, 0, 0, 1, 1, 2, 3, 30])
+        event_id = rng.choice([4624, 4624, 4625, 4625, 4625, 4697, 4697, 1102])
+        row: dict[str, Any] = {"eventId": event_id, "computer": rng.choice(["WS01", "ws02", "WS03", "WS04"]), "ipAddress": rng.choice(["192.0.2.1", "192.0.2.2", ""])}
+        if event_id in (4624, 4625):
+            row["targetUser"] = rng.choice(users)
+        else:
+            row["subjectUser"] = rng.choice(users)
+        if event_id == 4697:
+            row["serviceName"] = rng.choice(["s1", "s2", "S2", "s3"])
+        if i % 40 != 9:
+            row["ts"] = CAP_T0 + t * 1000
+        rows.append(row)
+    # stored in another order than their times
+    rng.shuffle(rows)
+    return rows
+
+
+def sequence_case() -> None:
+    rules = [{"title": r["id"], "severity": "high", "source": "events", **r} for r in SEQUENCE_RULES]
+    rows = sequence_rows()
+    with tempfile.TemporaryDirectory() as tmp:
+        reg = StoreRegistry()
+        reg.configure(Path(tmp) / "cases")
+        store = reg.get(str(uuid.uuid4()))
+        try:
+            w = EventWriter(store, 1)
+            for r in rows:
+                w.add(dict(r))
+            w.flush()
+            with store.lock:
+                stored = [x[0] for x in store._con.execute("SELECT id FROM events ORDER BY id").fetchall()]
+            res = R.run_rules(store, [r for r in rules if r["id"] != "sequence-never"], {})
+            never = R.diagnose_zero(store, rules[-1], {})
+        finally:
+            reg.close_all()
+    assert stored == list(range(1, len(rows) + 1)), "event ids are not sequential"
+    assert not res["errors"], res["errors"]
+    for i, r in enumerate(rows, 1):
+        r["id"] = i
+    findings: dict[str, list[dict[str, Any]]] = {r["id"]: [] for r in rules}
+    for f in res["findings"]:
+        findings[f["ruleId"]].append({k: f.get(k) for k in (*SCALE_FIELDS, "steps")})
+    assert all(v for k, v in findings.items() if k != "sequence-never"), {k: len(v) for k, v in findings.items()}
+    details = {d["ruleId"]: d["detail"] for d in [*res["diagnostics"], never]}
+    (OUT / "sequence.json").write_text(
+        json.dumps({"rows": rows, "rules": rules, "findings": findings, "details": details}, indent=1, sort_keys=True, default=str), encoding="utf-8"
+    )
+    print(f"{len(rules)} sequence rules: {', '.join(f'{k} found {len(v)}' for k, v in sorted(findings.items()))}")
 
 
 # Mails of their own for the Sublime pack, besides the parity mails: the rules whose matching keeps

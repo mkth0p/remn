@@ -14,6 +14,7 @@ import type { Bucket } from '../data/queries'
 import { loadChains } from '../data/chains'
 import { loadStories, PHASE_LABEL, refRow, storyGaps, type Story } from '../data/stories'
 import { chainMembership } from '../rules/incidents'
+import { stepRefs } from '../rules/sequence'
 import { normaliseDecision, type Decision } from '../data/aiReview'
 import { chainSeverity, effectiveSeverity, loadChainReviews, stepVisible } from '../data/review'
 import { listNotes } from '../data/caseNotes'
@@ -220,6 +221,8 @@ function findingOut(f: Finding) {
     attack: f.attack,
     status: f.status,
     rows: f.refs.slice(0, 10).map((id) => (f.source === 'mails' ? mailRef(id) : evRef(id))),
+    // a sequence rule: the records behind each step
+    ...(f.steps?.length ? { steps: stepRefs(f).map((s) => ({ step: s.name, tsIso: iso(s.ts), rows: s.refs.slice(0, 5).map((id) => (f.source === 'mails' ? mailRef(id) : evRef(id))) })) } : {}),
   }
 }
 

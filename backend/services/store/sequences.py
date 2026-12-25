@@ -9,6 +9,8 @@ How an ordered sequence is matched, in each group of rows sharing the `by` value
 - an event continues the latest chain of the previous step that ended no later than it began (rows of
   the same time may follow each other either way), that it is linked to, and that is recent enough.
   The latest chain has the latest start too, so no other could fit where it does not;
+- a row is one step of a chain only. Among rows of the very same time that also meet several steps, a
+  chain may take a row that a later step needed, and that sequence is missed;
 - a chain that reaches the last step is a match, and matches of a group no further apart than
   `within` are one finding, which cites the rows of each of its steps.
 """

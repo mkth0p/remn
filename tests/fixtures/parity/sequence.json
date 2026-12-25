@@ -1,0 +1,6347 @@
+{
+ "details": {
+  "sequence-linked": "2 of 7 findings left out past the cap of 5; kept the first 5 sequences in the order of the shared fields",
+  "sequence-never": "no row for: b"
+ },
+ "findings": {
+  "sequence-any-order": [
+   {
+    "count": 5,
+    "entities": {
+     "computer": "WS01"
+    },
+    "escalation": null,
+    "key": "sequence-any-order|ws01|29805026",
+    "refs": [
+     93,
+     304,
+     569,
+     238,
+     123
+    ],
+    "ruleId": "sequence-any-order",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788301605000
+     },
+     {
+      "name": "services",
+      "rows": 2,
+      "ts": 1788301612000
+     },
+     {
+      "name": "failure",
+      "rows": 2,
+      "ts": 1788301611000
+     }
+    ],
+    "title": "sequence-any-order",
+    "ts": 1788301605000,
+    "tsEnd": 1788301615000
+   },
+   {
+    "count": 5,
+    "entities": {
+     "computer": "ws02"
+    },
+    "escalation": null,
+    "key": "sequence-any-order|ws02|29805016",
+    "refs": [
+     83,
+     80,
+     516,
+     44,
+     512
+    ],
+    "ruleId": "sequence-any-order",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788301008000
+     },
+     {
+      "name": "services",
+      "rows": 2,
+      "ts": 1788301009000
+     },
+     {
+      "name": "failure",
+      "rows": 1,
+      "ts": 1788301008000
+     },
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301009000
+     }
+    ],
+    "title": "sequence-any-order",
+    "ts": 1788301008000,
+    "tsEnd": 1788301012000
+   },
+   {
+    "count": 6,
+    "entities": {
+     "computer": "ws02"
+    },
+    "escalation": null,
+    "key": "sequence-any-order|ws02|29805022",
+    "refs": [
+     95,
+     306,
+     46,
+     200,
+     544,
+     303
+    ],
+    "ruleId": "sequence-any-order",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "services",
+      "rows": 2,
+      "ts": 1788301352000
+     },
+     {
+      "name": "failure",
+      "rows": 3,
+      "ts": 1788301355000
+     },
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301351000
+     }
+    ],
+    "title": "sequence-any-order",
+    "ts": 1788301351000,
+    "tsEnd": 1788301361000
+   },
+   {
+    "count": 3,
+    "entities": {
+     "computer": "ws02"
+    },
+    "escalation": null,
+    "key": "sequence-any-order|ws02|29805043",
+    "refs": [
+     347,
+     403,
+     221
+    ],
+    "ruleId": "sequence-any-order",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788302588000
+     },
+     {
+      "name": "failure",
+      "rows": 1,
+      "ts": 1788302589000
+     },
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788302583000
+     }
+    ],
+    "title": "sequence-any-order",
+    "ts": 1788302583000,
+    "tsEnd": 1788302589000
+   },
+   {
+    "count": 5,
+    "entities": {
+     "computer": "ws02"
+    },
+    "escalation": null,
+    "key": "sequence-any-order|ws02|29805044",
+    "refs": [
+     64,
+     489,
+     493,
+     288,
+     130
+    ],
+    "ruleId": "sequence-any-order",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788302688000
+     },
+     {
+      "name": "services",
+      "rows": 3,
+      "ts": 1788302689000
+     },
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788302689000
+     }
+    ],
+    "title": "sequence-any-order",
+    "ts": 1788302688000,
+    "tsEnd": 1788302692000
+   },
+   {
+    "count": 4,
+    "entities": {
+     "computer": "WS04"
+    },
+    "escalation": null,
+    "key": "sequence-any-order|ws04|29805029",
+    "refs": [
+     344,
+     254,
+     416,
+     480
+    ],
+    "ruleId": "sequence-any-order",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "services",
+      "rows": 2,
+      "ts": 1788301774000
+     },
+     {
+      "name": "failure",
+      "rows": 1,
+      "ts": 1788301774000
+     },
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301778000
+     }
+    ],
+    "title": "sequence-any-order",
+    "ts": 1788301774000,
+    "tsEnd": 1788301778000
+   }
+  ],
+  "sequence-counted": [
+   {
+    "count": 8,
+    "entities": {
+     "computer": "ws02"
+    },
+    "escalation": null,
+    "key": "sequence-counted|ws02|29805018",
+    "refs": [
+     305,
+     172,
+     356,
+     412,
+     361,
+     578,
+     95,
+     306
+    ],
+    "ruleId": "sequence-counted",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "failures",
+      "rows": 3,
+      "ts": 1788301126000
+     },
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301163000
+     },
+     {
+      "name": "services",
+      "rows": 4,
+      "ts": 1788301171000
+     }
+    ],
+    "title": "sequence-counted",
+    "ts": 1788301126000,
+    "tsEnd": 1788301360000
+   },
+   {
+    "count": 7,
+    "entities": {
+     "computer": "ws02"
+    },
+    "escalation": null,
+    "key": "sequence-counted|ws02|29805038",
+    "refs": [
+     178,
+     265,
+     345,
+     155,
+     150,
+     466,
+     496
+    ],
+    "ruleId": "sequence-counted",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "failures",
+      "rows": 3,
+      "ts": 1788302314000
+     },
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788302393000
+     },
+     {
+      "name": "services",
+      "rows": 3,
+      "ts": 1788302535000
+     }
+    ],
+    "title": "sequence-counted",
+    "ts": 1788302314000,
+    "tsEnd": 1788302586000
+   },
+   {
+    "count": 10,
+    "entities": {
+     "computer": "WS03"
+    },
+    "escalation": null,
+    "key": "sequence-counted|ws03|29805007",
+    "refs": [
+     546,
+     380,
+     540,
+     438,
+     31,
+     373,
+     169,
+     363,
+     87,
+     245
+    ],
+    "ruleId": "sequence-counted",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "failures",
+      "rows": 3,
+      "ts": 1788300434000
+     },
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788300480000
+     },
+     {
+      "name": "services",
+      "rows": 6,
+      "ts": 1788300489000
+     }
+    ],
+    "title": "sequence-counted",
+    "ts": 1788300434000,
+    "tsEnd": 1788300679000
+   },
+   {
+    "count": 6,
+    "entities": {
+     "computer": "WS03"
+    },
+    "escalation": null,
+    "key": "sequence-counted|ws03|29805020",
+    "refs": [
+     68,
+     526,
+     426,
+     138,
+     51,
+     33
+    ],
+    "ruleId": "sequence-counted",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "failures",
+      "rows": 3,
+      "ts": 1788301207000
+     },
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301246000
+     },
+     {
+      "name": "services",
+      "rows": 2,
+      "ts": 1788301246000
+     }
+    ],
+    "title": "sequence-counted",
+    "ts": 1788301207000,
+    "tsEnd": 1788301308000
+   },
+   {
+    "count": 14,
+    "entities": {
+     "computer": "WS04"
+    },
+    "escalation": null,
+    "key": "sequence-counted|ws04|29805021",
+    "refs": [
+     423,
+     287,
+     320,
+     389,
+     158,
+     227,
+     197,
+     474,
+     459,
+     219,
+     241,
+     79,
+     344,
+     254
+    ],
+    "ruleId": "sequence-counted",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "failures",
+      "rows": 6,
+      "ts": 1788301309000
+     },
+     {
+      "name": "logon",
+      "rows": 2,
+      "ts": 1788301355000
+     },
+     {
+      "name": "services",
+      "rows": 6,
+      "ts": 1788301361000
+     }
+    ],
+    "title": "sequence-counted",
+    "ts": 1788301309000,
+    "tsEnd": 1788301775000
+   }
+  ],
+  "sequence-linked": [
+   {
+    "count": 2,
+    "entities": {
+     "ipAddress": "192.0.2.2",
+     "subjectUser": "amy",
+     "targetUser": "amy"
+    },
+    "escalation": null,
+    "key": "sequence-linked||29805000",
+    "refs": [
+     553,
+     454
+    ],
+    "ruleId": "sequence-linked",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788300004000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788300004000
+     }
+    ],
+    "title": "sequence-linked",
+    "ts": 1788300004000,
+    "tsEnd": 1788300004000
+   },
+   {
+    "count": 2,
+    "entities": {
+     "ipAddress": "192.0.2.1",
+     "subjectUser": "Bob",
+     "targetUser": "Bob"
+    },
+    "escalation": null,
+    "key": "sequence-linked||29805001",
+    "refs": [
+     106,
+     349
+    ],
+    "ruleId": "sequence-linked",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788300118000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788300118000
+     }
+    ],
+    "title": "sequence-linked",
+    "ts": 1788300118000,
+    "tsEnd": 1788300118000
+   },
+   {
+    "count": 8,
+    "entities": {
+     "ipAddress": "192.0.2.2",
+     "subjectUser": "cat",
+     "targetUser": "cat"
+    },
+    "escalation": null,
+    "key": "sequence-linked||29805009",
+    "refs": [
+     105,
+     334,
+     18,
+     315,
+     140,
+     245,
+     107,
+     407
+    ],
+    "ruleId": "sequence-linked",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 4,
+      "ts": 1788300567000
+     },
+     {
+      "name": "service",
+      "rows": 4,
+      "ts": 1788300599000
+     }
+    ],
+    "title": "sequence-linked",
+    "ts": 1788300567000,
+    "tsEnd": 1788300793000
+   },
+   {
+    "count": 2,
+    "entities": {
+     "subjectUser": "Bob",
+     "targetUser": "bob"
+    },
+    "escalation": null,
+    "key": "sequence-linked||29805019",
+    "refs": [
+     56,
+     210
+    ],
+    "ruleId": "sequence-linked",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301160000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788301166000
+     }
+    ],
+    "title": "sequence-linked",
+    "ts": 1788301160000,
+    "tsEnd": 1788301166000
+   },
+   {
+    "count": 2,
+    "entities": {
+     "ipAddress": "192.0.2.2",
+     "subjectUser": "bob",
+     "targetUser": "bob"
+    },
+    "escalation": null,
+    "key": "sequence-linked||29805026",
+    "refs": [
+     566,
+     77
+    ],
+    "ruleId": "sequence-linked",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301574000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788301604000
+     }
+    ],
+    "title": "sequence-linked",
+    "ts": 1788301574000,
+    "tsEnd": 1788301604000
+   }
+  ],
+  "sequence-never": [],
+  "sequence-ordered": [
+   {
+    "count": 3,
+    "entities": {
+     "computer": "WS01"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws01|29805020",
+    "refs": [
+     366,
+     162,
+     523
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301241000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788301243000
+     },
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788301244000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788301241000,
+    "tsEnd": 1788301244000
+   },
+   {
+    "count": 3,
+    "entities": {
+     "computer": "WS01"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws01|29805035",
+    "refs": [
+     88,
+     455,
+     263
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788302143000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788302145000
+     },
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788302146000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788302143000,
+    "tsEnd": 1788302146000
+   },
+   {
+    "count": 5,
+    "entities": {
+     "computer": "WS01"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws01|29805039",
+    "refs": [
+     350,
+     562,
+     562,
+     530,
+     311,
+     50
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 2,
+      "ts": 1788302393000
+     },
+     {
+      "name": "service",
+      "rows": 2,
+      "ts": 1788302427000
+     },
+     {
+      "name": "log cleared",
+      "rows": 2,
+      "ts": 1788302427000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788302393000,
+    "tsEnd": 1788302429000
+   },
+   {
+    "count": 7,
+    "entities": {
+     "computer": "ws02"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws02|29805015",
+    "refs": [
+     300,
+     512,
+     370,
+     516,
+     249,
+     143,
+     109
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 2,
+      "ts": 1788300936000
+     },
+     {
+      "name": "service",
+      "rows": 2,
+      "ts": 1788300940000
+     },
+     {
+      "name": "log cleared",
+      "rows": 3,
+      "ts": 1788300970000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788300936000,
+    "tsEnd": 1788301025000
+   },
+   {
+    "count": 3,
+    "entities": {
+     "computer": "ws02",
+     "serviceName": "S2"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws02|29805041",
+    "refs": [
+     490,
+     54,
+     182
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788302462000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788302468000
+     },
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788302501000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788302462000,
+    "tsEnd": 1788302501000
+   },
+   {
+    "count": 3,
+    "entities": {
+     "computer": "ws02",
+     "serviceName": "s1"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws02|29805043",
+    "refs": [
+     221,
+     496,
+     347
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788302583000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788302586000
+     },
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788302588000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788302583000,
+    "tsEnd": 1788302588000
+   },
+   {
+    "count": 3,
+    "entities": {
+     "computer": "ws02"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws02|29805047",
+    "refs": [
+     171,
+     536,
+     314
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788302852000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788302858000
+     },
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788302859000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788302852000,
+    "tsEnd": 1788302859000
+   },
+   {
+    "count": 3,
+    "entities": {
+     "computer": "WS03"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws03|29805000",
+    "refs": [
+     226,
+     410,
+     271
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788300046000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788300046000
+     },
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788300076000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788300046000,
+    "tsEnd": 1788300076000
+   },
+   {
+    "count": 3,
+    "entities": {
+     "computer": "WS03",
+     "serviceName": "s2"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws03|29805026",
+    "refs": [
+     535,
+     589,
+     445
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301615000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788301645000
+     },
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788301645000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788301615000,
+    "tsEnd": 1788301645000
+   },
+   {
+    "count": 3,
+    "entities": {
+     "computer": "WS04"
+    },
+    "escalation": null,
+    "key": "sequence-ordered|ws04|29805008",
+    "refs": [
+     114,
+     360,
+     120
+    ],
+    "ruleId": "sequence-ordered",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788300534000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788300534000
+     },
+     {
+      "name": "log cleared",
+      "rows": 1,
+      "ts": 1788300565000
+     }
+    ],
+    "title": "sequence-ordered",
+    "ts": 1788300534000,
+    "tsEnd": 1788300565000
+   }
+  ],
+  "sequence-renamed": [
+   {
+    "count": 2,
+    "entities": {
+     "computer": "ws02",
+     "targetUser": "amy"
+    },
+    "escalation": null,
+    "key": "sequence-renamed|amy\u0001ws02|29805000",
+    "refs": [
+     553,
+     454
+    ],
+    "ruleId": "sequence-renamed",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788300004000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788300004000
+     }
+    ],
+    "title": "sequence-renamed",
+    "ts": 1788300004000,
+    "tsEnd": 1788300004000
+   },
+   {
+    "count": 2,
+    "entities": {
+     "computer": "WS01",
+     "targetUser": "Bob"
+    },
+    "escalation": null,
+    "key": "sequence-renamed|bob\u0001ws01|29805001",
+    "refs": [
+     106,
+     349
+    ],
+    "ruleId": "sequence-renamed",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788300118000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788300118000
+     }
+    ],
+    "title": "sequence-renamed",
+    "ts": 1788300118000,
+    "tsEnd": 1788300118000
+   },
+   {
+    "count": 3,
+    "entities": {
+     "computer": "ws02",
+     "targetUser": "Bob"
+    },
+    "escalation": null,
+    "key": "sequence-renamed|bob\u0001ws02|29805019",
+    "refs": [
+     412,
+     460,
+     361
+    ],
+    "ruleId": "sequence-renamed",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301163000
+     },
+     {
+      "name": "service",
+      "rows": 2,
+      "ts": 1788301170000
+     }
+    ],
+    "title": "sequence-renamed",
+    "ts": 1788301163000,
+    "tsEnd": 1788301171000
+   },
+   {
+    "count": 2,
+    "entities": {
+     "computer": "ws02",
+     "targetUser": "Bob"
+    },
+    "escalation": null,
+    "key": "sequence-renamed|bob\u0001ws02|29805041",
+    "refs": [
+     490,
+     54
+    ],
+    "ruleId": "sequence-renamed",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788302462000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788302468000
+     }
+    ],
+    "title": "sequence-renamed",
+    "ts": 1788302462000,
+    "tsEnd": 1788302468000
+   },
+   {
+    "count": 2,
+    "entities": {
+     "computer": "ws02",
+     "targetUser": "bob"
+    },
+    "escalation": null,
+    "key": "sequence-renamed|bob\u0001ws02|29805042",
+    "refs": [
+     4,
+     466
+    ],
+    "ruleId": "sequence-renamed",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788302541000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788302551000
+     }
+    ],
+    "title": "sequence-renamed",
+    "ts": 1788302541000,
+    "tsEnd": 1788302551000
+   },
+   {
+    "count": 2,
+    "entities": {
+     "computer": "ws02",
+     "targetUser": "dan"
+    },
+    "escalation": null,
+    "key": "sequence-renamed|dan\u0001ws02|29805011",
+    "refs": [
+     396,
+     576
+    ],
+    "ruleId": "sequence-renamed",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788300716000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788300720000
+     }
+    ],
+    "title": "sequence-renamed",
+    "ts": 1788300716000,
+    "tsEnd": 1788300720000
+   },
+   {
+    "count": 2,
+    "entities": {
+     "computer": "ws02",
+     "targetUser": "dan"
+    },
+    "escalation": null,
+    "key": "sequence-renamed|dan\u0001ws02|29805026",
+    "refs": [
+     541,
+     104
+    ],
+    "ruleId": "sequence-renamed",
+    "severity": "high",
+    "steps": [
+     {
+      "name": "logon",
+      "rows": 1,
+      "ts": 1788301610000
+     },
+     {
+      "name": "service",
+      "rows": 1,
+      "ts": 1788301611000
+     }
+    ],
+    "title": "sequence-renamed",
+    "ts": 1788301610000,
+    "tsEnd": 1788301611000
+   }
+  ]
+ },
+ "rows": [
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 1,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "cat",
+   "ts": 1788301122000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 2,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "bob",
+   "ts": 1788301360000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 3,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": ""
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 4,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788302541000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 5,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788300566000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 6,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788301124000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 7,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788301812000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 8,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788301980000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 9,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788300473000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 10,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "",
+   "ts": 1788302588000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 11,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788302685000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 12,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788302965000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 13,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "amy",
+   "ts": 1788302108000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 14,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301971000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 15,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788300484000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 16,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788302892000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 17,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "Bob",
+   "ts": 1788302316000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 18,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788300685000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 19,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "amy",
+   "ts": 1788300756000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 20,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788301615000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 21,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "bob",
+   "ts": 1788302110000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 22,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788302504000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 23,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300934000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 24,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788302726000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 25,
+   "ipAddress": "",
+   "subjectUser": "cat",
+   "ts": 1788302148000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 26,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788300076000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 27,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788300795000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 28,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "bob",
+   "ts": 1788300489000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 29,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788302109000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 30,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788300344000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 31,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788300489000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 32,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301473000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 33,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "Bob",
+   "ts": 1788301308000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 34,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788300183000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 35,
+   "ipAddress": "",
+   "subjectUser": "amy",
+   "ts": 1788300310000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 36,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788301355000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 37,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788301981000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 38,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s2",
+   "subjectUser": "bob",
+   "ts": 1788301017000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 39,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "cat",
+   "ts": 1788301982000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 40,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788302623000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 41,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788302958000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 42,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788302955000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 43,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788302551000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 44,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788301008000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 45,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788300438000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 46,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788301355000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 47,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788300374000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 48,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788302360000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 49,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300080000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 50,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "",
+   "ts": 1788302429000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 51,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "dan",
+   "ts": 1788301246000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 52,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788301937000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 53,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788300118000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 54,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788302468000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 55,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300719000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 56,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788301160000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 57,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788301163000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 58,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "cat",
+   "ts": 1788301240000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 59,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788300939000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 60,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788300750000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 61,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "bob",
+   "ts": 1788302822000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 62,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "",
+   "ts": 1788302548000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 63,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788300310000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 64,
+   "ipAddress": "",
+   "subjectUser": "bob",
+   "ts": 1788302688000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 65,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301781000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 66,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788300519000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 67,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301875000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 68,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301207000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 69,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788302581000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 70,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788300080000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 71,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788301057000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 72,
+   "ipAddress": "192.0.2.2",
+   "targetUser": ""
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 73,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788300598000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 74,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "Bob",
+   "ts": 1788302854000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 75,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "",
+   "ts": 1788301906000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 76,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "bob",
+   "ts": 1788302109000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 77,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788301604000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 78,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300797000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 79,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "amy",
+   "ts": 1788301774000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 80,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788301009000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 81,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "dan",
+   "ts": 1788302465000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 82,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788302543000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 83,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "bob",
+   "ts": 1788301008000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 84,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788301570000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 85,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788300633000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 86,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": ""
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 87,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788300631000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 88,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788302143000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 89,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788301975000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 90,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "amy",
+   "ts": 1788300485000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 91,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "S2",
+   "subjectUser": "Bob",
+   "ts": 1788301311000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 92,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301169000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 93,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "Bob",
+   "ts": 1788301605000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 94,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788300148000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 95,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788301352000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 96,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788301170000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 97,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788300720000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 98,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788302593000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 99,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301004000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 100,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788302471000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 101,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788301012000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 102,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788301126000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 103,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301615000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 104,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "S2",
+   "subjectUser": "dan",
+   "ts": 1788301611000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 105,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788300567000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 106,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788300118000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 107,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "bob",
+   "ts": 1788300716000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 108,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "S2",
+   "subjectUser": "cat",
+   "ts": 1788301160000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 109,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "amy",
+   "ts": 1788301025000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 110,
+   "ipAddress": "",
+   "targetUser": "dan"
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 111,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "amy",
+   "ts": 1788300248000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 112,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "bob",
+   "ts": 1788300974000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 113,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788302246000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 114,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788300534000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 115,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788302958000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 116,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788302546000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 117,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300182000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 118,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s2",
+   "subjectUser": "amy",
+   "ts": 1788300003000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 119,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788300873000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 120,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "cat",
+   "ts": 1788300565000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 121,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788300835000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 122,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301811000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 123,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788301615000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 124,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788302180000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 125,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788302014000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 126,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788301009000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 127,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301607000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 128,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788302046000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 129,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300178000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 130,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788302689000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 131,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788301126000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 132,
+   "ipAddress": "",
+   "subjectUser": "amy",
+   "ts": 1788300757000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 133,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788300183000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 134,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "dan",
+   "ts": 1788300248000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 135,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "Bob",
+   "ts": 1788301357000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 136,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301404000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 137,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301348000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 138,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788301246000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 139,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301204000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 140,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "cat",
+   "ts": 1788300599000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 141,
+   "ipAddress": "",
+   "subjectUser": "bob",
+   "ts": 1788300646000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 142,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "dan",
+   "ts": 1788301159000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 143,
+   "ipAddress": "",
+   "subjectUser": "dan",
+   "ts": 1788300973000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 144,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s2",
+   "subjectUser": "",
+   "ts": 1788302245000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 145,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301124000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 146,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788301157000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 147,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s2",
+   "subjectUser": "amy",
+   "ts": 1788300763000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 148,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "Bob",
+   "ts": 1788301906000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 149,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788302471000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 150,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "dan",
+   "ts": 1788302535000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 151,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "",
+   "ts": 1788302279000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 152,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788300524000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 153,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788302424000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 154,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "Bob",
+   "ts": 1788301974000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 155,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788302393000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 156,
+   "ipAddress": "",
+   "subjectUser": "amy",
+   "ts": 1788300312000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 157,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788302895000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 158,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301570000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 159,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788300757000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 160,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788300484000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 161,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788301350000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 162,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788301243000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 163,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "",
+   "ts": 1788300599000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 164,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788300002000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 165,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788302654000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 166,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788302689000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 167,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301434000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 168,
+   "ipAddress": "",
+   "subjectUser": "amy",
+   "ts": 1788302351000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 169,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "",
+   "ts": 1788300566000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 170,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301612000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 171,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788302852000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 172,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788301158000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 173,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788301243000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 174,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "dan",
+   "ts": 1788301088000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 175,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788300004000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 176,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788301968000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 177,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788300076000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 178,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788302314000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 179,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788302590000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 180,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788302546000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 181,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788301127000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 182,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "bob",
+   "ts": 1788302501000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 183,
+   "ipAddress": "",
+   "subjectUser": "Bob",
+   "ts": 1788300763000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 184,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788300873000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 185,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788302956000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 186,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788301165000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 187,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788300762000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 188,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301203000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 189,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301611000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 190,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788302955000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 191,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "Bob",
+   "ts": 1788300178000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 192,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788301241000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 193,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788301008000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 194,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788300524000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 195,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788300178000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 196,
+   "ipAddress": "",
+   "subjectUser": "",
+   "ts": 1788300523000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 197,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301355000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 198,
+   "ipAddress": "",
+   "targetUser": ""
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 199,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788302592000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 200,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301360000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 201,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788300528000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 202,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "cat",
+   "ts": 1788302284000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 203,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788302048000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 204,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788300973000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 205,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788300532000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 206,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788301027000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 207,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300483000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 208,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "Bob",
+   "ts": 1788301937000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 209,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788300442000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 210,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "Bob",
+   "ts": 1788301166000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 211,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "S2",
+   "subjectUser": "amy",
+   "ts": 1788302790000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 212,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "Bob",
+   "ts": 1788302359000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 213,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788301210000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 214,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788302693000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 215,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788300483000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 216,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788302113000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 217,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788302696000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 218,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788300489000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 219,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "cat",
+   "ts": 1788301471000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 220,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301010000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 221,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788302583000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 222,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788301347000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 223,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788300638000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 224,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788300218000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 225,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788300008000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 226,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788300046000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 227,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788301573000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 228,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301843000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 229,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788300003000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 230,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788302995000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 231,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "cat",
+   "ts": 1788301743000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 232,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788301842000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 233,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300076000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 234,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob"
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 235,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788302210000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 236,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301907000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 237,
+   "ipAddress": "",
+   "subjectUser": "Bob",
+   "ts": 1788301088000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 238,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301611000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 239,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788302995000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 240,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788302588000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 241,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "amy",
+   "ts": 1788301612000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 242,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788301981000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 243,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788301027000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 244,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "amy",
+   "ts": 1788301705000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 245,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788300679000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 246,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "bob",
+   "ts": 1788302149000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 247,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s3",
+   "subjectUser": "",
+   "ts": 1788302685000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 248,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "Bob",
+   "ts": 1788300715000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 249,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "Bob",
+   "ts": 1788300970000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 250,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788301207000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 251,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "cat",
+   "ts": 1788302467000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 252,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788302424000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 253,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788300870000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 254,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "dan",
+   "ts": 1788301775000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 255,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788302349000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 256,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788300002000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 257,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788301088000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 258,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788301241000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 259,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788302726000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 260,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788302760000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 261,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "",
+   "ts": 1788300250000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 262,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788302012000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 263,
+   "ipAddress": "",
+   "subjectUser": "Bob",
+   "ts": 1788302146000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 264,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "",
+   "ts": 1788302469000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 265,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788302355000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 266,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788300248000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 267,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788301088000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 268,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "Bob",
+   "ts": 1788302423000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 269,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "",
+   "ts": 1788302623000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 270,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "",
+   "ts": 1788302653000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 271,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "dan",
+   "ts": 1788300076000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 272,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788302857000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 273,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s2",
+   "subjectUser": "bob",
+   "ts": 1788300531000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 274,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788300598000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 275,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788302360000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 276,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "Bob",
+   "ts": 1788302242000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 277,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301247000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 278,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s3",
+   "subjectUser": "",
+   "ts": 1788300839000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 279,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788302144000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 280,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "dan",
+   "ts": 1788301777000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 281,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788301012000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 282,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788302179000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 283,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788300484000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 284,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat"
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 285,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788300874000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 286,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "cat",
+   "ts": 1788301172000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 287,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301344000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 288,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788302692000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 289,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "dan",
+   "ts": 1788302820000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 290,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788302078000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 291,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788301780000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 292,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788300280000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 293,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788300038000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 294,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788301470000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 295,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788300440000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 296,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788302346000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 297,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301743000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 298,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788301092000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 299,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788302276000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 300,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788300936000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 301,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788302890000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 302,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "bob",
+   "ts": 1788300080000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 303,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788301351000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 304,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "dan",
+   "ts": 1788301612000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 305,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788301126000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 306,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "",
+   "ts": 1788301360000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 307,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788300799000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 308,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788301675000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 309,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300634000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 310,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788302352000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 311,
+   "ipAddress": "",
+   "subjectUser": "Bob",
+   "ts": 1788302427000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 312,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "amy",
+   "ts": 1788302462000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 313,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300184000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 314,
+   "ipAddress": "",
+   "subjectUser": "dan",
+   "ts": 1788302859000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 315,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788300761000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 316,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788302428000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 317,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788300682000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 318,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301974000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 319,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "bob",
+   "ts": 1788302110000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 320,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301346000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 321,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788300535000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 322,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301615000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 323,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788300758000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 324,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "cat",
+   "ts": 1788301906000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 325,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788301087000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 326,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788300829000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 327,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301743000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 328,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "cat",
+   "ts": 1788300904000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 329,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788300568000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 330,
+   "ipAddress": "",
+   "subjectUser": "bob",
+   "ts": 1788302505000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 331,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "Bob",
+   "ts": 1788301089000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 332,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300676000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 333,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788300008000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 334,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788300637000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 335,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "cat",
+   "ts": 1788300046000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 336,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300566000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 337,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "dan",
+   "ts": 1788301780000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 338,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "Bob",
+   "ts": 1788301981000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 339,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788301572000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 340,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s2",
+   "subjectUser": "cat"
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 341,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788301004000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 342,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788302146000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 343,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "bob",
+   "ts": 1788301780000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 344,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "Bob",
+   "ts": 1788301774000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 345,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788302358000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 346,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "dan",
+   "ts": 1788302820000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 347,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "",
+   "ts": 1788302588000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 348,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788302760000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 349,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s3",
+   "subjectUser": "Bob",
+   "ts": 1788300118000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 350,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788302393000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 351,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788301568000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 352,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300249000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 353,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788302147000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 354,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788302390000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 355,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "cat",
+   "ts": 1788302360000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 356,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788301158000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 357,
+   "ipAddress": "",
+   "subjectUser": "amy",
+   "ts": 1788301009000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 358,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "amy",
+   "ts": 1788302014000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 359,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788301473000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 360,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788300534000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 361,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788301171000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 362,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788301122000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 363,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "Bob",
+   "ts": 1788300629000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 364,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788302583000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 365,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788301776000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 366,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788301241000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 367,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788300482000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 368,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788300489000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 369,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300474000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 370,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300940000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 371,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788301392000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 372,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788301976000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 373,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "Bob",
+   "ts": 1788300489000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 374,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788301981000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 375,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "dan",
+   "ts": 1788300531000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 376,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301172000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 377,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788301247000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 378,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788300088000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 379,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788300343000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 380,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300436000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 381,
+   "ipAddress": "",
+   "subjectUser": "",
+   "ts": 1788301437000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 382,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788302360000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 383,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788302047000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 384,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s3",
+   "subjectUser": "cat",
+   "ts": 1788302756000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 385,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788300568000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 386,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301440000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 387,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300477000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 388,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788301905000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 389,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788301565000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 390,
+   "ipAddress": "",
+   "subjectUser": "dan",
+   "ts": 1788300218000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 391,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788302859000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 392,
+   "ipAddress": "",
+   "subjectUser": "bob",
+   "ts": 1788301309000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 393,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788300003000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 394,
+   "ipAddress": "192.0.2.1",
+   "targetUser": ""
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 395,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "bob",
+   "ts": 1788302655000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 396,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788300716000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 397,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788302078000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 398,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788301241000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 399,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788302016000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 400,
+   "ipAddress": "",
+   "subjectUser": "bob",
+   "ts": 1788302894000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 401,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301311000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 402,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788301126000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 403,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788302589000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 404,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301248000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 405,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301845000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 406,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "Bob",
+   "ts": 1788301535000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 407,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "Bob",
+   "ts": 1788300793000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 408,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788301505000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 409,
+   "ipAddress": "",
+   "subjectUser": "cat",
+   "ts": 1788302212000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 410,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788300046000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 411,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788301812000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 412,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788301163000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 413,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788301645000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 414,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788300643000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 415,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788301404000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 416,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301774000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 417,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300568000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 418,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob"
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 419,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788302432000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 420,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "amy",
+   "ts": 1788302653000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 421,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788301568000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 422,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788300477000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 423,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788301309000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 424,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788301356000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 425,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "amy",
+   "ts": 1788302894000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 426,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788301245000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 427,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300873000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 428,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "",
+   "ts": 1788301087000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 429,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "amy",
+   "ts": 1788300937000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 430,
+   "ipAddress": "",
+   "subjectUser": "bob",
+   "ts": 1788301979000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 431,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "",
+   "ts": 1788302592000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 432,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788302965000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 433,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788302046000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 434,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301842000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 435,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788301243000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 436,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788302892000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 437,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788300534000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 438,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788300480000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 439,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "cat"
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 440,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "amy",
+   "ts": 1788300215000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 441,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788300480000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 442,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788302551000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 443,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788302016000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 444,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "dan",
+   "ts": 1788301737000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 445,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "",
+   "ts": 1788301645000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 446,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301399000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 447,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788302281000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 448,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788300082000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 449,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "cat",
+   "ts": 1788300797000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 450,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301535000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 451,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788302889000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 452,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300798000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 453,
+   "ipAddress": "",
+   "subjectUser": "dan",
+   "ts": 1788302358000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 454,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "amy",
+   "ts": 1788300004000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 455,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788302145000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 456,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "bob",
+   "ts": 1788301159000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 457,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788300640000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 458,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788302890000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 459,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "amy",
+   "ts": 1788301361000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 460,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788301170000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 461,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301875000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 462,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788300835000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 463,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301399000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 464,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "bob",
+   "ts": 1788301437000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 465,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788300184000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 466,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "Bob",
+   "ts": 1788302551000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 467,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "cat",
+   "ts": 1788301968000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 468,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788301025000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 469,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788302113000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 470,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788302503000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 471,
+   "ipAddress": "",
+   "subjectUser": "bob"
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 472,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "Bob",
+   "ts": 1788302685000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 473,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788302543000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 474,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301610000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 475,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788301398000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 476,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301015000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 477,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "amy",
+   "ts": 1788301168000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 478,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "cat",
+   "ts": 1788301535000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 479,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300041000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 480,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301778000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 481,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788302113000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 482,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788300829000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 483,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788300829000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 484,
+   "ipAddress": "",
+   "subjectUser": "dan",
+   "ts": 1788300534000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 485,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788300044000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 486,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788302316000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 487,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788300829000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 488,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788301474000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 489,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "bob",
+   "ts": 1788302689000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 490,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788302462000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 491,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s2",
+   "subjectUser": "cat",
+   "ts": 1788301504000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 492,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788302550000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 493,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788302691000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 494,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788300521000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 495,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788300003000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 496,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "dan",
+   "ts": 1788302586000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 497,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788301707000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 498,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788300840000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 499,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788301348000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 500,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788302145000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 501,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s2",
+   "subjectUser": "cat",
+   "ts": 1788301979000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 502,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "bob",
+   "ts": 1788302688000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 503,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "",
+   "ts": 1788300178000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 504,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "dan",
+   "ts": 1788300180000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 505,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788300080000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 506,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "cat",
+   "ts": 1788301361000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 507,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "Bob",
+   "ts": 1788300434000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 508,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788302757000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 509,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "amy",
+   "ts": 1788300085000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 1102,
+   "id": 510,
+   "ipAddress": "",
+   "subjectUser": "amy",
+   "ts": 1788301744000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 511,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788300599000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 512,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788301009000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 513,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "bob",
+   "ts": 1788302890000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 514,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788302538000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 515,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan"
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 516,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "dan",
+   "ts": 1788301012000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 517,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788302210000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 518,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "cat"
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 519,
+   "ipAddress": "192.0.2.2",
+   "subjectUser": "",
+   "ts": 1788300216000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 520,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "cat",
+   "ts": 1788301092000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 521,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "bob",
+   "ts": 1788300076000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 522,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "amy",
+   "ts": 1788301161000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 1102,
+   "id": 523,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "amy",
+   "ts": 1788301244000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 524,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788300831000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 525,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300077000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 526,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788301208000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 527,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788301278000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 528,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "amy",
+   "ts": 1788300874000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 529,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788301473000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 530,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s3",
+   "subjectUser": "bob",
+   "ts": 1788302428000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 531,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788300437000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 532,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788302109000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 533,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788302925000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 534,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788302358000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 535,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788301615000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 536,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788302858000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 537,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788300934000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 538,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788300480000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 539,
+   "ipAddress": "",
+   "targetUser": "dan",
+   "ts": 1788301007000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 540,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788300473000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 541,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788301610000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 542,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301202000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 543,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301401000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 544,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "",
+   "ts": 1788301361000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 545,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788302964000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 546,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788300434000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 547,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788300838000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 548,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "cat",
+   "ts": 1788301362000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 549,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "bob",
+   "ts": 1788301967000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 550,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788302180000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 551,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788301979000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 552,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "cat",
+   "ts": 1788302246000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 553,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "amy",
+   "ts": 1788300004000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 554,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788301023000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 555,
+   "ipAddress": "",
+   "targetUser": "Bob",
+   "ts": 1788300685000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 556,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "dan",
+   "ts": 1788300762000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 557,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "Bob",
+   "ts": 1788301615000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 558,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s2",
+   "subjectUser": "cat",
+   "ts": 1788301160000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 559,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy"
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 560,
+   "ipAddress": "",
+   "serviceName": "S2",
+   "subjectUser": "Bob",
+   "ts": 1788301774000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 561,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788302542000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 562,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788302427000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 563,
+   "ipAddress": "",
+   "targetUser": "amy",
+   "ts": 1788301505000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 564,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788301607000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 565,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "amy",
+   "ts": 1788300313000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 566,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "bob",
+   "ts": 1788301574000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 567,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788301979000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 568,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "cat",
+   "ts": 1788302760000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 569,
+   "ipAddress": "192.0.2.1",
+   "serviceName": "s1",
+   "subjectUser": "",
+   "ts": 1788301615000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 570,
+   "ipAddress": "",
+   "serviceName": "s3",
+   "subjectUser": "dan",
+   "ts": 1788301169000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 571,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "amy",
+   "ts": 1788302549000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 572,
+   "ipAddress": "",
+   "subjectUser": "Bob",
+   "ts": 1788302889000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 573,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "",
+   "ts": 1788301610000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 574,
+   "ipAddress": "",
+   "subjectUser": "Bob",
+   "ts": 1788301395000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4624,
+   "id": 575,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788300472000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 576,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "dan",
+   "ts": 1788300720000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 577,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "dan",
+   "ts": 1788301161000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 578,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "",
+   "ts": 1788301312000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 579,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788301740000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4624,
+   "id": 580,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788300527000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 581,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "dan",
+   "ts": 1788302108000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 582,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "cat",
+   "ts": 1788301012000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4625,
+   "id": 583,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "cat",
+   "ts": 1788300523000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 584,
+   "ipAddress": "",
+   "targetUser": "cat",
+   "ts": 1788302858000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4625,
+   "id": 585,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788300118000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 586,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "",
+   "ts": 1788300716000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 587,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "",
+   "ts": 1788302623000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4697,
+   "id": 588,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788302890000
+  },
+  {
+   "computer": "WS03",
+   "eventId": 4697,
+   "id": 589,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s2",
+   "subjectUser": "",
+   "ts": 1788301645000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 590,
+   "ipAddress": "192.0.2.2",
+   "targetUser": "Bob",
+   "ts": 1788301241000
+  },
+  {
+   "computer": "WS01",
+   "eventId": 4624,
+   "id": 591,
+   "ipAddress": "",
+   "targetUser": "bob",
+   "ts": 1788302535000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4625,
+   "id": 592,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788300404000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 1102,
+   "id": 593,
+   "ipAddress": "",
+   "subjectUser": "cat",
+   "ts": 1788302961000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 594,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "S2",
+   "subjectUser": "Bob",
+   "ts": 1788301842000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 595,
+   "ipAddress": "",
+   "serviceName": "s2",
+   "subjectUser": "amy",
+   "ts": 1788301247000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 1102,
+   "id": 596,
+   "ipAddress": "192.0.2.1",
+   "subjectUser": "amy",
+   "ts": 1788300753000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4625,
+   "id": 597,
+   "ipAddress": "",
+   "targetUser": "",
+   "ts": 1788300757000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4697,
+   "id": 598,
+   "ipAddress": "192.0.2.2",
+   "serviceName": "s1",
+   "subjectUser": "dan",
+   "ts": 1788300185000
+  },
+  {
+   "computer": "WS04",
+   "eventId": 4697,
+   "id": 599,
+   "ipAddress": "",
+   "serviceName": "s1",
+   "subjectUser": "Bob",
+   "ts": 1788302314000
+  },
+  {
+   "computer": "ws02",
+   "eventId": 4624,
+   "id": 600,
+   "ipAddress": "192.0.2.1",
+   "targetUser": "cat",
+   "ts": 1788301170000
+  }
+ ],
+ "rules": [
+  {
+   "entities": [
+    "computer",
+    "serviceName"
+   ],
+   "id": "sequence-ordered",
+   "sequence": {
+    "by": [
+     "computer"
+    ],
+    "steps": [
+     {
+      "name": "logon",
+      "where": {
+       "eventId": 4624
+      }
+     },
+     {
+      "name": "service",
+      "where": {
+       "eventId|in": [
+        4697,
+        4624
+       ]
+      }
+     },
+     {
+      "name": "log cleared",
+      "where": {
+       "eventId": 1102
+      }
+     }
+    ],
+    "within": "40s"
+   },
+   "severity": "high",
+   "source": "events",
+   "title": "sequence-ordered"
+  },
+  {
+   "id": "sequence-counted",
+   "sequence": {
+    "by": [
+     "computer"
+    ],
+    "steps": [
+     {
+      "count": 3,
+      "name": "failures",
+      "where": {
+       "eventId": 4625
+      },
+      "window": "1m"
+     },
+     {
+      "link": [
+       "ipAddress"
+      ],
+      "name": "logon",
+      "where": {
+       "eventId": 4624
+      },
+      "within": "1m"
+     },
+     {
+      "count": 2,
+      "distinct": "serviceName",
+      "name": "services",
+      "where": {
+       "eventId": 4697
+      }
+     }
+    ],
+    "within": "5m"
+   },
+   "severity": "high",
+   "source": "events",
+   "title": "sequence-counted"
+  },
+  {
+   "entities": [
+    "targetUser",
+    "subjectUser",
+    "ipAddress"
+   ],
+   "exclude": {
+    "targetUser": "dan"
+   },
+   "id": "sequence-linked",
+   "max_findings": 5,
+   "sequence": {
+    "steps": [
+     {
+      "name": "logon",
+      "where": {
+       "eventId": 4624
+      }
+     },
+     {
+      "exclude": {
+       "serviceName": "s1"
+      },
+      "link": [
+       "targetUser=subjectUser",
+       "computer"
+      ],
+      "name": "service",
+      "where": {
+       "eventId": 4697
+      }
+     }
+    ],
+    "within": "1m"
+   },
+   "severity": "high",
+   "source": "events",
+   "title": "sequence-linked"
+  },
+  {
+   "id": "sequence-renamed",
+   "sequence": {
+    "by": [
+     "targetUser",
+     "computer"
+    ],
+    "steps": [
+     {
+      "name": "logon",
+      "where": {
+       "eventId": 4624
+      }
+     },
+     {
+      "by": [
+       "subjectUser",
+       "computer"
+      ],
+      "name": "service",
+      "where": {
+       "eventId": 4697
+      }
+     }
+    ],
+    "within": "30s"
+   },
+   "severity": "high",
+   "source": "events",
+   "title": "sequence-renamed",
+   "where": {
+    "computer|in": [
+     "WS01",
+     "WS02"
+    ]
+   }
+  },
+  {
+   "id": "sequence-any-order",
+   "sequence": {
+    "by": [
+     "computer"
+    ],
+    "min_steps": 3,
+    "ordered": false,
+    "steps": [
+     {
+      "name": "log cleared",
+      "where": {
+       "eventId": 1102
+      }
+     },
+     {
+      "count": 2,
+      "name": "services",
+      "where": {
+       "eventId": 4697
+      }
+     },
+     {
+      "name": "failure",
+      "where": {
+       "eventId|in": [
+        4625,
+        1102
+       ]
+      }
+     },
+     {
+      "name": "logon",
+      "where": {
+       "eventId": 4624,
+       "targetUser": "amy"
+      }
+     }
+    ],
+    "within": "10s"
+   },
+   "severity": "high",
+   "source": "events",
+   "title": "sequence-any-order"
+  },
+  {
+   "id": "sequence-never",
+   "sequence": {
+    "by": [
+     "computer"
+    ],
+    "steps": [
+     {
+      "name": "a",
+      "where": {
+       "eventId": 1102
+      }
+     },
+     {
+      "name": "b",
+      "where": {
+       "eventId": 4720
+      }
+     }
+    ],
+    "within": "1s"
+   },
+   "severity": "high",
+   "source": "events",
+   "title": "sequence-never"
+  }
+ ]
+}

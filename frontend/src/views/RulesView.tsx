@@ -10,6 +10,7 @@ import { confirmAction } from '../components/confirm'
 import { RuleImport } from '../components/RuleImport'
 import { IconAi, IconEdit, IconPlus, IconTrash } from '../components/Icons'
 import type { RuleDiag } from '../rules/engine'
+import { stepsNeeded, stepsOf } from '../rules/sequence'
 import { fmtNum, fmtTs } from '../util/format'
 import { measuredOn, readMeasure, type MeasureReading, type MeasureVerdict } from '../data/ruleMeasures'
 import { caseLevel, lowestLevel, ruleNoise, ruleRaises, ruleTopSeverity, severityFloors, type DetectionLevel } from '../data/detectionLevel'
@@ -401,7 +402,9 @@ export function RulesView() {
                   <Badge sev={r.rule.severity}>{r.rule.severity}</Badge>
                 </td>
                 <td className="small">
-                  {r.rule.group_by?.length
+                  {r.rule.sequence
+                    ? `${r.rule.sequence.ordered === false ? `${stepsNeeded(r.rule)} of ${stepsOf(r.rule).length} steps` : `${stepsOf(r.rule).length} steps in order`} / ${r.rule.sequence.within}`
+                    : r.rule.group_by?.length
                     ? `group ${r.rule.group_by.join('+')}${r.rule.window ? ` / ${r.rule.window}` : ''}${r.rule.threshold ? ` ${r.rule.threshold}` : ''}`
                     : r.rule.time
                       ? 'temporal'
