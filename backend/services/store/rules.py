@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from services.store import sequences
 from services.store.casestore import CaseStore, QueryStopped, TimeLimit, q
 from services.store.sqlfilter import RE_VALUE_MAX, Ctx, FilterError, _setting, compile_cond, long_value_condition, resolve
 
@@ -163,6 +164,8 @@ def rule_problem(rule: dict[str, Any]) -> str | None:
     """Why neither engine would run a rule as written, or None. A key the engines would skip
     without a word is refused instead, so the author learns the rule does less than it says.
     Mirrors validateRule in frontend/src/rules/engine.ts."""
+    if sequences.is_sequence(rule):
+        return sequences.problem(rule, parse_duration)
     if not rule.get("group_by") and not parse_threshold(rule.get("threshold")):
         unused = [k for k in ("then", "window", "distinct", "any_in_group") if rule.get(k)]
         if unused:
@@ -193,6 +196,9 @@ def regex_fields(rule: dict[str, Any]) -> list[str]:
 
     for c in (rule.get("where"), rule.get("exclude"), rule.get("any_in_group")):
         walk(c)
+    for step in sequences.steps_of(rule):
+        walk(step.get("where"))
+        walk(step.get("exclude"))
     return out
 
 
@@ -206,7 +212,7 @@ def long_value_rows(store: CaseStore, rule: dict[str, Any], settings: dict[str, 
     source = rule_source(rule)
     ctx = Ctx(source=source, settings=settings, re_max=RE_VALUE_MAX)
     long = " OR ".join(long_value_condition(f, ctx) for f in fields)
-    ids = _rule_event_ids(rule.get("where")) if source == "events" else None
+    ids = _rule_event_ids(sequences.scope(rule)) if source == "events" else None
     pinned = f'"eventId" IN ({", ".join(str(int(i)) for i in ids)}) AND ' if ids else ""
     return int(store.cursor().execute(f"SELECT count(*) FROM {source} WHERE {pinned}({long})", ctx.params).fetchone()[0])
 
@@ -271,7 +277,6 @@ def run_rule(
         cut = long_value_rows(store, rule, settings)
         if cut:
             notes["longValues"] = cut
-    where = _where_sql(rule, settings, ctx, ts_field)
     base = {
         "ruleId": rule["id"],
         "title": rule.get("title") or rule["id"],
@@ -283,6 +288,10 @@ def run_rule(
     }
     if rule.get("confidence"):
         base["confidence"] = rule["confidence"]
+    if sequences.is_sequence(rule):
+        kept = finding_cap(rule)
+        return sequences.run(store, rule, settings, base, kept, MAX_REFS, parse_duration, lambda found, how: _note_cut(notes, kept, found, how))
+    where = _where_sql(rule, settings, ctx, ts_field)
     entity_fields = _default_entities(rule)
     group_by = list(rule.get("group_by") or [])
     threshold = parse_threshold(rule.get("threshold"))
@@ -652,6 +661,8 @@ def rule_not_applicable(rule: dict[str, Any], event_ids: set[int], channels: set
     """Why an event rule cannot match this store (pinned event ids / channels absent), or None when it can."""
     if rule.get("source") != "events":
         return None
+    if sequences.is_sequence(rule):
+        return sequences.not_applicable(rule, lambda cond: rule_not_applicable({"source": "events", "where": cond}, event_ids, channels))
     ids = _rule_event_ids(rule.get("where"))
     if ids and not any(i in event_ids for i in ids):
         shown = ", ".join(str(i) for i in ids[:6]) + ("…" if len(ids) > 6 else "")
@@ -702,6 +713,8 @@ def diagnose_zero(store: CaseStore, rule: dict[str, Any], settings: dict[str, An
     req = rule.get("require_setting")
     if req and _setting_empty(settings, req):
         return {**base, "reason": "missing_setting", "detail": f'setting "{req}" is empty'}
+    if sequences.is_sequence(rule):
+        return sequences.diagnose(store, rule, settings)
     missing = _empty_positive_settings(rule.get("where"), settings)
     cur = store.cursor()
     ctx = Ctx(source=source, settings=settings, re_max=RE_VALUE_MAX)
