@@ -24,6 +24,13 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   case bundles. Each turn is read a second time before it leaves, and is not sent if a name
   cannot be replaced. The same translation is offered by hand for a text taken to an assistant
   REMN does not connect to. See docs/ai.md, "Pseudonyms".
+- One intrusion reads as one story. Stories now also join by what the intruder left in both (an
+  outside address or domain, a file, a service, a task, the web server's worker process) and by a
+  host seen in their hands twice within a week; the page and the report show an incident's stories
+  as one, "not part of it" takes one back out, and several stories ticked in the list merge at once.
+- A person's first name or surname typed in lower case, or without its accents, is replaced by its
+  pseudonym before a text goes to a model or into an anonymized bundle; it used to pass in clear. A
+  name that is also an ordinary word (`will`, `mark`) is left alone in lower case, and shown.
 - Pseudonyms keep what names share, in the gateway and in anonymized case bundles: a name is
   replaced part by part and a part's tail is the same wherever it appears, so one person's
   account, mailbox and display name (`jdupont`, `jean.dupont@…`, `Dupont, Jean`, `adm_jdupont`),

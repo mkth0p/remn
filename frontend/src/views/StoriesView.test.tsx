@@ -491,7 +491,7 @@ describe('notes on stories', () => {
 
 describe('stories of one intrusion', () => {
   it(
-    "lists an incident's stories together and shows, on a story, the stories it links to and why",
+    'reads an incident as one story that says why, and lets the analyst take a part out and put it back',
     async () => {
       const three = snapshot()
       const daniel = three.stories[0]
@@ -530,21 +530,51 @@ describe('stories of one intrusion', () => {
       ]
       await db.kv.put({ key: 'stories-1', value: await current(three) })
       render(<StoriesView />)
-      const group = await screen.findByRole('group', { name: 'Incident daniel.roy@northstar.example and FS-001' }, WAIT)
-      expect(
-        within(group)
-          .getAllByRole('button')
-          .map((b) => b.getAttribute('aria-label')),
-      ).toEqual(['Story daniel.roy@northstar.example', 'Story FS-001'])
-      expect(within(group).getByText(/one intrusion · 2 stories/)).toBeTruthy()
-      // the story outside it keeps its own row
-      expect(screen.getByRole('button', { name: 'Story carla.morel@northstar.example' }).closest('[role="group"]')).toBeNull()
-      // the open story names the one it links to, how surely and why; a click opens it, which says what it stands on
-      fireEvent.click(screen.getByRole('button', { name: 'Story daniel.roy@northstar.example' }))
-      const linked = await screen.findByRole('list', { name: 'Linked stories' }, WAIT)
-      expect(within(linked).getByText(/hop, medium: northstar\\daniel.roy reached fs-001 30 min before its first flag there/)).toBeTruthy()
-      fireEvent.click(within(linked).getByText('FS-001'))
+      // one row for the incident, about both, and the story outside it on its own
+      const one = await screen.findByRole('button', { name: 'Story daniel.roy@northstar.example, FS-001' }, WAIT)
+      expect(within(one).getByText('one incident, 2 stories')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Story FS-001' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Story carla.morel@northstar.example' })).toBeTruthy()
+      // the open story says what it is read from and why
+      fireEvent.click(one)
+      const parts = await screen.findByRole('list', { name: 'Stories read as one' }, WAIT)
+      expect(within(parts).getByText(/medium link: northstar\\daniel.roy reached fs-001 30 min before its first flag there/)).toBeTruthy()
+      // one that is not part of it is taken out, with a reason, and opens on its own
+      fireEvent.click(within(parts).getByRole('button', { name: /take the story of FS-001/ }))
+      expect((screen.getByRole('button', { name: 'Keep it apart' }) as HTMLButtonElement).disabled).toBe(true)
+      fireEvent.change(screen.getByLabelText('Reason to keep it apart'), { target: { value: 'a planned update' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Keep it apart' }))
+      expect(await screen.findByRole('button', { name: 'Story FS-001' }, WAIT)).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Story daniel.roy@northstar.example' })).toBeTruthy()
       expect(await screen.findByText(/Stands on a link to a person’s story/, {}, WAIT)).toBeTruthy()
+      // and the Decisions tab puts it back
+      fireEvent.click(within(document.querySelector('.tabs') as HTMLElement).getByText(/^Decisions/))
+      fireEvent.click(await screen.findByRole('button', { name: 'put back in its incident' }, WAIT))
+      expect(await screen.findByRole('button', { name: 'Story daniel.roy@northstar.example, FS-001' }, WAIT)).toBeTruthy()
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'merges several stories picked in the list at once',
+    async () => {
+      const two = snapshot()
+      two.stories.push({
+        ...two.stories[0],
+        id: 'story-2',
+        title: 'carla.morel@northstar.example',
+        score: 10,
+        subject: { kind: 'person', id: 'id:carla', label: 'carla.morel@northstar.example', org: null },
+      })
+      await db.kv.put({ key: 'stories-1', value: await current(two) })
+      render(<StoriesView />)
+      fireEvent.click(await screen.findByRole('button', { name: 'merge' }, WAIT))
+      for (const box of screen.getAllByRole('checkbox', { name: /to merge$/ })) fireEvent.click(box)
+      expect(screen.getByText(/2 picked: they will read as one story, under daniel.roy@northstar.example/)).toBeTruthy()
+      fireEvent.change(screen.getByLabelText('Reason for merging the picked stories'), { target: { value: 'one actor' } })
+      fireEvent.click(screen.getByRole('button', { name: /^Merge (into one|across organisations)$/ }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Story carla.morel@northstar.example' })).toBeNull(), WAIT)
+      expect(within(screen.getByRole('button', { name: 'Story daniel.roy@northstar.example' })).getByText('+1 merged')).toBeTruthy()
     },
     TEST_TIMEOUT,
   )

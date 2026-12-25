@@ -12,6 +12,7 @@ import { getSource, type DataSource } from '../data/source'
 import type { Filter } from '../rules/filter'
 import type { Bucket } from '../data/queries'
 import { loadChains } from '../data/chains'
+import { applyStoryDecisions, loadStoryDecisions } from '../data/storyDecisions'
 import { loadStories, PHASE_LABEL, refRow, storyGaps, type Story } from '../data/stories'
 import { chainMembership } from '../rules/incidents'
 import { normaliseDecision, type Decision } from '../data/aiReview'
@@ -776,10 +777,14 @@ async function getChain(caseId: number, args: Record<string, unknown>) {
 /** One story (data/stories.ts), or the list of them to choose from: its phases, its steps with why each is in it, and where it stops. */
 async function getStory(caseId: number, args: Record<string, unknown>) {
   const res = await loadStories(caseId)
-  const stories = res?.stories ?? []
+  // as the page shows them: the stories of one incident as one, the analyst's decisions applied
+  const decided = applyStoryDecisions(res, await loadStoryDecisions(caseId))
+  const stories = decided.views.map((v) => v.story)
   const wantId = str(args.story_id)
   const wantUser = str(args.user).toLowerCase()
-  const s = stories.find((x) => x.id === wantId) ?? (wantUser ? stories.find((x) => x.title.toLowerCase().includes(wantUser) || x.hosts.includes(wantUser)) : undefined)
+  const s =
+    decided.byId.get(wantId)?.story ??
+    (wantUser ? decided.views.find((v) => [v.story, ...v.merged.map((m) => m.story)].some((x) => x.title.toLowerCase().includes(wantUser) || x.hosts.includes(wantUser)))?.story : undefined)
   const brief = (x: Story) => ({
     id: x.id,
     about: x.title,
@@ -818,7 +823,10 @@ async function getStory(caseId: number, args: Record<string, unknown>) {
     stepsTotal: s.steps.length,
     hops: s.lineage.hops.slice(0, 20).map((h) => `${h.kind} ${h.from.host ?? h.from.ip ?? '?'} -> ${h.to}${h.account ? ` as ${h.account}` : ''} at ${iso(h.ts)} (${h.confidence}: ${h.basis})`),
     whereItStops: storyGaps(s, res?.stats),
-    campaigns: (res?.campaigns ?? []).filter((c) => c.stories.includes(s.id)).map((c) => ({ label: c.label, stories: c.stories.length, otherAccounts: c.targets.length })),
+    readAsOneWith: decided.byId.get(s.id)?.merged.map((m) => `${m.story.title} from ${iso(m.story.start)}: ${m.merge?.reason ?? m.joined?.basis ?? ''}`),
+    campaigns: (res?.campaigns ?? [])
+      .filter((c) => c.stories.includes(s.id) || s.campaigns.includes(c.id))
+      .map((c) => ({ label: c.label, stories: c.stories.length, otherAccounts: c.targets.length })),
   }
 }
 

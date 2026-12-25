@@ -833,6 +833,7 @@ export function storyDecisionTexts(dec: ReportStory['decisions'], t: ReportText 
   return [
     dec.call ? w.decided(t.storyVerdict[dec.call.verdict] ?? dec.call.verdict, dec.call.reason ?? '') : '',
     ...dec.merged.map((m) => w.merged(m.title, m.orgs, m.reason)),
+    ...(dec.joined ?? []).map((j) => w.joined(j.title, t.ts(j.start), j.basis)),
     dec.split ? w.split(dec.part === 'second', dec.split.title, t.ts(dec.split.ts), dec.split.reason) : '',
     ...dec.out.map((o) => w.out(o.title, o.count, o.reason)),
     ...dec.disputed.map((x) => w.disputed(x.title, t.ts(x.ts), x.reason ?? '')),
