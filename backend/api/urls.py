@@ -1,6 +1,6 @@
 from django.urls import path
 
-from api.views import access, ai, chains, enrich, health, ingest, meta, relationships, reputation, rules, store, stories, upload
+from api.views import access, ai, chains, enrich, health, ingest, meta, relationships, reputation, rules, store, stories, upload, webserver
 
 urlpatterns = [
     path("health", health.health),
@@ -21,6 +21,8 @@ urlpatterns = [
     path("chains/build", chains.build),
     # stories: each person's and host's incident, read as ATT&CK phases
     path("stories/build", stories.build),
+    # what a web server's process did on the host, tied to the requests of its log
+    path("webserver/build", webserver.build),
     path("relationships/build", relationships.relationships),
     # enrichment passes (sender baseline, campaigns)
     path("enrich/mails", enrich.mails),
