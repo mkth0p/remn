@@ -174,7 +174,11 @@
 .ivg-link:hover {
   text-decoration-color: currentcolor;
 }
+.ivg-check .btn.ghost {
+  margin-left: 4px;
+}
 .ivg-refs {
+  gap: 8px;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -217,7 +221,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .ivg-list {
-    max-height: 220px;
+    max-height: 250px;
   }
 }
 @container inv-panel (max-width: 460px) {
