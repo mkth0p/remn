@@ -585,11 +585,11 @@ export default function App() {
         <span className="title">{NAV.find((n) => n.id === view)?.label ?? ''}</span>
         <span className="spacer" />
         <ThemeToggle />
-        <div className="row" style={{ width: 420 }}>
+        <div className="row" style={{ flex: '0 1 420px', minWidth: 0 }}>
           <IconPivot style={{ color: 'var(--fg-3)' }} />
           <input
             className="input mono"
-            style={{ flex: 1 }}
+            style={{ flex: 1, minWidth: 0 }}
             placeholder="pivot: IP, user, domain, hash, subject… (Enter)"
             value={global}
             onChange={(e) => setGlobal(e.target.value)}
