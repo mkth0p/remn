@@ -14,11 +14,12 @@ from .model import AGAINST, CONTRADICTS, FOR, OPEN, Matter, Question, Rival, sta
 from .signs import RARE, WEB_WORKERS, downloaded, hostile, ordinary, said, text_of, typed
 
 GAP = 15 * MINUTE
+SITTING = 30 * MINUTE
 INTRUDER, STAFF, SOFTWARE = "intruder", "staff", "software"
 # different acts in different tactics, close together: two are more than software does by itself, and
 # three more than one job of an administrator's
 SOFTWARE_LIMIT, STAFF_LIMIT = 2, 3
-_MAIL_FILES = re.compile(r"content\.outlook|\\inetcache\\.*outlook|\\outlook temp|\\olk\\attachments", re.I)
+_MAIL_FILES = re.compile(r"content\.outlook|\\inetcache\\.{0,200}outlook|\\outlook temp|\\olk\\attachments", re.I)
 _ARCHIVE = re.compile(r"\\(?:7z[^\\]*|rar\$[^\\]*|temp\d*_[^\\]+\.zip)\\", re.I)
 _BROWSERS = {"chrome.exe", "firefox.exe", "msedge.exe", "iexplore.exe", "opera.exe", "brave.exe"}
 _REMOTE_PARENTS = {"wmiprvse.exe": "WMI", "wsmprovhost.exe": "PowerShell remoting", "psexesvc.exe": "PsExec", "winrshost.exe": "WinRM"}
@@ -48,6 +49,22 @@ def _quiet(ev: Evidence, rule: Any) -> bool:
     m = ev.measures.get(str(rule)) or {}
     clean = m.get("clean") or {}
     return bool(m.get("hits")) and not m.get("changed") and num(clean.get("scope")) > 0 and not num(clean.get("findings"))
+
+
+def _together(seen: list[tuple[int, int, str, str]]) -> list[tuple[int, int, str, str]]:
+    """The acts of the half hour that holds the most tactics: over a long day, unrelated ones add up."""
+    best: list[tuple[int, int, str, str]] = []
+    most, a = 0, 0
+    count: dict[str, int] = defaultdict(int)
+    for b, x in enumerate(seen):
+        count[x[2]] += 1
+        while x[0] - seen[a][0] > SITTING:
+            count[seen[a][2]] -= 1
+            a += 1
+        n = sum(v > 0 for v in count.values())
+        if n > most:
+            most, best = n, seen[a : b + 1]
+    return best
 
 
 def who(ev: Evidence, host: str, refs: list[int]) -> Matter:
@@ -89,19 +106,23 @@ def who(ev: Evidence, host: str, refs: list[int]) -> Matter:
         software.check(CONTRADICTS, f"No installed software does this: {why}.", rr)
 
     # 2. acts of an attack that a colleague could do one at a time
-    acts: dict[str, dict[str, list[int]]] = defaultdict(dict)
+    seen: list[tuple[int, int, str, str]] = []
     for r in refs:
         for f in ev.by_ref[r]:
             phase, _ = finding_phase(f)
             if phase and SEVERITY.get(str(f.get("severity")), 0) >= 3 and _quiet(ev, f.get("ruleId")):
-                acts[phase].setdefault(str(f.get("title")), []).append(r)
+                seen.append((ev.ts(ev.rows[r]), r, phase, str(f.get("title"))))
+    acts: dict[str, dict[str, list[int]]] = defaultdict(dict)
+    for _, r, phase, title in _together(seen):
+        acts[phase].setdefault(title, []).append(r)
     kinds = [(p, t, rr) for p, ts in acts.items() for t, rr in list(ts.items())[:1]]
     cited = {r for _, _, rr in kinds for r in rr[:1]}
     n = min(len(kinds), len(cited))
     if not signs and n >= SOFTWARE_LIMIT:
         listed = "; ".join(f"{PHASE_LABEL[p].lower()} ({t})" for p, t, _ in kinds[:5])
-        where = f"within {_span(end - start)} on {name}"
         rr = [rr[0] for _, _, rr in kinds]
+        times = [ev.ts(ev.rows[r]) for r in rr]
+        where = f"within {_span(max(times) - min(times))} on {name}"
         intruder.check(FOR, f"The steps of an attack follow one another {where}: {listed}.", rr)
         software.check(CONTRADICTS, f"No installed software does all of this {where}: {listed}.", rr)
         if n >= STAFF_LIMIT:
@@ -342,14 +363,14 @@ def started(ev: Evidence, matter: Matter) -> Matter:
         found = _mail_with(ev, images, chain, t)
         if mailed:
             mail.check(FOR, f"The first sign on {name} was opened from Outlook.", crefs)
-            opened.check(CONTRADICTS, f"The file came by mail: it was opened from Outlook on {name}.", crefs)
+            text = f"The file came by mail: it was opened from Outlook on {name}."
+            opened.check(CONTRADICTS, text, crefs)
+            _not_remote(outside, inside, text, crefs)
         elif found:
             text = f"The file that started it on {name} has the name of an attachment received by mail before: {found}."
             mail.check(FOR, text, crefs)
             opened.check(CONTRADICTS, text, crefs)
-            for r in (outside, inside):
-                r.checks = [c for c in r.checks if c["result"] != OPEN]
-                r.check(CONTRADICTS, text, crefs)
+            _not_remote(outside, inside, text, crefs)
         elif browser:
             opened.check(FOR, text, crefs)
             mail.check(AGAINST, f"It came through {browser}: a link in a mail would look the same.", crefs)
@@ -374,6 +395,13 @@ def started(ev: Evidence, matter: Matter) -> Matter:
         for r in m.rivals:
             r.check(OPEN, f"{said_}.", m.refs, question=q.id)
     return m
+
+
+def _not_remote(outside: Rival, inside: Rival, text: str, refs: list[int]) -> None:
+    """What came by mail did not come through a logon, wherever its reader sat."""
+    for r in (outside, inside):
+        r.checks = [c for c in r.checks if c["result"] != OPEN]
+        r.check(CONTRADICTS, text, refs)
 
 
 def _way_in(ev: Evidence, ref: int, chain: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:

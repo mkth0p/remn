@@ -28,9 +28,9 @@ _TOOLS = re.compile(
     r"tokenvator|sharpup\b|internalmonologue|dumpcreds|zerologon|petitpotam|spoolsample|adfspoof|adfsdump|aadinternals",
     re.I,
 )
-_LSASS_DUMP = re.compile(r"comsvcs(?:\.dll)?\s*,?\s*['\"]?\s*(?:minidump|#\+?24|#\+?0*24)|rdrleakdiag.{0,60}/fullmemdmp|sqldumper.{0,40}0x01100", re.I)
+_LSASS_DUMP = re.compile(r"comsvcs(?:\.dll)?\s{0,8},?\s{0,8}['\"]?\s{0,8}(?:minidump|#\+?0{0,8}24)|rdrleakdiag.{0,60}/fullmemdmp|sqldumper.{0,40}0x01100", re.I)
 # the same dump by a tool vendors' support does ask for
-_LSASS_COPY = re.compile(r"procdump\S*\s.{0,80}lsass|lsass[^\\/\s\"']{0,20}\.(?:dmp|mdmp|zip)", re.I)
+_LSASS_COPY = re.compile(r"procdump\S{0,20}\s.{0,80}lsass|lsass[^\\/\s\"']{0,20}\.(?:dmp|mdmp|zip)", re.I)
 _SECRETS = re.compile(
     r"\breg(?:\.exe)?\"?\s+save\s+\"?(?:hklm|hkey_local_machine)\\(?:sam|security)\b|ntdsutil.{0,80}\b(?:ifm|ac(?:tivate)? i)|copy.{0,60}harddiskvolumeshadowcopy.{0,60}(?:ntds\.dit|\\sam|\\security)|esentutl.{0,60}ntds\.dit",
     re.I,
@@ -40,7 +40,7 @@ _REMOTE_CODE = re.compile(
     r"/i:\s*https?:|regsvr32.{0,120}scrobj|javascript:.{0,20}\\?\.\.\\?mshtml|msxsl.{0,60}https?:|wmic.{0,60}/format:\s*\"?https?:|installutil.{0,80}/logfile=\s*/logtoconsole=false",
     re.I,
 )
-_TUNNEL = re.compile(r"\s-R\s+\S*:\S*:(?:3389|445|22|5985)\b", re.I)
+_TUNNEL = re.compile(r"\s-R\s{1,8}(?:[^\s:]{0,255}:){2,3}(?:3389|445|22|5985)\b", re.I)
 _RECOVERY = re.compile(
     r"vssadmin.{0,20}delete\s+shadows|wmic.{0,20}shadowcopy.{0,40}delete|win32_shadowcopy.{0,80}(?:delete|remove)|bcdedit.{0,60}recoveryenabled\s+\"?no|"
     r"wbadmin.{0,20}delete\s+(?:catalog|systemstatebackup)",
@@ -54,8 +54,8 @@ _SERVICE_SHELL = re.compile(
 _CMD_OUTPUT = re.compile(r"cmd(?:\.exe)?\s+/q\s+/c\s+.{0,400}\\\\127\.0\.0\.1\\(?:admin|c)\$", re.I)
 _MEMORY_CODE = re.compile(
     r"virtualalloc|createthread|getdelegateforfunctionpointer|\[system\.reflection\.assembly\]::load\(|reflection\.assembly\]::load\(\s*\[(?:system\.)?convert|memset\(|"
-    r"net\.sockets\.tcpclient.{0,600}(?:iex|invoke-expression|getstream)|io\.compression\.gzipstream.{0,300}frombase64string|"
-    r"frombase64string.{0,2000}io\.compression\.(?:gzip|deflate)stream|system\.management\.automation\.amsiutils|amsiinitfailed|amsiscanbuffer",
+    r"net\.sockets\.tcpclient.{0,200}(?:iex|invoke-expression|getstream)|io\.compression\.gzipstream.{0,300}frombase64string|"
+    r"frombase64string.{0,500}io\.compression\.(?:gzip|deflate)stream|system\.management\.automation\.amsiutils|amsiinitfailed|amsiscanbuffer",
     re.I | re.S,
 )
 _ENCODED = re.compile(r"(?:^|\s)[-/]e(?:c|n|nc|nco|ncod|ncode|ncoded|ncodedc\w*)?\s+[\"']?([A-Za-z0-9+/]{40,}={0,2})", re.I)
@@ -82,6 +82,7 @@ _WINDOWS_ONLY = {
     "dllhost.exe", "rundll32.exe", "regsvr32.exe", "conhost.exe", "wmiprvse.exe", "runtimebroker.exe", "lsm.exe", "explorer.exe", "userinit.exe", "dwm.exe",
     "sihost.exe", "ctfmon.exe", "searchindexer.exe", "werfault.exe", "wuauclt.exe",
 }  # fmt: skip
+_DISGUISED = re.compile(r"(?<![^\\/\s\"'])([^\\/\s\"']{1,200}\.(?:pdf|docx?|xlsx?|pptx?|rtf|txt|jpe?g|png)\s{0,64}\.(?:exe|scr|com|pif))\b", re.I)
 _USER_WRITABLE = re.compile(
     r"\\users\\(?:public\\|[^\\]+\\(?:appdata|downloads|desktop|documents|music|pictures|videos)\\)|\\programdata\\[^\\\s\"]+\.\w+(?=[\"\s]|$)|\\windows\\temp\\|\\temp\\|\\perflogs\\|\\\$recycle\.bin\\",
     re.I,
@@ -202,8 +203,11 @@ def hostile(ev: Evidence, row: dict[str, Any]) -> list[tuple[str, str]]:
         sign("memory-code", f"a script loads code into memory or turns off the scan of scripts: {what}")
     elif any(_CRADLE.search(t) and _RUNS_TEXT.search(t) for t in [decoded(m.group(1)) for m in _ENCODED.finditer(text)]):
         sign("hidden-download", f"an encoded command downloads a script and runs it: {what}")
-    if sysmon and eid in (12, 13, 14) and _UAC.search(str(row.get("targetObject") or "")):
+    # Windows' own app service writes the same key when it registers its apps
+    if sysmon and eid in (12, 13, 14) and _UAC.search(str(row.get("targetObject") or "")) and base(row.get("image")) != "svchost.exe":
         sign("elevation", f"a registry key was set that makes Windows start a program with full rights without asking: {what}")
+    if m := _DISGUISED.search(text):
+        sign("disguise", f"a program carries the name of a document, {m.group(1)}: {what}")
     if _ACCESSIBILITY.search(text) or _SWAP.search(text):
         sign("logon-screen", f"a program of the logon screen was replaced, which opens a shell without a password: {what}")
     if eid == 4662 and _REPLICATION.search(str(d.get("Properties") or row.get("properties") or "")):
@@ -241,7 +245,8 @@ def hostile(ev: Evidence, row: dict[str, Any]) -> list[tuple[str, str]]:
         )
         if granted & 0x10 and ("unknown(" in trace.lower() or base(source) in _SHELLS):
             sign(
-                "password-memory",
+                # Process Explorer reads every program an administrator looks at, from code its driver placed
+                "password-dump" if base(source) in ("procexp.exe", "procexp64.exe", "procexp64a.exe") else "password-memory",
                 f"{base(source)} read the memory that holds the passwords of logged-on accounts{' from code that is in no file' if 'unknown(' in trace.lower() else ''}",
             )
     return out
@@ -295,7 +300,15 @@ def ordinary(ev: Evidence, row: dict[str, Any]) -> str | None:
         if d_app and _INSTALLED.match(by):
             return f"{base(by)}, installed on the machine"
     # conhost.exe opens a console for whatever program asked for one: it says nothing of who did
-    if sysmon and eid in (8, 10) and images and _INSTALLED.match(images[0]) and names[0] not in _SHELLS and names[0] not in _OFFICE and names[0] != "conhost.exe":
+    if (
+        sysmon
+        and eid in (8, 10)
+        and images
+        and _INSTALLED.match(images[0])
+        and names[0] not in _SHELLS
+        and names[0] not in _OFFICE
+        and names[0] != "conhost.exe"
+    ):
         if "unknown(" not in str(row.get("callTrace") or data_of(row).get("CallTrace") or "").lower():
             return f"{names[0]}, installed on the machine"
     return None
