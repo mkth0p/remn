@@ -1,6 +1,6 @@
 from django.urls import path
 
-from api.views import access, ai, chains, enrich, health, images, ingest, meta, relationships, reputation, rules, sessions, store, stories, upload, webserver
+from api.views import access, ai, attackrules, chains, enrich, health, images, ingest, meta, relationships, reputation, rules, sessions, store, stories, upload, webserver
 
 urlpatterns = [
     path("health", health.health),
@@ -25,6 +25,9 @@ urlpatterns = [
     path("webserver/build", webserver.build),
     # Microsoft 365 sessions: those someone else used, followed through the logs
     path("sessions/build", sessions.build),
+    # rules proposed from a confirmed attack, and the tests of one the analyst changed
+    path("attack-rules/build", attackrules.build),
+    path("attack-rules/test", attackrules.test),
     path("relationships/build", relationships.relationships),
     # enrichment passes (sender baseline, campaigns)
     path("enrich/mails", enrich.mails),
