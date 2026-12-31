@@ -107,6 +107,24 @@ def test_every_sentence_rests_on_a_record_a_log_or_an_open_question():
                 assert re.search(r"[.?]$", c["text"]), c["text"]
 
 
+@pytest.mark.parametrize("sent", [-3, 3])
+def test_a_file_a_browser_saved_is_traced_to_the_mail_that_carried_it(sent):
+    """The first sign is the file being written: its own name is looked for in the mails, and only in those sent before."""
+    h = rival_cases.Host(random.Random(1), "WS7.corp.example")
+    h.day()
+    edge = "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
+    h.sysmon(0, 11, Image=edge, TargetFilename="C:\\Users\\emma\\Downloads\\Parcel_22.pdf.exe", User=h.user)
+    for n, r in enumerate(h.rows, 1):
+        r.update(id=n, caseId=1, evidenceId=1)
+    mails = [{"id": 1, "date": h.at(sent), "fromAddr": "parcels@delivery.example", "attachments": [{"name": "Parcel_22.pdf.exe"}]}]
+    out = I.investigate(h.rows, mails, measure.rules_of(h.rows), {}, measures=measure.measured())
+    (start,) = [m for m in out["matters"] if m["kind"] == "start"]
+    said = {r["id"]: " ".join(c["text"] for c in r["checks"]) for r in start["rivals"]}
+    carried = "Parcel_22.pdf.exe, from parcels@delivery.example" in said["mail"]
+    assert carried is (sent < 0)
+    assert ("No mail in the case carries" in said["mail"]) is (sent > 0)
+
+
 def test_an_answer_from_the_analyst_settles_what_the_logs_cannot():
     case, findings = one_case("admin_looks")
 
