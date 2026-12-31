@@ -25,6 +25,11 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   show; a cited record opens beside the part that cites it. Each part keeps its work per story, finds
   it again when the stories are rebuilt, and the case bundle carries it
   ([Investigation area](docs/investigation.md)).
+- The Investigation area states the rival explanations of a story's records (an intruder, a colleague,
+  software; how it started; what failed logons were; who used a session), tests each against the
+  records, and keeps the one left. Each sentence opens the record it rests on. When the evidence cannot
+  say, it says so, and lists the logs or the person that would settle it
+  ([Rival explanations](docs/investigator.md)).
 - A window narrower than the top bar no longer cuts the pages off on the right.
 - A new Web server page ties what a web server's process did on its host (programs started, files
   written, connections) to the requests in progress at that moment, says what each tie rests on and

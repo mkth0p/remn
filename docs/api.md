@@ -261,6 +261,14 @@ of its log: `{"storeKey", "findings"}` for a server case, whose rows the server 
 `{"events", "stats", "findings"}` for rows and counts the page gathered. Response: `actions`,
 `files`, `pages`, `hosts`, `limits` and `stats`. See [Web servers](webservers.md).
 
+**`POST /api/investigation/investigate`.** The rival explanations of a case's records, or of one
+story's: `{"storeKey", "settings", "findings"}` for a server case, or `{"events", "mails",
+"sessionEvents", "coverage", "findings", "settings"}` for what the page posts; with either, `scope` (the
+ids of the story's events) and `answers` (what the analyst answered, by question id, and the checks set
+aside, by check id: `{"value": "yes"|"no"|"aside", "note"}`). Response: `matters` (each with its `rivals`,
+their `checks` and the `survivor`, null when it is not settled), `questions` and `stats`. Nothing is
+kept. See [Rival explanations](investigator.md).
+
 **`POST /api/sessions/build`.** The Microsoft 365 sessions of a case, those someone other than the
 account's owner used first: `{"storeKey", "settings"}` for a server case, or `{"events",
 "settings"}` for rows the page posts. Response: `sessions` (each with its `places`, its `steps`

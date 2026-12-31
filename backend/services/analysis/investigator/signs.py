@@ -83,7 +83,7 @@ _WINDOWS_ONLY = {
     "sihost.exe", "ctfmon.exe", "searchindexer.exe", "werfault.exe", "wuauclt.exe",
 }  # fmt: skip
 _USER_WRITABLE = re.compile(
-    r"\\users\\(?:public\\|[^\\]+\\(?:appdata|downloads|desktop|documents|music|pictures|videos)\\)|\\programdata\\[^\\]+\.\w+$|\\windows\\temp\\|\\temp\\|\\perflogs\\|\\\$recycle\.bin\\",
+    r"\\users\\(?:public\\|[^\\]+\\(?:appdata|downloads|desktop|documents|music|pictures|videos)\\)|\\programdata\\[^\\\s\"]+\.\w+(?=[\"\s]|$)|\\windows\\temp\\|\\temp\\|\\perflogs\\|\\\$recycle\.bin\\",
     re.I,
 )
 _WINDOWS = re.compile(r"^(?:[a-z]:|\\systemroot|\\\?\?\\[a-z]:|\\device\\harddiskvolume\d+)\\windows\\(?!temp\\|tasks\\|tracing\\)", re.I)
@@ -272,7 +272,10 @@ def ordinary(ev: Evidence, row: dict[str, Any]) -> str | None:
     names = [base(i) for i in images]
     subject = str(row.get("subjectUser") or "")
     machine = str(row.get("computer") or "").split(".", 1)[0].lower()
+    loaded = str(row.get("imageLoaded") or data_of(row).get("ImageLoaded") or "") if sysmon and eid == 7 else ""
     for i, (path, name) in enumerate(zip(images, names, strict=True)):
+        if loaded and not _INSTALLED.match(loaded):
+            break  # the library it was made to load is what would have to be explained
         what = _SERVICING.get(name)
         if not what or not _INSTALLED.match(path):
             continue
@@ -291,7 +294,8 @@ def ordinary(ev: Evidence, row: dict[str, Any]) -> str | None:
         by = str(d_app := data_of(row).get("ModifyingApplication") or row.get("image") or "")
         if d_app and _INSTALLED.match(by):
             return f"{base(by)}, installed on the machine"
-    if sysmon and eid in (8, 10) and images and _INSTALLED.match(images[0]) and names[0] not in _SHELLS and names[0] not in _OFFICE:
+    # conhost.exe opens a console for whatever program asked for one: it says nothing of who did
+    if sysmon and eid in (8, 10) and images and _INSTALLED.match(images[0]) and names[0] not in _SHELLS and names[0] not in _OFFICE and names[0] != "conhost.exe":
         if "unknown(" not in str(row.get("callTrace") or data_of(row).get("CallTrace") or "").lower():
             return f"{names[0]}, installed on the machine"
     return None
