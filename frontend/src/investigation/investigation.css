@@ -204,6 +204,7 @@
   cursor: pointer;
   text-align: left;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 .inv-step:hover {
   text-decoration: underline;
