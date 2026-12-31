@@ -101,4 +101,29 @@ describe('Missing evidence', () => {
     render(<Panel {...props({ handoff: { from: 'investigator', text, hosts: ['WS01'], sources: ['sysmon'], period: { from: T0, to: T0 + H } } })} />)
     expect(await screen.findAllByText(text)).toHaveLength(2)
   })
+
+  it("says a question of the investigator's once, and that it can be collected when the log held was not recording it", async () => {
+    // the Unified Audit Log of that time is in the case, without the operation that would answer
+    await db.events.bulkAdd(rows('', { channel: 'M365 UAL', category: 'M365 Entra', eventId: null as never, action: 'Update user.', user: 'ana@corp.example' }))
+    const ask = 'Did these accounts log on from 203.0.113.67 in the days before?'
+    const question = {
+      id: 'q1',
+      matter: 'm1',
+      ask,
+      separates: [],
+      aspect: null,
+      sources: ['ual-entra'],
+      scope: 'tenant',
+      host: null,
+      account: null,
+      from: T0,
+      to: T0 + H,
+      reason: 'not-recorded',
+      cites: [],
+    }
+    await db.kv.put({ key: 'investigation-investigator-1', value: { version: 1, entries: [{ value: { questions: [{ ...question, look: { operations: ['UserLoggedIn'] } }] } }] } })
+    render(<Panel {...props({ handoff: { from: 'investigator', text: ask, sources: ['ual-entra'], period: { from: T0, to: T0 + H } } })} />)
+    expect(await screen.findAllByText(ask)).toHaveLength(2)
+    expect(screen.queryByText(/The case holds these records for that time already/)).toBeNull()
+  })
 })

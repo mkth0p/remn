@@ -52,9 +52,14 @@ interface Read {
   findings: Finding[]
 }
 
-/** What another part asks, as one more open question for each host it names (or the story's). */
-function asked(h: Handoff | null, hosts: string[]): OpenQuestion[] {
+/**
+ * What another part asks: the open question itself when the investigator kept it, which says more than
+ * the handoff does, else one more question for each host it names (or the story's).
+ */
+function asked(h: Handoff | null, hosts: string[], kept: OpenQuestion[]): OpenQuestion[] {
   if (!h?.sources?.length) return []
+  const same = kept.filter((q) => q.ask === h.text && q.from === (h.period?.from ?? null) && q.to === (h.period?.to ?? null))
+  if (same.length) return same
   const of = (scope: 'host' | 'tenant') => h.sources!.filter((s) => SOURCE.get(s)?.scope === scope)
   const base = { ask: h.text, from: h.period?.from ?? null, to: h.period?.to ?? null }
   const local = of('host')
@@ -103,7 +108,9 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
   }, [reload, imported, rulesVersion])
 
   const storyHosts = useMemo(() => story?.story.hosts ?? [], [story])
-  const plan = useMemo(() => read && planRequests(read.map, read.answers, [...asked(handoff, storyHosts), ...(read.questions ?? [])]), [read, handoff, storyHosts])
+  const wanted = useMemo(() => asked(handoff, storyHosts, read?.questions ?? []), [read, handoff, storyHosts])
+  // the same question twice is one: an item lists each question once, by its id
+  const plan = useMemo(() => read && planRequests(read.map, read.answers, [...wanted, ...(read.questions ?? [])]), [read, wanted])
   // a story narrows the list to its hosts, and to the tenant when it names an account of one
   const focus = useMemo(() => {
     const keys = [...storyHosts, ...(handoff?.hosts ?? [])].map(hostKey)
@@ -172,7 +179,7 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
         <div className="card">
           <b>Asked for</b>
           <div>{handoff.text}</div>
-          {handoff.sources?.length && !plan.items.concat(plan.byHand).some((i) => i.questions.some((q) => q.id.startsWith('handoff:'))) ? (
+          {handoff.sources?.length && !plan.items.concat(plan.byHand).some((i) => i.questions.some((q) => wanted.some((w) => w.id === q.id))) ? (
             <div className="hint">The case holds these records for that time already, or a script looked for them and they are not there.</div>
           ) : null}
         </div>
