@@ -22,6 +22,12 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   page: the analyst adds one or all, and corrects them before the exposure is worked out.
 - The pages that each examine one kind of evidence (Sessions, Mailbox exposure, Web server, Hosts)
   have a part of the sidebar of their own, and the sidebar fits the window of a laptop.
+- Missing evidence, in the Investigation area, writes a read-only PowerShell script for what the case
+  cannot answer: one for its Windows hosts, one for Microsoft 365, each asking only for the logs, the
+  time and the operations the case lacks. REMN does not run it. The package it makes imports into the
+  same case, which then says what it can answer that it could not. A log the script looked for and did
+  not find is said to be missing there, on the Coverage page and in the report, and is not asked for
+  again ([Missing evidence](docs/evidence-requests.md)).
 - The owner, organisation, domain and logon server that `systeminfo` prints, the computer a shortcut
   was made on, and the surname in an account such as `p.martin` are replaced by pseudonyms too.
 - IIS logs in the W3C extended format (`u_ex*.log`, a `W3SVC*` folder, or any log with the IIS
