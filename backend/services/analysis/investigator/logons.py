@@ -93,7 +93,9 @@ def matters(ev: Evidence) -> list[Matter]:
     return out
 
 
-def _read(ev: Evidence, source: str, run: list[tuple[int, int, str, bool]], worked: list[tuple[int, int, str]], changed: dict[str, list[tuple[int, int]]]) -> list[Matter]:
+def _read(
+    ev: Evidence, source: str, run: list[tuple[int, int, str, bool]], worked: list[tuple[int, int, str]], changed: dict[str, list[tuple[int, int]]]
+) -> list[Matter]:
     start, end, refs = run[0][0], run[-1][0], [r[1] for r in run]
     row = ev.rows[refs[0]]
     cloud = _cloud(row)
@@ -240,7 +242,9 @@ def _read(ev: Evidence, source: str, run: list[tuple[int, int, str, bool]], work
     return out
 
 
-def _worked(ev: Evidence, m: Matter, source: str, host: str | None, place: str, cloud: bool, run: list[tuple[int, int, str, bool]], worked: list[tuple[int, int, str]]) -> Matter:
+def _worked(
+    ev: Evidence, m: Matter, source: str, host: str | None, place: str, cloud: bool, run: list[tuple[int, int, str, bool]], worked: list[tuple[int, int, str]]
+) -> Matter:
     """Whether one of the attempts was followed by a logon that worked."""
     tried = {r[2]: r[0] for r in reversed(run)}
     start, end = run[0][0], run[-1][0]
@@ -273,7 +277,15 @@ def _worked(ev: Evidence, m: Matter, source: str, host: str | None, place: str, 
         state, covers = ("yes", []) if ok and max(ev.ts(ev.rows[r]) for r in ok) >= end else ("outside", [])
     else:
         got = ev.log.get((str(host), "Security", 4624))
-        state = "absent" if (str(host), "Security", 0) not in ev.log else "not-recorded" if not got else "yes" if got["first"] <= end and got["last"] >= end else "outside"
+        state = (
+            "absent"
+            if (str(host), "Security", 0) not in ev.log
+            else "not-recorded"
+            if not got
+            else "yes"
+            if got["first"] <= end and got["last"] >= end
+            else "outside"
+        )
         covers = [{"source": "security", "log": "Security log", "host": host, "from": got["first"], "to": got["last"], "count": got["count"]}] if got else []
     if state == "yes" and not hits:
         text = f"Logons that worked were being recorded on {place} during and after the attempts, and none came from {source}."

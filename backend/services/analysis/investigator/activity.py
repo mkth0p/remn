@@ -111,7 +111,7 @@ def who(ev: Evidence, host: str, refs: list[int]) -> Matter:
     elif not signs:
         for p, t, rr in kinds[:4]:
             intruder.check(FOR, f"{t}: seen in recorded attacks and never on the clean machines the rule was measured on ({PHASE_LABEL[p].lower()}).", rr)
-            software.check(AGAINST, f"The rule \"{t}\" did not fire on the clean machines it was measured on.", rr)
+            software.check(AGAINST, f'The rule "{t}" did not fire on the clean machines it was measured on.', rr)
 
     # 3. does each flagged record have a cause of its own?
     caused: dict[str, list[int]] = defaultdict(list)
@@ -120,9 +120,15 @@ def who(ev: Evidence, host: str, refs: list[int]) -> Matter:
         (caused[c] if (c := ordinary(ev, row)) else left).append(r)
     explained = len(refs) - len(left)
     for c, rr in sorted(caused.items(), key=lambda kv: -len(kv[1]))[:6]:
-        software.check(FOR, f"{_n(len(rr), 'flagged record')} {'is' if len(rr) == 1 else 'are'} the work of {c}, by the programs that led to {'it' if len(rr) == 1 else 'them'}.", rr)
+        software.check(
+            FOR,
+            f"{_n(len(rr), 'flagged record')} {'is' if len(rr) == 1 else 'are'} the work of {c}, by the programs that led to {'it' if len(rr) == 1 else 'them'}.",
+            rr,
+        )
     if left and not signs:
-        software.check(AGAINST, f"Nothing in the records says what caused {_n(len(left), 'flagged record')} of {len(refs)}, {said(ev.rows[left[0]])} first.", left)
+        software.check(
+            AGAINST, f"Nothing in the records says what caused {_n(len(left), 'flagged record')} of {len(refs)}, {said(ev.rows[left[0]])} first.", left
+        )
 
     # 4. a person at the machine
     hands = [(r, t) for r, row in zip(refs, rows, strict=True) if (t := typed(ev, row))]
@@ -139,7 +145,11 @@ def who(ev: Evidence, host: str, refs: list[int]) -> Matter:
     admins = {str(a).split("\\")[-1].split("@")[0].lower() for a in ev.settings.get("admin_accounts") or ev.settings.get("adminAccounts") or []}
     known = [a for a in accounts if a.split("\\")[-1].split("@")[0].lower() in admins]
     if known and not signs:
-        staff.check(FOR, f"{known[0]} is one of the administrators listed in the case's settings.", [r for r, row in zip(refs, rows, strict=True) if _account(ev, row) == known[0]])
+        staff.check(
+            FOR,
+            f"{known[0]} is one of the administrators listed in the case's settings.",
+            [r for r, row in zip(refs, rows, strict=True) if _account(ev, row) == known[0]],
+        )
 
     # 5. the only thing that rules an intruder out: every record has another cause, and what an intruder would run would have been logged
     state, covers = ev.recorded("programs", host, start, end)
@@ -151,14 +161,28 @@ def who(ev: Evidence, host: str, refs: list[int]) -> Matter:
                 refs,
                 covers,
             )
-            staff.check(CONTRADICTS, f"The programs that led to the {_n(len(refs), 'flagged record')} were started by Windows or by software, not by a person.", refs, covers)
+            staff.check(
+                CONTRADICTS,
+                f"The programs that led to the {_n(len(refs), 'flagged record')} were started by Windows or by software, not by a person.",
+                refs,
+                covers,
+            )
         else:
             q = _question(ev, m, "programs", state, host, start, end, f"Which programs ran on {name} at that time?")
             q.if_found = "If every program is Windows' or installed software's, the intruder and the colleague fall."
             q.if_not = "Without it, an intruder's programs could have run and left no trace."
             intruder.check(OPEN, f"Nothing says an intruder was there, and nothing would: {_why(state, 'the programs started')} on {name}.", [], question=q.id)
     elif not signs and explained and state != "yes":
-        q = _question(ev, m, "programs", state, host, start, end, f"Which program caused {said(ev.rows[left[0]])}, and what started it?" if left else f"Which programs ran on {name} at that time?")
+        q = _question(
+            ev,
+            m,
+            "programs",
+            state,
+            host,
+            start,
+            end,
+            f"Which program caused {said(ev.rows[left[0]])}, and what started it?" if left else f"Which programs ran on {name} at that time?",
+        )
         q.refs = left[:12]
         q.if_found = "A program of Windows or of installed software explains the record; a shell or an unknown program points to a person."
         q.if_not = "The record keeps two explanations or more."
@@ -191,6 +215,7 @@ def who(ev: Evidence, host: str, refs: list[int]) -> Matter:
             staff.check(FOR, f"The analyst records that it was planned work{note}.", refs, question=q.id)
         elif answer.get("value") == "no":
             staff.check(CONTRADICTS, f"The analyst records that nobody here did it{note}.", refs, question=q.id)
+            intruder.check(FOR, f"The analyst records that nobody here did it{note}.", refs, question=q.id)
         else:
             staff.check(OPEN, "The logs cannot tell planned work from an intruder using the same commands: someone has to be asked.", [], question=q.id)
     return m
@@ -237,7 +262,9 @@ def started(ev: Evidence, matter: Matter) -> Matter:
     worker = next((n for n in names if n in WEB_WORKERS), None)
     remote = next((_REMOTE_PARENTS[n] for n in names if n in _REMOTE_PARENTS), None)
     hop, session = _way_in(ev, first, chain)
-    mailed = any(n == "outlook.exe" for n in names) or bool(_MAIL_FILES.search(" ".join([*images, text_of(row), *(str(p.get("commandLine") or "") for p in chain)])))
+    mailed = any(n == "outlook.exe" for n in names) or bool(
+        _MAIL_FILES.search(" ".join([*images, text_of(row), *(str(p.get("commandLine") or "") for p in chain)]))
+    )
     document = next((n for n in names if n in ("winword.exe", "excel.exe", "powerpnt.exe", "onenote.exe", "acrord32.exe")), None)
     browser = next((n for n in names if n in _BROWSERS), None)
     desktop = "explorer.exe" in names
@@ -245,7 +272,9 @@ def started(ev: Evidence, matter: Matter) -> Matter:
         only(web, f"The first sign on {name} descends from {worker}, the web server.", crefs)
     elif hop and hop["ip"]:
         side, other = (inside, outside) if hop["internal"] else (outside, inside)
-        only(side, f"The first sign on {name} is part of a {hop['kind']} that {hop['user'] or 'an account'} opened from {hop['source']}.", [first, *hop["refs"]])
+        only(
+            side, f"The first sign on {name} is part of a {hop['kind']} that {hop['user'] or 'an account'} opened from {hop['source']}.", [first, *hop["refs"]]
+        )
         del other
     elif remote:
         text = f"The first sign on {name} was started through {remote}, which runs what another machine asks."
@@ -258,10 +287,18 @@ def started(ev: Evidence, matter: Matter) -> Matter:
             s = near[-1]
             ref = [num(s["logonRef"].split(":")[1])] if s.get("logonRef") else []
             internal = is_internal_ip(s["ip"])
-            only(inside if internal else outside, f"{s.get('user')} logged on to {name} from {s['ip']} just before the first sign, which was started through {remote}.", [*crefs, *ref])
+            only(
+                inside if internal else outside,
+                f"{s.get('user')} logged on to {name} from {s['ip']} just before the first sign, which was started through {remote}.",
+                [*crefs, *ref],
+            )
         elif state != "yes":
             q = _question(ev, m, "logons", state, host, t - HOUR, t, f"Who logged on to {name} over the network just before, and from which address?")
-            q.refs, q.if_found, q.if_not = [first], "The address says whether it was another machine of the organisation or one outside.", "Where the command came from stays unknown."
+            q.refs, q.if_found, q.if_not = (
+                [first],
+                "The address says whether it was another machine of the organisation or one outside.",
+                "Where the command came from stays unknown.",
+            )
             outside.check(OPEN, f"The address it came from is not known: {_why(state, 'the logons')} on {name}.", [first], question=q.id)
         before.check(AGAINST, text, crefs)
     elif mailed or document or browser or desktop:
@@ -270,10 +307,24 @@ def started(ev: Evidence, matter: Matter) -> Matter:
         if not (local and local.get("logonSeen") and local.get("type") in (2, 7, 11)):
             # a desktop can be a Remote Desktop session's: which it was, only the logon says
             state, _ = ev.recorded("logons", host, t - HOUR, t)
-            q = _question(ev, m, "logons", "outside" if state == "yes" else state, host, t - DAY, t, f"Did {m.account or 'the user'} log on to {name} at its keyboard or over Remote Desktop, and from which address?")
+            q = _question(
+                ev,
+                m,
+                "logons",
+                "outside" if state == "yes" else state,
+                host,
+                t - DAY,
+                t,
+                f"Did {m.account or 'the user'} log on to {name} at its keyboard or over Remote Desktop, and from which address?",
+            )
             q.refs, q.if_found, q.if_not = [first], "A remote address makes it a remote logon; a local logon rules that out.", "A remote logon stays possible."
             for r in (outside, inside):
-                r.check(OPEN, f"The desktop it was started from may have been a remote one: the logon of that session on {name} is not in the evidence.", [first], question=q.id)
+                r.check(
+                    OPEN,
+                    f"The desktop it was started from may have been a remote one: the logon of that session on {name} is not in the evidence.",
+                    [first],
+                    question=q.id,
+                )
         else:
             for r in (outside, inside):
                 r.check(CONTRADICTS, f"{local.get('user')} was logged on at {name} itself, not from another machine.", [num(local["logonRef"].split(":")[1])])
@@ -314,7 +365,9 @@ def started(ev: Evidence, matter: Matter) -> Matter:
         else:
             said_ = f"The trail stops at {base(top.get('image'))} on {name}: what started it is not in the evidence"
         reason = "outside" if state == "yes" else state
-        q = _question(ev, m, "programs", reason, host, t - DAY, t, f"What started {base(top.get('image')) if top else said(row)} on {name}, and who was logged on?")
+        q = _question(
+            ev, m, "programs", reason, host, t - DAY, t, f"What started {base(top.get('image')) if top else said(row)} on {name}, and who was logged on?"
+        )
         q.refs = m.refs[:12]
         q.if_found = "The program at the start of the chain says which way it came in: Outlook or a document, a browser, the web server, a remote logon."
         q.if_not = "Every way in stays possible."
@@ -334,7 +387,14 @@ def _way_in(ev: Evidence, ref: int, chain: list[dict[str, Any]]) -> tuple[dict[s
             if ip or src:
                 internal = bool(src) or is_internal_ip(ip)
                 rr = [num(x.split(":")[1]) for x in h.get("refs", [])[:6]]
-                return {"ip": ip or src, "internal": internal, "kind": "remote logon", "user": h.get("user"), "source": f"{host_name(ev, src)} ({ip})" if src and ip else ip or host_name(ev, src), "refs": rr}, None
+                return {
+                    "ip": ip or src,
+                    "internal": internal,
+                    "kind": "remote logon",
+                    "user": h.get("user"),
+                    "source": f"{host_name(ev, src)} ({ip})" if src and ip else ip or host_name(ev, src),
+                    "refs": rr,
+                }, None
     for s in [lin.session_of(k) for k in keys] + [lin.sessions.get(p.get("session") or "") for p in chain]:
         if s and s.get("ip") and s.get("type") in (3, 8, 10) and ip_of(s["ip"]) not in ("127.0.0.1", "::1"):
             kind = "Remote Desktop session" if s["type"] == 10 else "network logon"
@@ -405,7 +465,12 @@ def _account(ev: Evidence, row: dict[str, Any]) -> str | None:
     for v in (row.get("user"), row.get("subjectUser"), (p or {}).get("user"), row.get("targetUser") if num(row.get("eventId")) in (4624, 4648) else None):
         s = str(v or "").strip()
         low = s.split("\\")[-1].lower()
-        if s and not low.endswith("$") and low not in ("-", "system", "local service", "network service", "anonymous logon", "n/a") and not low.startswith(("s-1-", "dwm-", "umfd-")):
+        if (
+            s
+            and not low.endswith("$")
+            and low not in ("-", "system", "local service", "network service", "anonymous logon", "n/a")
+            and not low.startswith(("s-1-", "dwm-", "umfd-"))
+        ):
             return s
     return None
 

@@ -7,7 +7,7 @@ from an unusual place) it states every explanation, looks for the records that c
 keeps the one that is left. When two are left, or the last stands on nothing, the matter is not
 settled, and the questions that would settle it are listed with the logs that answer them.
 
-No model takes part. A model can read the result (the get_investigation tool) and argue with it.
+No model takes part: the same evidence always gives the same answer.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import activity, logons, signins
-from .evidence import SEVERITY, Evidence
+from .evidence import CHANNELS, SEVERITY, Evidence
 from .model import ANSWERED, UNSETTLED
 
 VERSION = 1
@@ -68,10 +68,40 @@ def investigate(
     }
 
 
+def investigate_for_store(
+    store: Any,
+    settings: dict[str, Any] | None,
+    findings: list[dict[str, Any]] | None,
+    answers: dict[str, Any] | None = None,
+    scope: list[Any] | None = None,
+) -> dict[str, Any]:
+    """The same for a server case: its flagged records and what surrounds them, read by SQL as a story build reads them."""
+    from services.analysis.sessions import sessions_for_store
+    from services.analysis.stories import rule_measures, select_for_store
+    from services.store.coverage import coverage
+
+    settings = settings or {}
+    findings = [f for f in findings or [] if f.get("status") != "false_positive" and f.get("ruleId") != "chain"]
+    events, mails, truncated = select_for_store(store, settings, findings)
+    result = investigate(
+        list(events.values()),
+        list(mails.values()),
+        findings,
+        settings,
+        coverage=coverage(store, CHANNELS, CHANNELS, [], []),
+        measures=rule_measures(),
+        sessions=sessions_for_store(store, settings),
+        answers=answers,
+        scope=scope,
+    )
+    result["stats"]["truncated"] = sorted(truncated)
+    return result
+
+
 def _rank(m: dict[str, Any]) -> int:
     if m["survivor"] in (activity.STAFF, activity.SOFTWARE, "stale", "owner", "typo"):
         return 0
     return 2 if m["outcome"] == ANSWERED else 1
 
 
-__all__ = ["VERSION", "investigate"]
+__all__ = ["VERSION", "investigate", "investigate_for_store"]

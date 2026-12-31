@@ -57,7 +57,18 @@ class Host:
         self.n += 1
         guid = f"{{{self.rng.randrange(16**8):08x}-0000-0000-0000-{self.n:012x}}}"
         p, pg = parent if isinstance(parent, tuple) else (parent, "")
-        self.sysmon(m, 1, Image=image, CommandLine=cmd, ProcessGuid=guid, ParentProcessGuid=pg, ParentImage=p, User=user or self.user, LogonId=logon, ProcessId=1000 + self.n)
+        self.sysmon(
+            m,
+            1,
+            Image=image,
+            CommandLine=cmd,
+            ProcessGuid=guid,
+            ParentProcessGuid=pg,
+            ParentImage=p,
+            User=user or self.user,
+            LogonId=logon,
+            ProcessId=1000 + self.n,
+        )
         return image, guid
 
     def day(self) -> None:
@@ -257,9 +268,23 @@ def user_installs(h: Host, r: random.Random) -> dict[str, str]:
 
 
 def update(h: Host, r: random.Random) -> dict[str, str]:
-    p = h.run(0, "C:\\Windows\\servicing\\TrustedInstaller.exe", "C:\\Windows\\servicing\\TrustedInstaller.exe", SYS32 + "services.exe", "NT AUTHORITY\\SYSTEM", "0x3e7")
+    p = h.run(
+        0,
+        "C:\\Windows\\servicing\\TrustedInstaller.exe",
+        "C:\\Windows\\servicing\\TrustedInstaller.exe",
+        SYS32 + "services.exe",
+        "NT AUTHORITY\\SYSTEM",
+        "0x3e7",
+    )
     q = h.run(1, SYS32 + "bcdedit.exe", "bcdedit /set {default} recoveryenabled yes", p, "NT AUTHORITY\\SYSTEM", "0x3e7")
-    h.run(1.2, SYS32 + "schtasks.exe", "schtasks /create /tn Microsoft\\Windows\\Servicing /tr rundll32.exe /sc onstart /ru SYSTEM", p, "NT AUTHORITY\\SYSTEM", "0x3e7")
+    h.run(
+        1.2,
+        SYS32 + "schtasks.exe",
+        "schtasks /create /tn Microsoft\\Windows\\Servicing /tr rundll32.exe /sc onstart /ru SYSTEM",
+        p,
+        "NT AUTHORITY\\SYSTEM",
+        "0x3e7",
+    )
     h.run(1.4, SYS32 + "wevtutil.exe", "wevtutil im C:\\Windows\\WinSxS\\x.man", q, "NT AUTHORITY\\SYSTEM", "0x3e7")
     return {"who": "software"}
 
@@ -267,7 +292,15 @@ def update(h: Host, r: random.Random) -> dict[str, str]:
 def deployment(h: Host, r: random.Random) -> dict[str, str]:
     """A management agent that runs an encoded script and installs a package."""
     p = h.run(0, "C:\\Windows\\CCM\\CcmExec.exe", "C:\\Windows\\CCM\\CcmExec.exe", SYS32 + "services.exe", "NT AUTHORITY\\SYSTEM", "0x3e7")
-    q = h.run(1, PS, "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + _enc("Get-WmiObject Win32_Product | Out-File C:\\Windows\\Temp\\inv.txt"), p, "NT AUTHORITY\\SYSTEM", "0x3e7")
+    q = h.run(
+        1,
+        PS,
+        "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand "
+        + _enc("Get-WmiObject Win32_Product | Out-File C:\\Windows\\Temp\\inv.txt"),
+        p,
+        "NT AUTHORITY\\SYSTEM",
+        "0x3e7",
+    )
     h.run(2, SYS32 + "whoami.exe", "whoami", q, "NT AUTHORITY\\SYSTEM", "0x3e7")
     return {"who": "software"}
 
@@ -355,6 +388,16 @@ def cases(seeds: range = range(1), logs: bool = True) -> list[Case]:
             mails = []
             if truth.get("_to"):
                 name = truth.get("_file") or "minutes.pdf"
-                mails = [{"id": 1, "date": h.t0 - 2 * H, "subject": "For you", "fromAddr": "billing@vendor.example", "to": [{"addr": truth["_to"]}], "attachments": [{"name": name}], "risk": 20}]
+                mails = [
+                    {
+                        "id": 1,
+                        "date": h.t0 - 2 * H,
+                        "subject": "For you",
+                        "fromAddr": "billing@vendor.example",
+                        "to": [{"addr": truth["_to"]}],
+                        "attachments": [{"name": name}],
+                        "risk": 20,
+                    }
+                ]
             out.append(Case(f"{build.__name__}-{seed}", sorted(h.rows, key=lambda x: x["ts"]), {k: v for k, v in truth.items() if k[0] != "_"}, mails))
     return out

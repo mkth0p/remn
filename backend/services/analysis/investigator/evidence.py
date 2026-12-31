@@ -23,6 +23,7 @@ RECORDERS: dict[str, list[tuple[str, tuple[str, ...], tuple[int, ...]]]] = {
     "services": [("system", ("System",), (7045,)), ("security", ("Security",), (4697,))],
     "tasks": [("task-scheduler", ("Microsoft-Windows-TaskScheduler/Operational",), (106, 140, 141)), ("security", ("Security",), (4698,))],
 }
+CHANNELS = sorted({ch for found in RECORDERS.values() for _, channels, _ in found for ch in channels})
 # what to collect when nothing recorded it, best first
 COLLECT: dict[str, list[str]] = {
     "logons": ["security", "rdp", "mde"],
@@ -135,7 +136,16 @@ class Evidence:
                 if got:
                     first, last = min(g["first"] for g in got), max(g["last"] for g in got)
                     if first <= start + slack and last >= end - slack:
-                        return "yes", [{"source": source, "log": LOG_NAME.get(source, source), "host": host, "from": first, "to": last, "count": sum(g["count"] for g in got)}]
+                        return "yes", [
+                            {
+                                "source": source,
+                                "log": LOG_NAME.get(source, source),
+                                "host": host,
+                                "from": first,
+                                "to": last,
+                                "count": sum(g["count"] for g in got),
+                            }
+                        ]
                     why = "outside"
                 elif (host, ch, 0) in self.log and why == "absent":
                     why = "not-recorded"
@@ -165,7 +175,11 @@ class Evidence:
                 out.append(str(ch[-1]["parentImage"]))
         else:
             d = data_of(row)
-            out = [str(v) for v in (row.get("image") or row.get("processName") or d.get("SourceImage"), row.get("parentImage") or row.get("parentProcessName")) if v]
+            out = [
+                str(v)
+                for v in (row.get("image") or row.get("processName") or d.get("SourceImage"), row.get("parentImage") or row.get("parentProcessName"))
+                if v
+            ]
         return [i for i in out if i and i not in ("?", "-")]
 
 
@@ -173,4 +187,4 @@ def host_name(ev: Evidence, key: str) -> str:
     return str(ev.lineage.hosts.get(key, {}).get("name") or key).split(".", 1)[0].upper() if key else "an unnamed host"
 
 
-__all__ = ["COLLECT", "DAY", "HOUR", "MINUTE", "RECORDERS", "SEVERITY", "Evidence", "base", "data_of", "host_key", "host_name", "is_sysmon", "num"]
+__all__ = ["CHANNELS", "COLLECT", "DAY", "HOUR", "MINUTE", "RECORDERS", "SEVERITY", "Evidence", "base", "data_of", "host_key", "host_name", "is_sysmon", "num"]

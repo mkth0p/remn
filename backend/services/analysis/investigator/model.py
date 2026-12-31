@@ -82,7 +82,9 @@ class Rival:
         ids = list(dict.fromkeys(refs))
         if any(c["result"] == result and c["text"] == text for c in self.checks):
             return
-        self.checks.append({"id": "", "result": result, "text": text, "refs": ids[:CITED], "count": len(ids), "covers": covers or [], "question": question, "setAside": None})
+        self.checks.append(
+            {"id": "", "result": result, "text": text, "refs": ids[:CITED], "count": len(ids), "covers": covers or [], "question": question, "setAside": None}
+        )
 
     def has(self, result: str) -> bool:
         return any(c["result"] == result and c["setAside"] is None for c in self.checks)

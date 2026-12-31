@@ -43,11 +43,20 @@ sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "tools"), str(ROOT / "samples"
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "forensic.settings")
 
 from services.analysis.investigator import investigate  # noqa: E402
+from services.analysis.investigator.evidence import CHANNELS  # noqa: E402
 
 RIGHT, WRONG, OPEN, RULED_OUT, SILENT = "right", "wrong", "not settled", "truth ruled out", "nothing raised"
 PRACTICE = {"attackSamples", "clean:win10-client", "clean:win2022-evtx", "clean:win7-x86"}
-SESSION_TRUTH = {"": "owner", "aitm": "relay", "aitm-quiet": "relay", "aitm-kit": "relay", "consent": "relay", "device": "left", "device-code": "code", "replay": "replay"}
-SOURCES = ["Security", "System", "Microsoft-Windows-Sysmon/Operational", "Microsoft-Windows-PowerShell/Operational", "Windows PowerShell"]
+SESSION_TRUTH = {
+    "": "owner",
+    "aitm": "relay",
+    "aitm-quiet": "relay",
+    "aitm-kit": "relay",
+    "consent": "relay",
+    "device": "left",
+    "device-code": "code",
+    "replay": "replay",
+}
 
 
 def judge(matter: dict[str, Any], truth: str) -> list[str]:
@@ -214,7 +223,13 @@ def prepare(unit: dict[str, Any], cache: str) -> str:
         w.flush()
         findings = run_rules(store, rules_for(True), M.SETTINGS, diagnose=False)["findings"]
         events, mails, _ = select_for_store(store, M.SETTINGS, findings)
-        kept = {"unit": unit, "events": list(events.values()), "mails": list(mails.values()), "findings": findings, "coverage": coverage(store, SOURCES, SOURCES, [], [])}
+        kept = {
+            "unit": unit,
+            "events": list(events.values()),
+            "mails": list(mails.values()),
+            "findings": findings,
+            "coverage": coverage(store, CHANNELS, CHANNELS, [], []),
+        }
         part = dest.with_suffix(".part")
         part.write_bytes(pickle.dumps(kept))
         part.rename(dest)
@@ -263,7 +278,15 @@ def read(path: str, cut: bool) -> dict[str, Any]:
     if cut:
         for _, rows in without(d["events"]):
             lost += verdict(rows, None)[0]
-    wrong = [{"survivor": m["survivor"], "records": m["records"], "why": [c["text"] for r in m["rivals"] if r["id"] == m["survivor"] for c in r["checks"] if c["result"] == "for"][:2]} for m in who if m["survivor"]]
+    wrong = [
+        {
+            "survivor": m["survivor"],
+            "records": m["records"],
+            "why": [c["text"] for r in m["rivals"] if r["id"] == m["survivor"] for c in r["checks"] if c["result"] == "for"][:2],
+        }
+        for m in who
+        if m["survivor"]
+    ]
     return {"unit": unit, "marks": marks, "cut": lost, "wrong": wrong if marks[WRONG] else []}
 
 

@@ -47,7 +47,10 @@ _RECOVERY = re.compile(
     re.I,
 )
 _PIPE_ECHO = re.compile(r"/c\s+echo\s+\S+\s*>\s*\\\\\.\\pipe\\", re.I)
-_SERVICE_SHELL = re.compile(r"(?:%comspec%|\bcmd(?:\.exe)?\b).{0,40}(?:/b\s*/c\s*start|/q\s*/c\s*echo|\\\\127\.0\.0\.1\\|echo.{0,200}\^?>)|powershell.{0,120}(?:-e(?:nc|ncodedcommand)?\s|frombase64|iex|hidden)", re.I)
+_SERVICE_SHELL = re.compile(
+    r"(?:%comspec%|\bcmd(?:\.exe)?\b).{0,40}(?:/b\s*/c\s*start|/q\s*/c\s*echo|\\\\127\.0\.0\.1\\|echo.{0,200}\^?>)|powershell.{0,120}(?:-e(?:nc|ncodedcommand)?\s|frombase64|iex|hidden)",
+    re.I,
+)
 _CMD_OUTPUT = re.compile(r"cmd(?:\.exe)?\s+/q\s+/c\s+.{0,400}\\\\127\.0\.0\.1\\(?:admin|c)\$", re.I)
 _MEMORY_CODE = re.compile(
     r"virtualalloc|createthread|getdelegateforfunctionpointer|\[system\.reflection\.assembly\]::load\(|reflection\.assembly\]::load\(\s*\[(?:system\.)?convert|memset\(|"
@@ -58,7 +61,10 @@ _MEMORY_CODE = re.compile(
 _ENCODED = re.compile(r"(?:^|\s)[-/]e(?:c|n|nc|nco|ncod|ncode|ncoded|ncodedc\w*)?\s+[\"']?([A-Za-z0-9+/]{40,}={0,2})", re.I)
 _CRADLE = re.compile(r"downloadstring|downloadfile|downloaddata|invoke-webrequest|\biwr\b|start-bitstransfer|net\.webclient|invoke-restmethod", re.I)
 _RUNS_TEXT = re.compile(r"\biex\b|invoke-expression|\.invoke\(", re.I)
-_UAC = re.compile(r"\\(?:ms-settings|mscfile|exefile|folder|appx[^\\]*)\\shell\\(?:open|runas)\\command|\\environment\\(?:windir|systemroot|cor_profiler)|app paths\\control\.exe", re.I)
+_UAC = re.compile(
+    r"\\(?:ms-settings|mscfile|exefile|folder|appx[^\\]*)\\shell\\(?:open|runas)\\command|\\environment\\(?:windir|systemroot|cor_profiler)|app paths\\control\.exe",
+    re.I,
+)
 _ACCESSIBILITY = re.compile(r"image file execution options\\(?:sethc|utilman|osk|narrator|magnify|displayswitch|atbroker)\.exe", re.I)
 _SWAP = re.compile(r"(?:copy|move|takeown|icacls).{0,120}\\(?:sethc|utilman|osk|narrator|magnify)\.exe", re.I)
 _REPLICATION = re.compile(r"1131f6a[ad]-9c07-11d1-f79f-00c04fc2dcd2|89e95b76-444d-4c62-991a-0facbeda640c", re.I)
@@ -67,16 +73,23 @@ _SHELLS = {"cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe"
 _SCRIPT = {"cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe"}
 _OFFICE = {"winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe", "msaccess.exe", "mspub.exe", "onenote.exe", "visio.exe", "eqnedt32.exe"}
 WEB_WORKERS = {"w3wp.exe", "httpd.exe", "nginx.exe", "php-cgi.exe", "php.exe", "tomcat.exe", "tomcat7.exe", "tomcat8.exe", "tomcat9.exe", "umworkerprocess.exe"}
-_RECON = re.compile(r"\bwhoami\b|\bnet1?(?:\.exe)?\s+(?:user|group|localgroup|view)|\bipconfig\b|\bsysteminfo\b|\bquser\b|\bnltest\b|\btasklist\b|\bquery\s+user", re.I)
+_RECON = re.compile(
+    r"\bwhoami\b|\bnet1?(?:\.exe)?\s+(?:user|group|localgroup|view)|\bipconfig\b|\bsysteminfo\b|\bquser\b|\bnltest\b|\btasklist\b|\bquery\s+user", re.I
+)
 # programs of Windows that run from Windows' own folders and nowhere else
 _WINDOWS_ONLY = {
     "svchost.exe", "lsass.exe", "csrss.exe", "smss.exe", "wininit.exe", "winlogon.exe", "services.exe", "taskhostw.exe", "taskhost.exe", "spoolsv.exe",
     "dllhost.exe", "rundll32.exe", "regsvr32.exe", "conhost.exe", "wmiprvse.exe", "runtimebroker.exe", "lsm.exe", "explorer.exe", "userinit.exe", "dwm.exe",
     "sihost.exe", "ctfmon.exe", "searchindexer.exe", "werfault.exe", "wuauclt.exe",
 }  # fmt: skip
-_USER_WRITABLE = re.compile(r"\\users\\(?:public\\|[^\\]+\\(?:appdata|downloads|desktop|documents|music|pictures|videos)\\)|\\programdata\\[^\\]+\.\w+$|\\windows\\temp\\|\\temp\\|\\perflogs\\|\\\$recycle\.bin\\", re.I)
+_USER_WRITABLE = re.compile(
+    r"\\users\\(?:public\\|[^\\]+\\(?:appdata|downloads|desktop|documents|music|pictures|videos)\\)|\\programdata\\[^\\]+\.\w+$|\\windows\\temp\\|\\temp\\|\\perflogs\\|\\\$recycle\.bin\\",
+    re.I,
+)
 _WINDOWS = re.compile(r"^(?:[a-z]:|\\systemroot|\\\?\?\\[a-z]:|\\device\\harddiskvolume\d+)\\windows\\(?!temp\\|tasks\\|tracing\\)", re.I)
-_INSTALLED = re.compile(r"^(?:[a-z]:|\\device\\harddiskvolume\d+)\\(?:windows|program files(?: \(x86\))?|programdata\\(?:microsoft|package cache))\\(?!temp\\)", re.I)
+_INSTALLED = re.compile(
+    r"^(?:[a-z]:|\\device\\harddiskvolume\d+)\\(?:windows|program files(?: \(x86\))?|programdata\\(?:microsoft|package cache))\\(?!temp\\)", re.I
+)
 _NOT_MALWARE = re.compile(r"eicar|^(?:pua|app|unwanted|adware|softwarebundler|bundler)[:_/]", re.I)
 
 
@@ -88,8 +101,25 @@ RARE = {"password-store", "password-dump", "recovery"}
 def text_of(row: dict[str, Any]) -> str:
     """What a record says was run, written or asked, in one text."""
     d = data_of(row)
-    parts = [row.get(k) for k in ("commandLine", "scriptBlockText", "serviceFile", "serviceName", "targetFilename", "targetObject", "details", "taskContent", "query", "image", "pipeName")]
-    parts += [d.get(k) for k in ("Details", "PipeName", "Payload", "ScriptBlockText", "TaskContent", "ImagePath", "Destination", "HostApplication", "ObjectName")]
+    parts = [
+        row.get(k)
+        for k in (
+            "commandLine",
+            "scriptBlockText",
+            "serviceFile",
+            "serviceName",
+            "targetFilename",
+            "targetObject",
+            "details",
+            "taskContent",
+            "query",
+            "image",
+            "pipeName",
+        )
+    ]
+    parts += [
+        d.get(k) for k in ("Details", "PipeName", "Payload", "ScriptBlockText", "TaskContent", "ImagePath", "Destination", "HostApplication", "ObjectName")
+    ]
     text = "\n".join(str(p) for p in parts if p)
     for m in _ENCODED.finditer(text):
         text += "\n" + decoded(m.group(1))
@@ -150,7 +180,10 @@ def hostile(ev: Evidence, row: dict[str, Any]) -> list[tuple[str, str]]:
     if _LSASS_DUMP.search(text):
         sign("password-memory", f"the memory that holds the passwords of logged-on accounts was written to a file: {what}")
     elif _LSASS_COPY.search(text):
-        sign("password-dump", f"the memory that holds the passwords of logged-on accounts was written to a file, which a vendor's support asks for at times: {what}")
+        sign(
+            "password-dump",
+            f"the memory that holds the passwords of logged-on accounts was written to a file, which a vendor's support asks for at times: {what}",
+        )
     if _SECRETS.search(text):
         sign("password-store", f"the store of account passwords was copied: {what}")
     if _REMOTE_CODE.search(text):
@@ -201,9 +234,16 @@ def hostile(ev: Evidence, row: dict[str, Any]) -> list[tuple[str, str]]:
             sign("injection", f"{base(source)} started code that is in no file inside {base(row.get('targetImage') or d.get('TargetImage'))}")
     if sysmon and eid == 10 and base(row.get("targetImage") or d.get("TargetImage")) == "lsass.exe":
         source, trace = str(row.get("sourceImage") or d.get("SourceImage") or ""), str(row.get("callTrace") or d.get("CallTrace") or "")
-        granted = num(int(str(row.get("grantedAccess") or d.get("GrantedAccess") or "0"), 16) if re.fullmatch(r"0x[0-9a-fA-F]+", str(row.get("grantedAccess") or d.get("GrantedAccess") or "")) else 0)
+        granted = num(
+            int(str(row.get("grantedAccess") or d.get("GrantedAccess") or "0"), 16)
+            if re.fullmatch(r"0x[0-9a-fA-F]+", str(row.get("grantedAccess") or d.get("GrantedAccess") or ""))
+            else 0
+        )
         if granted & 0x10 and ("unknown(" in trace.lower() or base(source) in _SHELLS):
-            sign("password-memory", f"{base(source)} read the memory that holds the passwords of logged-on accounts{' from code that is in no file' if 'unknown(' in trace.lower() else ''}")
+            sign(
+                "password-memory",
+                f"{base(source)} read the memory that holds the passwords of logged-on accounts{' from code that is in no file' if 'unknown(' in trace.lower() else ''}",
+            )
     return out
 
 

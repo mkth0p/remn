@@ -106,6 +106,7 @@ once. Both are off on a private server and on in browser-only mode; see
 | POST | `/api/chains/build` | signed-in | open |
 | POST | `/api/stories/build` | read | open |
 | POST | `/api/webserver/build` | read | open |
+| POST | `/api/investigation/investigate` | read | open |
 | POST | `/api/sessions/build` | read | open |
 | POST | `/api/relationships/build` | read | open |
 | POST | `/api/enrich/mails` | write | open |
