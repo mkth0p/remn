@@ -56,6 +56,8 @@ read; 3 done, with a finding at `--fail-on` or above; 4 done, but part of the ev
 read or a rule failed (`problems` says which). 4 wins over 3.
 
 `report CASE --out FILE.html|FILE.docx` writes the report again, in another language for example.
+With `--sign KEY --signer NAME` it writes a [signed report](verifiable-report.md) that its reader
+checks without REMN; `--quote-bodies` adds the bodies of the messages a rule read.
 `query CASE search_events '{"filter":{"conditions":[{"field":"eventId","op":"eq","value":4625}]}}'`
 runs one of the reading tools of the [AI analyst](ai.md#tools) and prints its JSON, in real names.
 `CASE` is the output folder, or a bundle, including one exported from the application.

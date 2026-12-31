@@ -5,6 +5,13 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- A report can be signed into one file that anyone can check: the reader opens it in a browser,
+  offline and without REMN, sees whether it changed since it was signed, and checks each claim
+  against the records it quotes and against their own copy of the evidence. The file says what the
+  signature proves and what it does not. Investigation, Signed report; or `remn.py report --sign`
+  ([Signed report](docs/verifiable-report.md)).
+- The command line's report left out every finding when `--min-severity` was not given; it now
+  follows the case's setting.
 - Django 6.1.4 and pypdf 7.4, which close published vulnerabilities of the versions installed so far
   (CVE-2026-132092, CVE-2026-124827, CVE-2026-150312).
 - The stolen sessions of the Sessions page can be taken as the attacker's on the Mailbox exposure

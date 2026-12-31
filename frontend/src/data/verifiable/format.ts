@@ -136,10 +136,10 @@ export const toHex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(
 export const MAX_PAYLOAD = 256 * 1024 * 1024
 
 async function gzip(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer())
+  return new Uint8Array(await new Response(new Response(bytes).body!.pipeThrough(new CompressionStream('gzip'))).arrayBuffer())
 }
 export async function gunzip(bytes: Uint8Array<ArrayBuffer>, max = MAX_PAYLOAD): Promise<Uint8Array<ArrayBuffer>> {
-  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
+  const reader = new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip')).getReader()
   const parts: Uint8Array[] = []
   let size = 0
   for (;;) {

@@ -27,6 +27,7 @@ Using REMN:
 - [Evidence coverage](coverage.md): what was recorded for each host and account, the limits it sets, what to collect next, adding a source
 - [Investigative questions](questions.md): the case as DFIQ's investigative questions and REMN's own, what answers each, whether the case holds the evidence, the analyst's answers in the report
 - [Command line and MCP server](cli.md): evidence to findings, stories and a report without the web interface; a case served to an outside agent, read-only and with pseudonyms
+- [Signed report](verifiable-report.md): one file a client, an insurer or a court checks against the evidence without REMN, what its signature proves and does not, the format
 - [Mailbox exposure](exposure.md): which messages an attacker read, sent, synchronised or had forwarded, by which records, what the records cannot tell, and the personal data counted for an article 33 notification
 - [AI analyst](ai.md): the investigating agent, playbooks, the approval inbox and ledger, the four transports, what leaves the machine
 

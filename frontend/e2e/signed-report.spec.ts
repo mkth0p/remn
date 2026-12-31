@@ -10,12 +10,8 @@ test('a report signed in the app is checked from the disk, offline, against the 
   await page.getByRole('button', { name: /^Open case/ }).click()
   await page.getByText('Evidence', { exact: true }).first().click()
   await page.locator('input[type=file]').first().setInputFiles(EVIDENCE)
-  await page
-    .getByRole('button', { name: /ingest|import|continue/i })
-    .filter({ hasNotText: 'folder' })
-    .last()
-    .click()
-  await expect(page.locator('tr').filter({ hasText: 'lab-Defender.evtx' })).toContainText('done', { timeout: 90_000 })
+  await expect(page.locator('tr').filter({ hasText: 'lab-Defender.evtx' })).toContainText('verified', { timeout: 90_000 })
+  await expect(page.getByText(/finding\(s\) from \d+ rule\(s\)/).first()).toBeVisible({ timeout: 90_000 })
   await page.getByText('Report', { exact: true }).first().click()
   await expect(page.getByText(/^preflight/)).toBeVisible({ timeout: 30_000 })
   await page.getByText('Investigation', { exact: true }).first().click()
@@ -56,7 +52,7 @@ test('a report signed in the app is checked from the disk, offline, against the 
   const changed = path.join(testInfo.outputDir, 'changed.html')
   writeFileSync(changed, html.slice(0, at) + (html[at] === 'A' ? 'B' : 'A') + html.slice(at + 1))
   await reader.goto(pathToFileURL(changed).href)
-  await expect(reader.getByRole('heading', { level: 1 })).toHaveText('The signature does not match')
+  await expect(reader.getByRole('alert')).toHaveText('The signature does not match')
   await expect(reader.locator('.claim')).toHaveCount(0)
   await offline.close()
 
