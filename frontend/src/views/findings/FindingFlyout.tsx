@@ -14,6 +14,7 @@ import { useStore } from '../../state/store'
 import { classNames, fmtNum, fmtTs } from '../../util/format'
 import { attackHref } from '../../util/safe'
 import { REFS_OPEN, relatedChains, STATUSES, STATUS_LABEL, type LastRun, type Status } from './model'
+import { SequenceSteps } from './SequenceSteps'
 import { FindingSeverity, OverrideLabel, SeverityOverrideNotice, StatusBadge } from './parts'
 import { pressable } from '../../components/pressable'
 import { ENGINE_NAME } from '../../data/engineDuplicates'
@@ -227,6 +228,14 @@ export function FindingFlyout({
               </div>
             )}
           </div>
+          <SequenceSteps
+            finding={selected}
+            onOpenRow={(id) => {
+              setFocus({ source: selected.source, id })
+              setView(selected.source)
+            }}
+            onOpenRefs={(refs) => onOpenRefs(selected.source, refs)}
+          />
           <div className="section">
             <h3>Investigation</h3>
             <div className="highlight">

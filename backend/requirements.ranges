@@ -3,7 +3,7 @@
 # An upper bound is the next major (the next minor for 0.x packages that break on minors); raising
 # one is a change to test, not a routine bump. The file is not named *.in on purpose: Dependabot
 # would then re-resolve the lock for Linux alone and drop the packages only Windows needs.
-Django>=6.1.1,<7
+Django>=6.1.4,<7
 waitress>=3.0.2,<4
 python-dotenv>=1.2.3,<2
 PyYAML>=6.0.3,<7
@@ -14,7 +14,7 @@ PyYAML>=6.0.3,<7
 evtx>=0.13.1,<0.14
 extract-msg>=0.56.1,<0.59
 oletools>=0.60.2,<0.61
-pypdf>=6.19.0,<8
+pypdf>=7.2.0,<8
 puremagic>=2.2.0,<3
 confusable-homoglyphs>=3.3.1,<4
 dnspython>=2.8.0,<3

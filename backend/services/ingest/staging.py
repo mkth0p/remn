@@ -23,8 +23,9 @@ GIB = 1024**3
 # suffixes: a 7z archive expanded to be read, the event logs staged for one engine run, and the
 # folder a parse process works in.
 DIRECTORY_SUFFIXES = (".7z", ".evtx", ".parse")
-# the largest archive member copied out for parsing, however much the staging area may hold.
-MEMBER_MAX = 4 * GIB
+# the largest archive member copied out for parsing, however much the staging area may hold: a
+# domain controller's Security log can pass 4 GiB, and member_ceiling() keeps it to half the area.
+MEMBER_MAX = 64 * GIB
 # without a configured total the staging area may use the free space of its disk, less a reserve
 # for the case stores, which grow as staged evidence is ingested, and for the system: a tenth of
 # the disk, and never more than 10 GiB of it.
@@ -166,5 +167,5 @@ def release(token: int | None) -> None:
 def member_ceiling() -> int:
     """The largest archive member copied out for parsing: half what the staging area may hold, so
     one member of a small upload cannot fill the area every other upload shares, and never more
-    than 4 GiB."""
+    than MEMBER_MAX."""
     return min(MEMBER_MAX, capacity()[0] // 2)

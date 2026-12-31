@@ -6,8 +6,8 @@
     python tools/third_party_notices.py --texts    # also rewrite the licence texts of the browser application
 
 The packages are read from the files an install or a build really reads, as tools/sbom.py reads
-them: backend/requirements.txt and backend/requirements-optional.txt (with uv's "# via" lines, which
-say why each package is there), frontend/package-lock.json (development packages left out) and
+them: backend/requirements.txt, backend/requirements-optional.txt and backend/requirements-disk.txt
+(with uv's "# via" lines, which say why each package is there), frontend/package-lock.json (development packages left out) and
 frontend/wasm/evtx/Cargo.lock.
 
 Licences. A Python package's licence is the one its installed metadata declares, when the version
@@ -138,9 +138,10 @@ def _platform(marker: str) -> str:
 
 
 def python_packages(root: Path = ROOT) -> tuple[dict[str, Package], dict[str, Package]]:
-    """The main set, and the packages the optional set adds to it."""
+    """The main set, and the packages the optional sets add to it."""
     main = python_lock(root / "backend" / "requirements.txt")
-    optional = {n: p for n, p in python_lock(root / "backend" / "requirements-optional.txt").items() if n not in main}
+    added = {**python_lock(root / "backend" / "requirements-optional.txt"), **python_lock(root / "backend" / "requirements-disk.txt")}
+    optional = {n: p for n, p in sorted(added.items()) if n not in main}
     return main, optional
 
 

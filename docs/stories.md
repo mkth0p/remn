@@ -433,6 +433,16 @@ reaches, its kind, why (`basis`), how surely and the records it rests on (`refs`
 | process tree | a program of one story descends, within six generations, from a program of another story's flags or of its person's session (a `runas`) | strong |
 | one record names both | one record whose two people are two stories' subjects: a password reset of one by the other, an account enabled | the weaker of the two names |
 | on the host then | a host's flag that names no one, and the people who were on the host then (a session open, or their own flagged steps within fifteen minutes): its story and theirs | medium for the one person on it with a flag of their own within two days; weak for each of two people or more, or for one with no flag of their own |
+| the intruder's own mark | something the intruder left, in a finding of both stories: an address or a domain outside the organisation, a file by its name or its SHA-256, a service or a task they made, the network-facing worker process they ran through (`mark`) | medium, within thirty days; an address outside joins two subjects within the two days that also part a person's own flags |
+| the same host again | a host with a sure finding twice, more than two days and at most a week apart (`again`) | medium |
+
+A mark has to be the intruder's own. At least half of the hosts that show it show it in a finding
+(on a server case the hosts are counted over the whole case, on a browser case over the records
+the engine was given); a file of Windows or of Program Files, one of the ten thousand most visited
+domains, a tool's usual service (PsExec's) and what only a rule known to fire on clean machines
+found are no marks; one that more than twenty subjects share joins none of them; and a finding
+marked false positive leaves no mark. A server that refused the address that broke into another
+does not join it: an attempt that failed is no mark.
 
 A weak link is shown on the story but joins nothing; a hop from a person who was one of several
 on a host when its flags were raised is weak too, since it makes no one's the more. A link never
@@ -447,16 +457,24 @@ The build lists its incidents (`incidents`), the highest-scoring first: `id`, a 
 two highest-scoring stories, its `stories` in time order, `start`, `end`, `severity` (its worst story's),
 `score` (its best story's), `people`, `hosts`, `cut` and `cutStories`. Each story says its
 incident (`incident`, or null) and its links (`links`: `story`, `kind` of `hop`, `credentials`,
-`process`, `record` or `session`, `basis`, `confidence`, `refs`), the surest first; a host story
+`process`, `record`, `session`, `mark` or `again`, `basis`, `confidence`, `refs`), the surest first; a host story
 says what it stands on (`standing`). An incident is not a campaign: a campaign is the stories
 that share the attacker's infrastructure, which can be one actor's separate intrusions; an
 incident is the stories one intrusion's own records join. Campaigns are read as before.
 
-The page lists an incident's stories together, in time order, where its first story stood, under
-a line that says "one intrusion", how many stories and over what span; it says "one intrusion"
-since the app's own incidents are the rules' findings grouped. An open story lists the stories it
+When some of an incident's stories stay apart by decision, the page lists them together, in time
+order, under a line that says "one intrusion", how many stories and over what span; it says "one
+intrusion" since the app's own incidents are the rules' findings grouped. An open story lists the stories it
 links to, each with its kind, confidence and basis, one click away, and a host story says what it
 stands on.
+
+**One incident reads as one story.** The page and the report show the stories of an incident as
+one, under the name of the incident: their steps in time order, a record two of them hold once,
+the phases, hosts and people of all. The story the analyst decided, or the highest-scoring one
+when none is decided, carries the notes and the decisions. A story that was decided on its own
+(another verdict, false positive, split, merged elsewhere) stays as decided. Under the
+story's head, "One incident, read from N stories" lists them, each with the link that joins it, and
+"not part of it" takes one out with a reason ([Decisions](#decisions)).
 
 ## Where it stops
 
@@ -524,7 +542,9 @@ into another.
 
 **Merge and split.** "merge into another story" reads a story as part of another, with a reason:
 its steps join the other's in time order, the list no longer shows it and marks the other "+1
-merged". "split the story here" makes a step and the steps after it a story of their own, the
+merged". Several stories ticked in the list are merged at once into the highest-scoring one, with one
+reason. A story the build joined to an incident is taken out with "not part of it", which holds after
+every rebuild; its Decisions tab puts it back. "split the story here" makes a step and the steps after it a story of their own, the
 "second part", which takes its own decision; a story is split once, and not at its first step.
 Both are overrides applied to the engine's stories after each build, never changes to the
 engine, and the Decisions tab undoes them. A story decided benign or false positive takes

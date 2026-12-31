@@ -1,6 +1,6 @@
 import { getDb, type Evidence, type Finding } from '../db/schema'
 import { evidenceIssue } from './reportHtml'
-import { packageCoverageIssues } from './packageCoverage'
+import { holdsFiles, packageCoverageIssues } from './packageCoverage'
 import { EN, type ReportText } from './reportText'
 
 /**
@@ -33,7 +33,7 @@ export interface PreflightInput {
 /** The checks, labelled in the words of a report's language (the interface reads them in English). */
 export function preflightChecks(p: PreflightInput, t: ReportText = EN): PreflightCheck[] {
   const w = t.preflight
-  const incomplete = p.evidence.filter((e) => (e.kind === 'package' ? packageCoverageIssues(e).length > 0 : !!evidenceIssue(e)))
+  const incomplete = p.evidence.filter((e) => (holdsFiles(e) ? packageCoverageIssues(e).length > 0 : !!evidenceIssue(e)))
   const unverified = p.evidence.filter((e) => e.integrity !== 'verified')
   const rules = p.rules
   const rulesProblem = !rules ? w.unknown : rules.lastRun == null ? w.notRun : rules.errors ? w.failed(rules.errors) : rules.evidenceAfter ? w.after(rules.evidenceAfter) : ''

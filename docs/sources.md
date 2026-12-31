@@ -3,7 +3,7 @@
 Mixed host investigation collections are described in [Investigation packages](packages.md),
 including structured artifact adapters, snapshots and member coverage.
 
-REMN reads three kinds of evidence and turns them into two tables, events and mails, so
+REMN reads four kinds of evidence and turns them into two tables, events and mails, so
 that search, facets, the timeline, the rules, the attack chains and the AI tools work
 the same way whatever the file came from. Every dropped file is hashed with SHA-256 in
 the browser before it leaves, and again on the server, and the Evidence page keeps that
@@ -162,6 +162,11 @@ events table:
   Exchange admin centre's downloadable enhanced summary and extended reports.
 
 A `.zip` of a whole acquisition folder is walked.
+
+The session a record belongs to is kept wherever the log states it, among them the
+`DeviceProperties` of the audit log's sign-ins, one field each (`DeviceProperties.SessionId`).
+Graph's v1.0 sign-in export leaves the session and token ids out: export from the beta endpoint,
+with the non-interactive sign-ins, to follow a stolen session ([Sessions](sessions.md)).
 
 An Azure Monitor record holds the record under `properties`, with the names of the Graph
 record, and its category says what it is: it gives the row its Graph form gives, the record's
@@ -352,7 +357,8 @@ MailItemsAccessed names each message it read, and a delete or move each message 
 touched: `data.InternetMessageId` keeps those ids (the first 1,000; beyond that
 `data["InternetMessageId.total"]` gives the number), written the way the mailbox stores
 `messageId`. An audit record opens the messages it names in the mailbox evidence, and a
-message opens the audit records that name it.
+message opens the audit records that name it. The [Mailbox exposure](exposure.md) page reads
+the same records to answer which messages an attacker reached.
 
 `rules/m365/bec.yaml` ships 37 rules for this data: inbox rules that forward or hide
 mail, mailbox and transport-rule forwarding, delegate permissions, MailItemsAccessed
@@ -432,3 +438,45 @@ Defender for Endpoint does not record every event the host does, and records non
 Security log besides logons, nor any PowerShell script block: a timeline is thinner than the
 device's own logs. A DNS record without its query (`DnsQueryString`) stays a Defender row.
 `samples/synthetic/make_mde.py` writes an invented scenario in both forms.
+
+## ISO, IMG and virtual disk files
+
+A lure often arrives inside a disk image, because files taken out of a mounted image could lose
+the mark that says they came from the Internet. ISO 9660 (with Joliet and Rock Ridge), UDF, FAT
+and NTFS images, bare or partitioned, and VHD and VHDX disks are listed file by file, whether they
+are mail attachments, members of a package or dropped on their own. Files Windows would hide are
+listed and marked. Every shortcut found has its target, arguments and icon read, and the rules see
+them as they see those of a shortcut attached directly.
+
+The reader is REMN's own, in a process with its own limits. An image it cannot read is an error
+with the reason. UDF volumes with a metadata partition are not checked against a sample.
+
+## Disk images
+
+A whole disk is read where it lies on the server, never uploaded and never written to: E01 (EWF),
+raw and split raw, VMDK, VHD, VHDX, QCOW2, VDI and ISO, in a folder named by
+`FORENSIC_EVIDENCE_DIRS` ([setup](setup.md#disk-images)). It needs a server-store case. The Evidence
+page lists the folders, opens an image to show its volumes, then hashes it and reads it into the
+case, where its rows are searched, matched by the rules and put on the timeline like any others.
+
+From a Windows installation it reads the event logs, prefetch, the triage artifacts of a
+[collection](packages.md#triage-collections), the recycle bin and the accounts; the `$MFT` and the
+USN journal are an option, at most 500,000 records each. From a Linux one, its logs, accounts,
+scheduled tasks, services and shell histories. A volume without an operating system is listed file
+by file. NTFS needs nothing more than the main install; ext, XFS, Btrfs and FAT volumes need the
+packages of `backend/requirements-disk.txt`.
+
+The detail of the evidence has a line for each volume and each extractor: read whole, read in part,
+not on this disk, encrypted, not read or failed, with the reason. An image that cannot be opened is
+an error, never an empty case.
+
+What it does not do:
+
+- Encrypted volumes (BitLocker, LUKS) are recognised and not opened. Shadow copies are counted and
+  not read. Deleted files are not recovered.
+- One operating system is read per disk.
+- Encrypted and logical EnCase files (Ex01, L01) and AD1 are refused, as is a QCOW2 snapshot
+  without the disk it is based on.
+- A job stopped by a restart of the server is not taken up again: remove the evidence and add the
+  image again.
+- An event log over 256 MiB is read, but not handed to Hayabusa.

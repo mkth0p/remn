@@ -4,6 +4,7 @@ import {
   decideStory,
   deleteStoryDecision,
   dropStepCall,
+  keepApart,
   mergeInto,
   putBack,
   setCall,
@@ -12,6 +13,7 @@ import {
   splitId,
   takeOut,
   type DecisionSource,
+  type MergedStory,
   type StepCall,
   type StoryDecision,
   type StoryDecisions,
@@ -111,6 +113,18 @@ export function storyDecisionActions({
     setStoryId(target.story.id)
     setStepId(null)
   }
+  const mergeAll = async (target: StoryView, others: StoryView[], reason: string, orgs?: string[]) => {
+    for (const v of others) await decide(v.sources[0], (d) => mergeInto(d, storyAnchor(target.base, identities), reason, orgs))
+    setStoryId(target.story.id)
+    setStepId(null)
+  }
+  // the story taken out opens: it is the one the analyst was reading
+  const apart = async (m: MergedStory, reason: string) => {
+    await decide(m, (d) => keepApart(d, reason))
+    setStoryId(m.story.id)
+    setStepId(null)
+  }
+  const rejoin = (v: StoryView) => decide(v.sources[0], (d) => delete d.apart)
   const attachDecision = async (key: string) => {
     if (view) setDecisions(await attachStoryDecision(kase.id!, key, view.sources[0], identities))
   }
@@ -125,7 +139,7 @@ export function storyDecisionActions({
     setStoryId(v.base.id)
   }
   const unmerge = (v: StoryView, m: DecisionSource | null) => decide(m ?? v.sources[0], (d) => delete d.merge)
-  return { decide, decideStep, stepOut, split, merge, attachDecision, dropDecision, undoCall, undoStep, dropLost, putBackOut, unsplit, unmerge }
+  return { decide, decideStep, stepOut, split, merge, mergeAll, apart, rejoin, attachDecision, dropDecision, undoCall, undoStep, dropLost, putBackOut, unsplit, unmerge }
 }
 
 /** A step's records: one opens in its detail, several mails open on the Mails page, several events on the Events page. */

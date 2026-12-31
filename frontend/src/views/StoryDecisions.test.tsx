@@ -251,7 +251,7 @@ describe('the list of decisions', () => {
     })
     decisions = on('s-host', (d) => mergeInto(d, storyAnchor(engine('s-lena'), RES.identities), 'the same intrusion'), decisions)
     const view = viewOf(views(decisions), 's-lena')
-    const h = { onOpenStep: vi.fn(), onUndoCall: vi.fn(), onUndoStep: vi.fn(), onDropLost: vi.fn(), onPutBack: vi.fn(), onUnsplit: vi.fn(), onUnmerge: vi.fn() }
+    const h = { onOpenStep: vi.fn(), onUndoCall: vi.fn(), onUndoStep: vi.fn(), onDropLost: vi.fn(), onPutBack: vi.fn(), onUnsplit: vi.fn(), onUnmerge: vi.fn(), onRejoin: vi.fn() }
     render(<DecisionsPanel view={view} {...h} />)
     const panel = screen.getByRole('region', { name: 'Decisions on the story' })
     expect(panel.textContent).toContain('seen on the firewall too')
@@ -272,7 +272,9 @@ describe('the list of decisions', () => {
 
   it('says a story with no decision is open', () => {
     const noop = () => {}
-    render(<DecisionsPanel view={viewOf(views(), 's-host')} onOpenStep={noop} onUndoCall={noop} onUndoStep={noop} onDropLost={noop} onPutBack={noop} onUnsplit={noop} onUnmerge={noop} />)
+    render(
+      <DecisionsPanel view={viewOf(views(), 's-host')} onOpenStep={noop} onUndoCall={noop} onUndoStep={noop} onDropLost={noop} onPutBack={noop} onUnsplit={noop} onUnmerge={noop} onRejoin={noop} />,
+    )
     expect(screen.getByText(/^Open: no decision yet/)).toBeTruthy()
     expect(screen.getByText('No step confirmed or disputed.')).toBeTruthy()
     expect(screen.getByText('None: every record the build ties to the story is in it.')).toBeTruthy()

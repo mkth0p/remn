@@ -14,8 +14,8 @@ row's values in a server case, the engine's report read by REMN's parser in the 
 store), so an incident holds the findings of both engines on that event. Where a converted
 Sigma pack is enabled, the same rule on the same record still gives one finding from each
 engine. An
-archive of event logs gives it its `.evtx` members, up to half the staging area (4 GiB at
-most); records exported as XML and cloud exports are not its input, and its summary says they
+archive of event logs gives it its `.evtx` members, up to half the staging area (64 GiB
+at most); records exported as XML and cloud exports are not its input, and its summary says they
 were not scanned. In a package the logs are held for it in at most 256 MiB of staging; a log
 read after that is parsed but not scanned, its member says so, and the engine's line in the
 ingest log counts those logs (`notScanned` in its summary, as for an archive past its share). The rules run in REMN's own
@@ -79,6 +79,13 @@ the linked lab, and runs the same in both engines. `tools/evtx_attack_samples.py
 job hold the detections in place: the job fails when a rule that identifies a sample's
 attack stops firing on it, or when the engines disagree on any sample.
 
+`sequences.yaml` (Windows, and one for Microsoft 365) holds rules on several events in order within
+a time window: ransomware preparation, a network session that installs a service or a task, a
+program dropped by a script, run and connecting outside, remote desktop switched on then used, a
+mailbox takeover. They detect no recording the other rules miss; each gathers what several findings
+say apart into one, with the records of each step
+([2026-12-25-sequence-rules.md](reviews/2026-12-25-sequence-rules.md)).
+
 `directory.yaml` reads what a domain controller's Security log says about the directory itself:
 account control flags that weaken an account (no password required, reversible encryption,
 DES only, no Kerberos pre-authentication) or grant delegation, resource-based delegation
@@ -134,6 +141,16 @@ upload clients, msdtc started by another program). It was written after studying
 recordings, so attack_data does not count as held out for it (`WRITTEN_AGAINST`); its rules
 fire on none of the evtx-baseline machines and, so far, on no recording of EVTX-to-MITRE-Attack
 or EVTX-ATTACK-SAMPLES that the other rules miss.
+
+`rules/collection/web-server.yaml` reads web server logs ([Web servers](webservers.md)): commands in a
+script's parameters, scripts in upload folders or named as known web shells, scripts written by PUT,
+answered path traversal, SQL injection, Log4Shell lookups, ProxyShell and ProxyLogon, ToolShell,
+NemesIIS, PHP code execution, secret files served, scanners, bursts of missing pages, password guessing
+and large archives downloaded. They read the address of a request and its answer's status, never a
+body, so a web shell driven by POST shows through where its script is, not through its commands. Flaws
+of a single product other than those named are not covered. These rules have no committed measure yet;
+on two public logs of ordinary traffic and attack (55,689 requests to an Exchange server and 2,630 to a
+Magento shop) they raised one high and twelve low findings, and none.
 
 The SigmaHQ packs keep their upstream levels except where `rules/community/levels.json`
 changes them, which the pack loader applies and a re-import leaves alone. 110 low rules that
@@ -276,10 +293,10 @@ Recorded attacks, at the versions measured:
   converted from): 459 recordings, each made by a rule's author for that rule;
 - EVTX-ATTACK-SAMPLES (`4ceed2f`): 278 recordings, with the rules reviewed as
   identifying each (`tests/fixtures/evtx-attack-samples/expected.json`);
-- the Office 365 and Entra ID datasets of Splunk attack_data (`7a5e9d5`): 67
-  recordings, each labelled with its ATT&CK technique. 25 more are Entra directory
-  audit logs in the Azure Monitor form, other Azure Monitor records and Splunk search
-  exports, which REMN does not read;
+- the Office 365 and Entra ID datasets of Splunk attack_data (`7a5e9d5`): 86
+  recordings, each labelled with its ATT&CK technique. 19 of them are Entra directory audit logs
+  in the Azure Monitor form, read since 2026-12-25; 6 more are other Azure Monitor records and
+  Splunk search exports, which REMN does not read;
 - EVTX-to-MITRE-Attack (`4748560`): 279 recordings, each labelled with the ATT&CK technique of
   the folder it is filed in. No rule was written against it before it was first measured
   ([the head-to-head](reviews/2026-09-25-head-to-head.md)); the rules written since after
@@ -320,17 +337,13 @@ machines a quarter less, half when it fired on every one of them
 
 Mail rules are calibrated on mail corpora instead (below).
 
-The committed measure was taken on 2026-09-25; the 116 rules whose logic changed on 2026-11-19
-(12 of REMN's own, and 104 of the SigmaHQ packs, converted again with the case of a regex kept
-and keywords written as events hold them) were measured again that day on the same versions, and
-94 rules on 2026-11-20 with `--rules`: the 92 that had no measure (the directory, other-product,
-PowerShell-command and technique-gap rules of 2026-09-26, the discovery burst, and eight
-Microsoft 365 rules) and two whose patterns were bounded that day, which detect what they
-detected before. In
-it, 1,038 of the 3,101 event rules measured fire on a recording of what they look for, 2,060 are
+The committed measure was taken on 2026-12-25, every rule at once, after the Entra audit logs above
+became readable and with the rules on web server logs and the sequence rules in. The 18 rules on web
+server logs have no recording here to be measured on. In
+it, 1,042 of the 3,128 event rules measured fire on a recording of what they look for, 2,083 are
 leads and 3 cannot run without a case setting; 457 of the 457 SigmaHQ rules with a sample fire
 on it; on the clean machines 170 of
-the 2,852 rules whose log sources they have fired at least once. A recording counts as detected
+the 2,858 rules whose log sources they have fired at least once. A recording counts as detected
 when a rule of its technique raises a finding of any severity anywhere in the file; whether that
 finding is on the attack's own events is not checked. Counted that way, the rules enabled by
 default (the core rules and the two default SigmaHQ packs) detect 249 of the 535 attack_data
@@ -341,10 +354,11 @@ yet and is shown as unmeasured, and a rule changed since as changed;
 `tests/backend/test_rule_measures.py` warns while any rule is in either state.
 Measuring found SigmaHQ rules that could never fire (the AppX deployment channel, comparisons
 with true) and PowerShell rules blind to PowerShell 7's log, since fixed in the converter.
-EVTX-to-MITRE-Attack, added as a source on 2026-09-25, gave 52 leads their first recorded
-attack, seven of them REMN's own (AS-REP roasting, Kerberos pre-authentication brute force, audit
+EVTX-to-MITRE-Attack, added as a source on 2026-09-25, gave 55 leads their first recorded
+attack, ten of them REMN's own (AS-REP roasting, Kerberos pre-authentication brute force, audit
 policy and firewall changes, the system time changed, a ticket asked for with RC4, WMI command
-output read through the admin share); attack_data's Windows datasets, added the
+output read through the admin share, and three sequence rules: ransomware preparation, a network
+session that deploys, a file written to a share then run as a service); attack_data's Windows datasets, added the
 same day, gave 145, 12 of them REMN's own (Kerberoasting, password spraying, a suspicious DNS
 query, a member added to a security group, and eight of the rules measured on 2026-11-20:
 directory permissions and server objects, an account's security weakened, a CA backup, SQL

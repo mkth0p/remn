@@ -5,6 +5,7 @@
 import { getDb, type MailRow } from '../db/schema'
 import { compileCond, longRegexValue, ruleApplicable, ruleEventIds, ruleFields, ruleReadFields, runRule, type PresentSelectors, type Rule, type RuleDiag } from '../rules/engine'
 import type { Row, SettingsLike } from '../rules/filter'
+import { ruleScope } from '../rules/sequence'
 import { replaceFindings } from '../data/findingReviews'
 
 export interface RunRequest {
@@ -106,7 +107,7 @@ function keepFor(fields: Set<string>): Keep {
 /** Cache key of the event subset a rule reads: its pinned eventIds, or '*' for a full scan. */
 function subsetKey(rule: Rule): string | null {
   if (rule.source !== 'events') return null
-  const ids = ruleEventIds(rule.where)
+  const ids = ruleEventIds(ruleScope(rule))
   return ids
     ? ids
         .slice()
@@ -197,13 +198,14 @@ async function run(req: RunRequest): Promise<void> {
       }
       let rows: Row[]
       let thenRows: (() => Row[]) | undefined
-      const fields = ruleFields(rule.where)
+      const scope = ruleScope(rule)
+      const fields = ruleFields(scope)
       if (rule.source === 'events') {
-        const where = compileCond(rule.where, settings)
+        const where = compileCond(scope, settings)
         // a row whose value its regular expressions read only the start of reaches the rule, which counts it
         const long = longRegexValue(rule)
         const pred = long ? (r: Row) => where(r) || long(r) : where
-        rows = await subset(key, ruleEventIds(rule.where), pred)
+        rows = await subset(key, ruleEventIds(scope), pred)
         if (rule.then?.where) {
           const thenPred = compileCond(rule.then.where, settings)
           const thenFields = ruleFields(rule.then.where)

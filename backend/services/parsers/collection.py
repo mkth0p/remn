@@ -14,6 +14,8 @@ from itertools import chain, islice
 from pathlib import PurePosixPath
 from typing import Any
 
+from services.parsers import systeminfo, weblog
+
 VERSION = "collection/1"
 CATEGORIES = {
     "autoruns": "autorun",
@@ -166,7 +168,7 @@ def sniff_category(name: str, head: bytes) -> str | None:
     text = head[:4096].decode("utf-8", "replace")
     if "Microsoft DHCP Service Activity Log" in text or any(_DHCP_HEADER.match(line) for line in text.splitlines()[:80]):
         return "dhcp"
-    return _ez_header_kind(head)
+    return weblog.sniff(head) or _ez_header_kind(head)
 
 
 def category(name: str) -> str | None:
@@ -182,6 +184,8 @@ def category(name: str) -> str | None:
     stem = key(parts[-1].rsplit(".", 1)[0]) if parts else ""
     if stem.startswith(DHCP_PREFIXES) or any(key(part) == "dhcp" for part in parts[:-1]):
         return "dhcp"
+    if web := weblog.category(name):
+        return web
     for prefix, kind in VELOCIRAPTOR:
         if stem.startswith(prefix):
             return kind
@@ -561,7 +565,7 @@ MAX_PARSE_BYTES = 64 * 1024**2
 # normalised, so its size costs time, not memory. MFTECmd's $MFT and $J output and Velociraptor's
 # event log, MFT and USN results run to gigabytes, and cutting them at 64 MiB kept the first few
 # percent of the volume and lost the rest. They are read to the package's own per-member ceiling.
-MAX_STREAM_BYTES = 4 * 1024**3
+MAX_STREAM_BYTES = 64 * 1024**3
 # How much of an export its date order is read from.
 DATE_SAMPLE_BYTES = 1024**2
 # What one JSON record may hold in memory while it is parsed. Larger than any record a collector
@@ -925,14 +929,23 @@ def records(path: str, name: str, notes: dict[str, Any] | None = None) -> Iterat
             notes["dayFirst"] = order
         # Lenient because the encoding above is chosen, not guessed at random: what "replace"
         # covers here is a corrupt byte in one line, and losing the file over that helps nobody.
-        budget = MAX_STREAM_BYTES if name.lower().endswith((".csv", ".tsv", ".json", ".jsonl", ".ndjson")) else MAX_PARSE_BYTES
+        budget = (
+            MAX_STREAM_BYTES if name.lower().endswith((".csv", ".tsv", ".json", ".jsonl", ".ndjson")) or category(name) in weblog.KINDS else MAX_PARSE_BYTES
+        )
         with io.TextIOWrapper(io.BufferedReader(_ByteBudget(raw, budget)), encoding=encoding, errors="replace", newline="") as fh:
             if category(name) == "defender" and name.lower().endswith((".txt", ".log")):
                 yield from _defender_records(fh, name, notes)
             elif category(name) == "dhcp":
                 yield from _dhcp_records(fh, notes)
+            elif category(name) in weblog.KINDS:
+                yield from weblog.records(fh, str(category(name)), name, notes)
             elif name.lower().endswith((".txt", ".log")):
                 head = list(islice(fh, 200))
+                if category(name) == "system" and systeminfo.looks_like("".join(head)):
+                    record = systeminfo.parse(chain(head, fh))
+                    if record is not None:
+                        yield record
+                        return
                 if _looks_like_reg_query(head):
                     yield from _reg_query_records(chain(head, fh), notes)
                     return
@@ -1272,6 +1285,8 @@ def _normalize(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if category(name) == "dhcp":
         return _dhcp_row(raw, index, context), []
+    if (web := category(name)) in weblog.KINDS:
+        return weblog.normalize(raw, str(web), index, context), []
     if category(name) == "deception":
         from services.parsers.deception import normalize as normalize_deception
 
@@ -1500,6 +1515,8 @@ def _normalize(
             more.extend({"ts": ms, "description": "prefetch earlier run"} for ms in earlier)
     label = row.get("taskName") or row.get("serviceName") or row.get("image") or row.get("path") or get("Name", "DisplayName", "UserName") or kind
     row["summary"] = f"{kind}: {label}"[:2000]
+    if kind == "system" and "UpdatesListed" in raw:
+        row["summary"] = systeminfo.summary(raw)[:2000]
     if kind == "autorun" and row.get("targetObject"):
         launches = f" -> {row['image']}" if row.get("image") else ""
         row["summary"] = f"autorun: {row['targetObject']}\\{row.get('name') or ''}{launches}"[:2000]

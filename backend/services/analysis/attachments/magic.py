@@ -10,6 +10,7 @@ from typing import Any
 import puremagic
 
 from services.common import read_zip_member
+from services.parsers import images
 
 # Extension -> category. Categories drive the risk scoring.
 DANGEROUS_EXT: dict[str, str] = {
@@ -312,6 +313,13 @@ def identify(data: bytes, filename: str | None = None) -> dict[str, Any]:
     if len(data) > 0x8006 and data[0x8001:0x8006] == b"CD001":
         result.update({"ext": "iso", "mime": "application/x-iso9660-image", "description": "ISO 9660 disk image", "confidence": 0.99})
         return result
+    image = images.is_image_bytes(data)
+    if image:
+        said = {"iso": "Raw CD image", "udf": "UDF disk image", "vhd": "Virtual hard disk (VHD)", "vhdx": "Virtual hard disk (VHDX)", "img": "Raw disk image"}[
+            image
+        ]
+        result.update({"ext": image, "mime": "application/x-raw-disk-image", "description": said, "confidence": 0.95})
+        return result
     if head.startswith(b"\xe4\x52\x5c\x7b\x8c\xd8\xa7\x4d\xae\xb1\x53\x78\xd0\x29\x96\xd3"):
         result.update({"ext": "one", "mime": "application/onenote", "description": "OneNote section", "confidence": 0.99})
         return result
@@ -426,8 +434,10 @@ _EQUIVALENT: dict[str, set[str]] = {
     "webp": {"webp"},
     "ics": {"ics", "txt"},
     "pdf": {"pdf"},
-    "iso": {"iso", "img"},
-    "img": {"img", "iso"},
+    "iso": {"iso", "img", "udf", "bin"},
+    "img": {"img", "iso", "udf", "bin", "vhd"},
+    "udf": {"udf", "iso", "img"},
+    "vhd": {"vhd", "vhdx"},
     "cab": {"cab"},
     "one": {"one"},
 }

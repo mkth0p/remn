@@ -1,0 +1,15 @@
+# The file systems of a disk image beyond NTFS, as ranges: what a Linux disk and a data volume need.
+# NTFS, the containers (E01, VMDK, VHD...) and the volume systems come with dissect.target in the main
+# set. The file an install reads is requirements-disk.txt, written from this one by
+# tools/lock_requirements.sh. Install it into the same environment, after the main set:
+#   Windows:        .venv\Scripts\python.exe -m pip install --require-hashes -r backend\requirements-disk.txt
+#   Linux / macOS:  .venv/bin/python -m pip install --require-hashes -r backend/requirements-disk.txt
+# Every one of them is AGPL-3.0-or-later. Not named *.in for the reason given in requirements.ranges.
+-c requirements.txt
+
+# ext2, ext3 and ext4; XFS; Btrfs (Linux)
+dissect.extfs>=3.15,<4
+dissect.xfs>=3.13,<4
+dissect.btrfs>=1.10,<2
+# FAT and exFAT: USB sticks, EFI system partitions
+dissect.fat>=3.13,<4

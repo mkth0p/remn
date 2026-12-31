@@ -1,8 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { caseLevel, DETECTION_LEVELS, lowestLevel, NEVER, raised, ruleNoise, ruleRaises, ruleTopSeverity, severityFloor, severityFloors, UNMEASURED_FLOOR } from './detectionLevel'
+import type { Finding } from '../db/schema'
+import { stepRefs } from '../rules/sequence'
+import { caseLevel, DETECTION_LEVELS, foldBelowLevel, lowestLevel, NEVER, raised, ruleNoise, ruleRaises, ruleTopSeverity, severityFloor, severityFloors, UNMEASURED_FLOOR } from './detectionLevel'
 import type { RuleMeasure } from './ruleMeasures'
 
 const clean = (findings: number, of = 7): RuleMeasure => ({ hits: 1, of: 2, clean: { findings, events: findings, machines: Math.min(findings, of), scope: 1000, of } })
+
+describe('folding the findings of a sequence rule', () => {
+  const finding = (key: string, refs: number[], recordKeys: string[], rows: [string, number, number][]): Finding =>
+    ({
+      ruleId: 'win-seq',
+      key,
+      title: 'seq',
+      severity: 'high',
+      ts: 1,
+      entities: { computer: 'WS01' },
+      count: refs.length,
+      refs,
+      recordKeys,
+      steps: rows.map(([name, n, ts]) => ({ name, rows: n, ts })),
+    }) as unknown as Finding
+  it('keeps the rows of each step together, with their record keys', () => {
+    const a = finding('a', [1, 2, 3], ['k1', 'k2', 'k3'], [['one', 1, 50], ['two', 2, 60]]) // prettier-ignore
+    const b = finding('b', [4, 2, 5], ['k4', 'k2', 'k5'], [['one', 1, 10], ['two', 1, 60], ['three', 1, 70]]) // prettier-ignore
+    const [f] = foldBelowLevel([a, b], { 'win-seq': NEVER })
+    expect(stepRefs(f)).toEqual([
+      { name: 'one', rows: 2, ts: 10, refs: [1, 4] },
+      { name: 'two', rows: 2, ts: 60, refs: [2, 3] },
+      { name: 'three', rows: 1, ts: 70, refs: [5] },
+    ])
+    expect(f.refs.map((r) => `k${r}`)).toEqual(f.recordKeys)
+  })
+})
 
 describe('the detection level', () => {
   it('takes a rule noise as its clean findings per machine that logs what it reads, half a finding added', () => {

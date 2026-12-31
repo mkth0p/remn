@@ -53,6 +53,11 @@ Nothing, unless the analyst switches it on:
 The [AI page](ai.md) describes the transports. The public-corpus harness and the rule
 pack importer download from their sources on request, never during an investigation.
 
+An outside agent served a case by `backend/remn.py mcp` is one more way out: what its tools
+return goes to whoever runs its model, with pseudonyms unless they are turned off. What it is
+offered and what the pseudonyms do not cover is in
+[command line and MCP server](cli.md#a-case-served-to-an-outside-agent).
+
 ## Hardening in place
 
 - The server binds to `127.0.0.1` and keeps no database. It does not start on an address
@@ -297,7 +302,7 @@ finishes.
   files on disk, the bytes unfinished uploads have announced and not yet sent, and the room set
   aside for the package parses running now; an upload and a parse are given room from this one
   count, one after the other, so two of them are never promised the same free space. One archive
-  member copied out for parsing may take at most half the budget, and never more than 4 GiB.
+  member copied out for parsing may take at most half the budget, and never more than 64 GiB.
 - **Private to the server account.** The staging directory is 0700 and each staged file 0600, so
   evidence in transit is not readable by other accounts on the host.
 - **A ceiling on what one parse holds.** A package parse holds artifacts back to decode them in
@@ -493,6 +498,13 @@ package, whose parsers take longer to load. On an archive of 90,000 synthetic
 events the browser-store stream was 7% slower and the server-store ingest 25% shorter, because
 the parse and the writes to the store then run side by side on two cores.
 
+A parse of a long event log into a server store starts decoder processes of its own
+(`FORENSIC_PARSE_WORKERS`). They inherit what confines it: the account, the network namespace, an
+environment without the server's keys, and the processor-time limit, which each has to itself. The
+parse's memory limit is divided between them, 512 MiB each at the least, so with its decoders a
+parse may hold about twice its limit. They are stopped with it. The server checks every block of
+rows it is sent, as it checks every row: a block of the wrong shape ends the parse with an error.
+
 `FORENSIC_PARSE_ISOLATION=0` parses inside the server process, as before. It is for debugging a
 parser, and it gives up everything above: the parser then runs with the token, the keys and every
 case store in reach, without a memory or a processor-time limit, without a network namespace or
@@ -515,6 +527,19 @@ background jobs follow the same rule: they are listed per case (`GET /api/jobs?c
 a job is read, followed and cancelled only with its case's key, and no answer about a job
 carries the key. Reading a store (an export included) never creates one: a key nobody wrote
 to is a 404.
+
+### Disk images
+
+A disk image is read in place, in a folder the operator named (`FORENSIC_EVIDENCE_DIRS`), and never
+written to. The page sends a path; the server resolves it, links included, and refuses one outside
+those folders. Anyone who may add evidence to a case can open every image in them.
+
+The parse process above does not open the image itself. It starts a second process, the only one
+that loads the disk libraries, with memory and time limits of its own, and talks to it in JSON. An
+audit hook in that process refuses to open any file but the image and its working folder. The hook
+stops a library led astray by a hostile image (a virtual disk that names `/etc/shadow` as its base,
+for example); it does not hold code that has taken the process over, for which the limits of the
+parse process are the boundary.
 
 ## Text in the evidence that addresses the model
 

@@ -1,8 +1,11 @@
 /**
  * The analyst's decisions on stories (docs/stories.md "Decisions"): a decision on each story (open,
  * reviewed, confirmed incident, benign, false positive), a step confirmed or disputed, records taken
- * out of a story, a story merged into another and a story split in two at a step, each with the
- * analyst's reason.
+ * out of a story, a story merged into another, a story split in two at a step and a story kept apart
+ * from the incident the engine reads it in, each with the analyst's reason.
+ *
+ * The stories of one incident (the engine's strong and medium links) read as one story without a
+ * decision; the analyst keeps one apart when it is not part of it.
  *
  * They are overrides of what the engine builds, applied to every build as it comes
  * (applyStoryDecisions): the engine is never asked to build anything else. Each is kept with the
@@ -12,8 +15,10 @@
  * import), since a rebuild regroups steps but does not renumber records.
  */
 import { getDb, type Finding, type Severity } from '../db/schema'
+import type { SpinedStory } from './storyFlow'
 import {
   anchorFit,
+  incidentTitle,
   PHASE_LABEL,
   PHASES,
   refRow,
@@ -24,6 +29,7 @@ import {
   type ReportStory,
   type Story,
   type StoryAnchor,
+  type StoryLink,
   type StoryNotes,
   type StoryPhase,
   type StoryResult,
@@ -94,6 +100,8 @@ export interface StoryDecision {
   out?: RecordsOut[]
   split?: StorySplit
   merge?: StoryMerge
+  /** the story is not part of the incident its links put it in: it reads on its own */
+  apart?: Reasoned
 }
 export type StoryDecisions = Record<string, StoryDecision>
 export const STORY_DECISIONS_KEY = (caseId: number) => `story-decisions-${caseId}`
@@ -125,7 +133,7 @@ export async function updateStoryDecisions(caseId: number, change: (all: StoryDe
   })
 }
 
-const isEmpty = (d: StoryDecision) => !d.call && !d.steps?.length && !d.out?.length && !d.split && !d.merge
+const isEmpty = (d: StoryDecision) => !d.call && !d.steps?.length && !d.out?.length && !d.split && !d.merge && !d.apart
 
 /** An engine story and the key of the decision it is decided under (null before its first). */
 export interface DecisionSource {
@@ -187,6 +195,13 @@ export function splitAt(d: StoryDecision, step: StoryStep, reason: string): void
 
 export function mergeInto(d: StoryDecision, into: StoryAnchor, reason: string, orgs?: string[]): void {
   d.merge = { into, reason: reason.trim(), decidedAt: Date.now(), ...(orgs ? { orgs } : {}) }
+  delete d.apart
+}
+
+/** Take a story out of the incident it reads in, or out of the story it was merged into. */
+export function keepApart(d: StoryDecision, reason: string): void {
+  d.apart = { reason: reason.trim(), decidedAt: Date.now() }
+  delete d.merge
 }
 
 /**
@@ -323,6 +338,35 @@ function threeInThree(firm: { key: string; phase: string }[]): boolean {
   return [...phasesOf.keys()].sort().filter((key) => assign(key, new Set())).length >= 3
 }
 
+const SPINE_MAX = 15
+/**
+ * The spine of stories read as one: each story's anchor and way in, then the rest of the main one's
+ * and of the others', as many as a spine holds.
+ */
+function spineOfAll(all: Story[], steps: StoryStep[]): Partial<SpinedStory> {
+  const spined = all as SpinedStory[]
+  const [base] = spined
+  if (!base.spine) return {}
+  const holder = new Map<string, string>()
+  for (const st of steps) for (const r of st.refs) if (!holder.has(r)) holder.set(r, st.id)
+  // a step whose record another of the stories held already is that story's step; one taken out is gone
+  const here = (ids: string[]) => uniq(ids.map((id) => holder.get(id)).filter((id): id is string => !!id))
+  const ends = spined.flatMap((s) => (s.spineBasis ? [s.spineBasis.anchor, ...s.spineBasis.wayIn.slice(0, 1)] : []))
+  const wanted = here([...ends, ...spined.flatMap((s) => s.spine ?? [])])
+  const kept = new Set(wanted.slice(0, SPINE_MAX))
+  const basis = base.spineBasis
+  return {
+    spine: steps.filter((s) => kept.has(s.id)).map((s) => s.id),
+    spineBasis: basis && {
+      ...basis,
+      anchor: here([basis.anchor])[0] ?? basis.anchor,
+      wayIn: here(spined.flatMap((s) => (s.spineBasis?.wayIn ?? []).slice(0, 1))),
+      cut: spined.reduce((n, s) => n + (s.spineBasis?.cut ?? 0), 0) + wanted.length - kept.size,
+      text: `${basis.text} It also runs through ${all.length === 2 ? 'the other story' : `the ${all.length - 1} other stories`} read as one with it.`,
+    },
+  }
+}
+
 const byIdOnce = <T extends { id: string }>(xs: T[]) => [...new Map(xs.map((x) => [x.id, x])).values()]
 
 /**
@@ -349,8 +393,10 @@ function restate(base: Story, steps: StoryStep[], calls: Map<string, StepCall>, 
   const attacker = uniq(all.flatMap((s) => s.attackerAddresses)).sort()
   const shared = uniq(all.flatMap((s) => s.sharedAddresses ?? [])).sort()
   const { headline, summary } = describe(kept, phases, attacker, hosts, shared)
+  const inside = new Set(all.map((s) => s.id))
   return {
     ...base,
+    ...(merged.length ? { ...spineOfAll(all, steps), links: [...new Map(all.flatMap((s) => s.links ?? []).map((l) => [l.story, l])).values()].filter((l) => !inside.has(l.story)) } : {}),
     id,
     headline,
     summary,
@@ -383,6 +429,14 @@ function restate(base: Story, steps: StoryStep[], calls: Map<string, StepCall>, 
   }
 }
 
+/** A story read as part of another: merged by the analyst, or joined by the build as one incident, with the surest link that ties it. */
+export interface MergedStory {
+  story: Story
+  key: string | null
+  merge?: StoryMerge
+  joined?: Pick<StoryLink, 'kind' | 'basis' | 'confidence'>
+}
+
 /** A story as the page shows it, with the decisions that shaped it. */
 export interface StoryView {
   /** the story as shown: the engine's, or restated from the steps the decisions leave */
@@ -402,8 +456,8 @@ export interface StoryView {
   lostSteps: { call: StepCall; source: DecisionSource }[]
   /** the records taken out of it, with how many of them the engine's story held this build */
   out: { out: RecordsOut; found: number; source: DecisionSource }[]
-  /** the stories merged into it */
-  merged: { story: Story; key: string; merge: StoryMerge }[]
+  /** the stories that read as part of it */
+  merged: MergedStory[]
   /** its split, and whether this build could apply it (its step is still in the story, and not first) */
   split?: StorySplit & { applied: boolean }
   /** its merge into a story this build no longer holds */
@@ -420,13 +474,38 @@ export interface DecidedStories {
   orphans: { key: string; entry: StoryDecision }[]
 }
 
+/** These steps without some records: a step left with none goes. */
+function without(steps: StoryStep[], gone: Set<string>): StoryStep[] {
+  if (!gone.size) return steps
+  return steps.flatMap((st) => {
+    const refs = st.refs.filter((r) => !gone.has(r))
+    if (refs.length === st.refs.length) return [st]
+    return refs.length ? [{ ...st, refs, count: Math.max(refs.length, st.count - (st.refs.length - refs.length)) }] : []
+  })
+}
+
+/**
+ * The stories of an incident that read as one, and the one the others join: a decided one first (the
+ * decision is on the whole), else the highest-scoring. What the analyst decided stays as decided: a
+ * story kept apart, merged by hand, split, dismissed, or decided otherwise than the others reads as it did.
+ */
+function readAsOne<P extends { story: Story; entry?: StoryDecision }>(all: P[]): { base?: P; others: P[] } {
+  const verdict = (p: P) => p.entry?.call?.verdict ?? 'open'
+  const rank = (p: P) => ({ confirmed: 2, reviewed: 1 })[verdict(p) as string] ?? 0
+  const free = all
+    .filter((p) => !p.entry?.apart && !p.entry?.merge && !p.entry?.split && !dismissed(verdict(p)))
+    .sort((a, b) => rank(b) - rank(a) || b.story.score - a.story.score || a.story.start - b.story.start)
+  const [base, ...rest] = free
+  return { base, others: rest.filter((p) => verdict(p) === 'open' || verdict(p) === verdict(base)) }
+}
+
 /** The id of the second part of a split story. */
 export const splitId = (id: string) => `${id}~2`
 
 /**
  * The stories of a build with the analyst's decisions applied, in the build's order: records taken
- * out, steps confirmed and disputed, merged stories read as one (the story merged into keeps its
- * place), split stories as two parts in a row.
+ * out, steps confirmed and disputed, the stories of one incident and merged stories read as one (the
+ * highest-scoring, or the story merged into, keeps its place), split stories as two parts in a row.
  */
 export function applyStoryDecisions(res: StoryResult | null, decisions: StoryDecisions): DecidedStories {
   const stories = res?.stories ?? []
@@ -440,6 +519,7 @@ export function applyStoryDecisions(res: StoryResult | null, decisions: StoryDec
     calls: Map<string, StepCall>
     lost: StoryView['lostSteps']
     out: StoryView['out']
+    gone: Set<string>
   }
   const prep = new Map<string, Prep>()
   for (const s of stories) {
@@ -447,22 +527,18 @@ export function applyStoryDecisions(res: StoryResult | null, decisions: StoryDec
     const entry = key ? decisions[key] : undefined
     let steps = s.steps
     const out: StoryView['out'] = []
+    const gone = new Set<string>()
     if (entry?.out?.length) {
       const held = new Set(s.steps.flatMap((st) => st.refs))
-      const gone = new Set<string>()
       for (const o of entry.out) {
         const refs = o.rows.map(refText)
         refs.forEach((r) => gone.add(r))
         out.push({ out: o, found: refs.filter((r) => held.has(r)).length, source: { story: s, key } })
       }
-      steps = s.steps.flatMap((st) => {
-        const refs = st.refs.filter((r) => !gone.has(r))
-        if (refs.length === st.refs.length) return [st]
-        return refs.length ? [{ ...st, refs, count: Math.max(refs.length, st.count - (st.refs.length - refs.length)) }] : []
-      })
+      steps = without(s.steps, gone)
     }
     const { calls, lost } = matchStepCalls(steps, entry?.steps ?? [])
-    prep.set(s.id, { story: s, key, entry, steps, calls, lost: lost.map((call) => ({ call, source: { story: s, key } })), out })
+    prep.set(s.id, { story: s, key, entry, steps, calls, lost: lost.map((call) => ({ call, source: { story: s, key } })), out, gone })
   }
   // where each merged story goes: the story its target's anchor fits, followed through merges of merges
   const into = new Map<string, string>()
@@ -487,6 +563,17 @@ export function applyStoryDecisions(res: StoryResult | null, decisions: StoryDec
     }
     return cur
   }
+  const joined = new Map<string, MergedStory['joined']>()
+  for (const incident of res?.incidents ?? []) {
+    const { base, others } = readAsOne(incident.stories.map((id) => prep.get(id)).filter((p): p is Prep => !!p))
+    if (!base) continue
+    const group = new Set([base, ...others].map((p) => p.story.id))
+    for (const p of others) {
+      into.set(p.story.id, base.story.id)
+      const [link] = (p.story.links ?? []).filter((l) => l.confidence !== 'weak' && group.has(l.story))
+      joined.set(p.story.id, { kind: link?.kind ?? 'hop', basis: link?.basis ?? incident.label, confidence: link?.confidence ?? 'medium' })
+    }
+  }
   const members = new Map<string, Prep[]>()
   for (const p of prep.values()) {
     const r = root(p.story.id)
@@ -500,16 +587,22 @@ export function applyStoryDecisions(res: StoryResult | null, decisions: StoryDec
     const merged = members.get(s.id) ?? []
     let steps = [...p.steps]
     if (merged.length) {
-      const seen = new Set(steps.map((x) => x.id))
+      // a record two of the stories hold is one step's; one taken out of any of them is out of the whole
+      const held = new Set(steps.flatMap((x) => x.refs))
       for (const m of merged)
-        for (const st of m.steps) {
-          if (seen.has(st.id)) continue
-          seen.add(st.id)
+        for (const st of without(m.steps, held)) {
+          st.refs.forEach((r) => held.add(r))
           steps.push(st)
         }
+      steps = without(steps, new Set([p, ...merged].flatMap((m) => [...m.gone])))
       steps = steps.sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     }
-    const calls = new Map([...p.calls, ...merged.flatMap((m) => [...m.calls])])
+    const calls = merged.length
+      ? matchStepCalls(
+          steps,
+          [p, ...merged].flatMap((m) => m.entry?.steps ?? []),
+        ).calls
+      : p.calls
     const split = p.entry?.split
     const at = split ? steps.findIndex((st) => st.refs.includes(refText(split.from))) : -1
     const parts = at > 0 ? [steps.slice(0, at), steps.slice(at)] : [steps]
@@ -524,7 +617,7 @@ export function applyStoryDecisions(res: StoryResult | null, decisions: StoryDec
     parts.forEach((partSteps, i) => {
       const mine = new Map([...calls].filter(([id]) => partSteps.some((st) => st.id === id)))
       const changed = merged.length > 0 || parts.length > 1 || p.out.length > 0 || [...mine.values()].some((c) => c.verdict === 'disputed')
-      const story = changed
+      let story = changed
         ? restate(
             s,
             partSteps,
@@ -535,6 +628,10 @@ export function applyStoryDecisions(res: StoryResult | null, decisions: StoryDec
         : mine.size
           ? (({ confidence, confidenceBasis }) => ({ ...s, confidence, confidenceBasis }))(restate(s, partSteps, mine, []))
           : s
+      // an incident is about each of its stories; a story merged into another by hand takes that one's name
+      if (merged.some((m) => joined.has(m.story.id))) story = { ...story, title: incidentTitle([s, ...merged.map((m) => m.story)]) }
+      // a story kept apart is in no incident
+      if (p.entry?.apart && story.incident) story = { ...story, incident: null }
       const view: StoryView = i
         ? { ...common, story, part: 'split', call: split?.call, steps: mine, lostSteps: [], out: [], merged: [] }
         : {
@@ -545,7 +642,7 @@ export function applyStoryDecisions(res: StoryResult | null, decisions: StoryDec
             steps: mine,
             lostSteps: [...p.lost, ...merged.flatMap((m) => m.lost)],
             out: [...p.out, ...merged.flatMap((m) => m.out)],
-            merged: merged.map((m) => ({ story: m.story, key: m.key!, merge: m.entry!.merge! })),
+            merged: merged.map((m) => ({ story: m.story, key: m.key, ...(joined.has(m.story.id) ? { joined: joined.get(m.story.id) } : { merge: m.entry!.merge! }) })),
             mergeLost: lostMerge.has(s.id) ? p.entry?.merge : undefined,
           }
       views.push(view)
@@ -587,6 +684,7 @@ export function attachStoryDecision(caseId: number, orphan: string, target: Deci
       out: [...(into?.out ?? []), ...(moved.out ?? [])],
       split: into?.split ?? moved.split,
       merge: into?.merge ?? moved.merge,
+      apart: into?.apart ?? moved.apart,
     }
     if (key !== orphan) delete all[orphan]
   })
@@ -600,7 +698,16 @@ export function deleteStoryDecision(caseId: number, key: string): Promise<StoryD
 
 /** How many decisions shape a view (the count on its Decisions tab). */
 export function decisionCount(view: StoryView): number {
-  return (view.call && view.call.verdict !== 'open' ? 1 : 0) + view.steps.size + view.lostSteps.length + view.out.length + view.merged.length + (view.split ? 1 : 0) + (view.mergeLost ? 1 : 0)
+  return (
+    (view.call && view.call.verdict !== 'open' ? 1 : 0) +
+    view.steps.size +
+    view.lostSteps.length +
+    view.out.length +
+    view.merged.filter((m) => m.merge).length +
+    (view.split ? 1 : 0) +
+    (view.mergeLost ? 1 : 0) +
+    (view.entry?.apart && view.part === 'story' ? 1 : 0)
+  )
 }
 
 /** What a decision whose story is gone holds, in words. */
@@ -611,6 +718,7 @@ export function decisionSummary(d: StoryDecision): string {
     d.out?.length ? `${d.out.length} group${d.out.length === 1 ? '' : 's'} of records taken out` : '',
     d.split ? 'split in two' : '',
     d.merge ? `merged into ${d.merge.into.title}` : '',
+    d.apart ? 'kept apart from its incident' : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -627,6 +735,8 @@ export interface ReportStoryDecisions {
   part?: 'first' | 'second'
   split?: { title: string; ts: number; reason: string }
   merged: { title: string; reason: string; orgs?: string[] }[]
+  /** the other stories of its incident, read as one with it by the build, and the link that ties each */
+  joined?: { title: string; start: number; basis: string }[]
   out: { title: string; count: number; reason: string }[]
   /** the disputed steps, left out of its phases and severity */
   disputed: { id: string; title: string; ts: number; reason: string }[]
@@ -659,12 +769,13 @@ function reportDecisions(v: StoryView): ReportStoryDecisions | undefined {
     call: v.call && v.call.verdict !== 'open' ? v.call : undefined,
     part: v.split?.applied ? (v.part === 'split' ? 'second' : 'first') : undefined,
     split: v.split?.applied ? { title: v.split.title, ts: v.split.ts, reason: v.split.reason } : undefined,
-    merged: v.merged.map((m) => ({ title: m.story.title, reason: m.merge.reason, orgs: m.merge.orgs })),
+    merged: v.merged.flatMap((m) => (m.merge ? [{ title: m.story.title, reason: m.merge.reason, orgs: m.merge.orgs }] : [])),
+    joined: v.merged.flatMap((m) => (m.joined ? [{ title: m.story.title, start: m.story.start, basis: m.joined.basis }] : [])),
     out: v.out.filter((o) => o.found).map((o) => ({ title: o.out.title, count: o.found, reason: o.out.reason })),
     disputed,
     confirmedSteps,
   }
-  return out.call || out.split || out.merged.length || out.out.length || disputed.length || confirmedSteps ? out : undefined
+  return out.call || out.split || out.merged.length || out.joined?.length || out.out.length || disputed.length || confirmedSteps ? out : undefined
 }
 
 const SEV_RANK: Record<string, number> = { info: 0, low: 1, medium: 2, high: 3, critical: 4 }

@@ -13,11 +13,16 @@ export type View =
   | 'home'
   | 'dashboard'
   | 'evidence'
+  | 'coverage'
   | 'events'
   | 'mails'
   | 'findings'
   | 'stories'
+  | 'sessions'
   | 'graph'
+  | 'webserver'
+  | 'exposure'
+  | 'hosts'
   | 'timeline'
   | 'iocs'
   | 'ai'
@@ -44,7 +49,7 @@ export interface IngestJob {
   id: number
   evidenceId: number
   name: string
-  kind: 'evtx' | 'mail' | 'package'
+  kind: 'evtx' | 'mail' | 'package' | 'disk'
   phase: 'hashing' | 'uploading' | 'parsing' | 'done' | 'error'
   progress: number // 0..1 for hashing, rows for parsing
   rows: number

@@ -71,7 +71,8 @@ export function timelineJson(view: StoryView, labels: Map<string, string>, expor
       part: view.part === 'split' ? 'second part of a split story' : view.split?.applied ? 'first part of a split story' : null,
     },
     decision: view.call ? { verdict: view.call.verdict, reason: view.call.reason, decidedAt: iso(view.call.decidedAt) } : null,
-    merged: view.merged.map((m) => ({ story: m.story.title, reason: m.merge.reason, decidedAt: iso(m.merge.decidedAt) })),
+    merged: view.merged.flatMap((m) => (m.merge ? [{ story: m.story.title, reason: m.merge.reason, decidedAt: iso(m.merge.decidedAt) }] : [])),
+    readAsOneWith: view.merged.flatMap((m) => (m.joined ? [{ story: m.story.title, start: iso(m.story.start), basis: m.joined.basis, confidence: m.joined.confidence }] : [])),
     split: view.split?.applied ? { at: view.split.title, ts: iso(view.split.ts), reason: view.split.reason } : null,
     recordsOut: view.out.map((o) => ({ step: o.out.title, records: o.out.rows.length, stillHeld: o.found, reason: o.out.reason })),
     steps: s.steps.map((st, i) => {
@@ -123,7 +124,12 @@ export function timelineMarkdown(view: StoryView, labels: Map<string, string>): 
   ]
   if (s.phases.length) lines.push(`- Phases: ${s.phases.map((p) => mdText(p.label)).join(' → ')}`)
   if (view.call) lines.push(`- Analyst's decision: ${STORY_VERDICT_LABEL[view.call.verdict]}${view.call.reason ? `: ${mdText(view.call.reason)}` : ''}`)
-  for (const m of view.merged) lines.push(`- Merged by the analyst: the story of ${mdText(m.story.title)}: ${mdText(m.merge.reason)}`)
+  for (const m of view.merged)
+    lines.push(
+      m.merge
+        ? `- Merged by the analyst: the story of ${mdText(m.story.title)}: ${mdText(m.merge.reason)}`
+        : `- Read as one with the story of ${mdText(m.story.title)} from ${mdTime(m.story.start)} UTC: ${mdText(m.joined?.basis ?? '')}`,
+    )
   if (view.split?.applied) lines.push(`- Split by the analyst at "${mdText(view.split.title)}" (${mdTime(view.split.ts)} UTC): ${mdText(view.split.reason)}`)
   for (const o of view.out.filter((x) => x.found)) lines.push(`- Taken out by the analyst: ${mdText(o.out.title)} (${o.found} record(s)): ${mdText(o.out.reason)}`)
   const disputed = s.steps.filter((st) => view.steps.get(st.id)?.verdict === 'disputed').length

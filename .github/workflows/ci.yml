@@ -72,7 +72,7 @@ jobs:
   # The optional parsers build and install from their own lock, and the tests that need one of
   # them (7z packages) run here instead of being skipped everywhere.
   optional:
-    name: backend with the optional parsers (PST, YARA, 7z)
+    name: backend with the optional parsers (PST, YARA, 7z, disk images)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -86,13 +86,14 @@ jobs:
             backend/requirements.txt
             backend/requirements-dev.txt
             backend/requirements-optional.txt
+            backend/requirements-disk.txt
       - name: Install
         run: pip install --require-hashes -r backend/requirements.txt -r backend/requirements-dev.txt
       # the documented second step; libpff compiles here, as it does for anyone who installs it
       - name: Install the optional parsers
-        run: pip install --require-hashes -r backend/requirements-optional.txt
-      - name: The three are importable
-        run: python -c "import pypff, yara, py7zr"
+        run: pip install --require-hashes -r backend/requirements-optional.txt -r backend/requirements-disk.txt
+      - name: They are importable
+        run: python -c "import pypff, yara, py7zr, dissect.extfs, dissect.xfs, dissect.btrfs, dissect.fat"
       - name: Tests
         run: pytest -q
       # the parsers on samples written by the real tools that are too large, licensed otherwise
@@ -300,6 +301,11 @@ jobs:
         run: python tools/evtx_attack_samples.py --library "$RUNNER_TEMP/library" --out "$RUNNER_TEMP/attack"
       - run: npm ci
         working-directory: frontend
+      - name: Command line, from evidence to a report and an agent's session
+        run: |
+          npm run build:cli --prefix frontend
+          pip install -r backend/requirements-dev.txt
+          pytest -q tests/backend/test_cli.py
       - name: Browser engine, key for key against the SQL engine
         run: npx vitest run src/rules/attackSamples.test.ts
         working-directory: frontend

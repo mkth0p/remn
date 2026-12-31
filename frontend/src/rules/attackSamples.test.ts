@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { compileCond, ruleApplicable, ruleEventIds, ruleFields, ruleReadFields, runRule, validateRule, type Rule } from './engine'
 import type { Row, SettingsLike } from './filter'
+import { ruleScope } from './sequence'
 
 /**
  * The browser engine over EVTX-ATTACK-SAMPLES, against the SQL engine's findings: the same finding
@@ -56,7 +57,7 @@ function run(all: Row[], rules: Rule[]): Record<string, string[]> {
   const got: Record<string, string[]> = {}
   for (const rule of rules) {
     if (rule.enabled === false || rule.source !== 'events' || !ruleApplicable(rule, present).ok) continue
-    const rows = fetch(ruleEventIds(rule.where), () => true, keepFor(ruleReadFields(rule)))
+    const rows = fetch(ruleEventIds(ruleScope(rule)), () => true, keepFor(ruleReadFields(rule)))
     let thenRows: (() => Row[]) | undefined
     if (rule.then?.where) {
       const thenFields = ruleFields(rule.then.where)

@@ -2,7 +2,19 @@ import { useState } from 'react'
 import { CopyButton, Dot } from '../components/ui'
 import type { StoryStep } from '../data/stories'
 import { downloadTimeline, timelineMarkdown } from '../data/storyExport'
-import { decisionSummary, dismissed, mergeCheck, needsReason, STORY_VERDICT_LABEL, STORY_VERDICTS, type StepCall, type StoryDecision, type StoryVerdict, type StoryView } from '../data/storyDecisions'
+import {
+  decisionSummary,
+  dismissed,
+  mergeCheck,
+  needsReason,
+  STORY_VERDICT_LABEL,
+  STORY_VERDICTS,
+  type MergedStory,
+  type StepCall,
+  type StoryDecision,
+  type StoryVerdict,
+  type StoryView,
+} from '../data/storyDecisions'
 import { fmtNum, fmtTs } from '../util/format'
 import { pressable } from '../components/pressable'
 
@@ -25,6 +37,7 @@ export function StoryCallBar({ view, onDecide }: { view: StoryView; onDecide: (v
   const dirty = pick !== (saved?.verdict ?? 'open') || reason.trim() !== (saved?.reason ?? '')
   const missing = needsReason(pick) && !reason.trim()
   const withIt = view.part === 'story' ? view.merged.length : 0
+  const how = view.merged.every((m) => m.merge) ? 'merged into' : 'read as part of'
   const save = async () => {
     setBusy(true)
     try {
@@ -61,9 +74,113 @@ export function StoryCallBar({ view, onDecide }: { view: StoryView; onDecide: (v
       )}
       {dirty && dismissed(pick) && withIt > 0 && (
         <span className="small" role="note" style={{ color: 'var(--sev-medium)' }}>
-          {withIt === 1 ? 'The story merged into this one is' : `The ${withIt} stories merged into this one are`} dismissed with it.
+          {withIt === 1 ? `The story ${how} this one is` : `The ${withIt} stories ${how} this one are`} dismissed with it.
         </span>
       )}
+    </div>
+  )
+}
+
+/**
+ * The stories read as one with the open one: when each starts, the link that joins it or the
+ * analyst's reason, and the way to take one out of the incident.
+ */
+export function IncidentParts({ view, onApart }: { view: StoryView; onApart: (part: MergedStory, reason: string) => Promise<void> }) {
+  const [asking, setAsking] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+  if (view.part !== 'story' || !view.merged.length) return null
+  const parts = [...view.merged].sort((a, b) => a.story.start - b.story.start)
+  return (
+    <details className="small" open={parts.length <= 4} style={{ marginTop: 8, color: 'var(--fg-2)' }}>
+      <summary style={{ cursor: 'pointer', color: 'var(--fg-1)' }}>One incident, read from {parts.length + 1} stories</summary>
+      <div role="list" aria-label="Stories read as one">
+        <div role="listitem" style={{ marginTop: 3 }}>
+          <strong>{view.base.title}</strong> <span className="muted">from {fmtTs(view.base.start)} · the main one</span>
+        </div>
+        {parts.map((m) => (
+          <div key={m.story.id} role="listitem" style={{ marginTop: 3 }}>
+            <strong>{m.story.title}</strong> <span className="muted">from {fmtTs(m.story.start)}</span> ·{' '}
+            {m.merge ? `merged by you: ${m.merge.reason}` : `${m.joined?.confidence} link: ${m.joined?.basis}`}{' '}
+            <button
+              className="btn xs ghost"
+              aria-label={`take the story of ${m.story.title} from ${fmtTs(m.story.start)} out of the incident`}
+              onClick={() => {
+                setAsking(asking === m.story.id ? null : m.story.id)
+                setReason('')
+              }}
+            >
+              not part of it
+            </button>
+            {asking === m.story.id && (
+              <div className="row" style={{ gap: 6, marginTop: 4 }}>
+                <input
+                  className="input"
+                  aria-label="Reason to keep it apart"
+                  placeholder="why it is another incident (required)"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  autoFocus
+                  style={{ flex: 1 }}
+                />
+                <button className="btn xs primary" disabled={!reason.trim()} onClick={() => void onApart(m, reason).then(() => setAsking(null))}>
+                  Keep it apart
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+/** Merge the stories picked in the list into one, asking first when they are of several organisations. */
+export function MergePicked({
+  picked,
+  onMerge,
+  onCancel,
+}: {
+  picked: StoryView[]
+  onMerge: (target: StoryView, others: StoryView[], reason: string, orgs?: string[]) => Promise<void>
+  onCancel: () => void
+}) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  // into the one already decided, else the highest-scoring
+  const [target, ...others] = [...picked].sort((a, b) => Number(!!b.call && b.call.verdict !== 'open') - Number(!!a.call && a.call.verdict !== 'open') || b.story.score - a.story.score)
+  const checks = target ? others.map((o) => mergeCheck(o, target)) : []
+  const refused = checks.find((c) => !c.ok)?.why
+  const orgs = [...new Set(checks.flatMap((c) => c.orgs ?? []))]
+  const merge = async () => {
+    setBusy(true)
+    try {
+      await onMerge(target, others, reason, orgs.length ? orgs : undefined)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="panel col small" role="region" aria-label="Merge the picked stories" style={{ margin: '0 14px 8px', padding: '8px 10px', gap: 6 }}>
+      <span className="muted">{others.length ? `${picked.length} picked: they will read as one story, under ${target.story.title}.` : 'Tick the stories that are one incident.'}</span>
+      {refused && (
+        <span role="alert" style={{ color: 'var(--danger)' }}>
+          {refused}
+        </span>
+      )}
+      {orgs.length > 0 && (
+        <span role="note" style={{ color: 'var(--sev-medium)' }}>
+          They are about {orgs.length} organisations: {orgs.join(', ')}. The report says so.
+        </span>
+      )}
+      <input className="input" aria-label="Reason for merging the picked stories" placeholder="why they are one incident (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <div className="row" style={{ gap: 6 }}>
+        <button className="btn xs primary" disabled={!others.length || !!refused || !reason.trim() || busy} onClick={() => void merge()}>
+          {orgs.length ? 'Merge across organisations' : 'Merge into one'}
+        </button>
+        <button className="btn xs ghost" onClick={onCancel}>
+          cancel
+        </button>
+      </div>
     </div>
   )
 }
@@ -339,6 +456,7 @@ export function DecisionsPanel({
   onPutBack,
   onUnsplit,
   onUnmerge,
+  onRejoin,
 }: {
   view: StoryView
   onOpenStep: (id: string) => void
@@ -348,8 +466,10 @@ export function DecisionsPanel({
   onPutBack: (out: StoryView['out'][number]) => void
   onUnsplit: () => void
   onUnmerge: (merged: { key: string | null; story: StoryView['base'] } | null) => void
+  onRejoin: () => void
 }) {
   const calls = view.story.steps.filter((s) => view.steps.has(s.id))
+  const byHand = view.merged.flatMap((m) => (m.merge ? [{ ...m, merge: m.merge }] : []))
   return (
     <div className="view-body col" style={{ gap: 14 }} role="region" aria-label="Decisions on the story">
       <div className="section">
@@ -415,10 +535,10 @@ export function DecisionsPanel({
           ))}
         </div>
       )}
-      {(view.merged.length > 0 || view.mergeLost) && (
+      {(byHand.length > 0 || view.mergeLost) && (
         <div className="section">
           <h3>Merged</h3>
-          {view.merged.map((m) => (
+          {byHand.map((m) => (
             <Line key={m.story.id}>
               <span>
                 The story of <strong>{m.story.title}</strong> is read as part of this one
@@ -439,6 +559,18 @@ export function DecisionsPanel({
               </button>
             </Line>
           )}
+        </div>
+      )}
+      {view.part === 'story' && view.entry?.apart && (
+        <div className="section">
+          <h3>Kept apart</h3>
+          <Line>
+            <span>This story is not read as part of the incident its links would put it in</span>
+            {reasonOf(view.entry.apart)}
+            <button className="btn xs ghost" onClick={onRejoin}>
+              put back in its incident
+            </button>
+          </Line>
         </div>
       )}
       {view.split && (
@@ -532,7 +664,9 @@ export function StoryCallTag({ view }: { view: StoryView | undefined }) {
         </span>
       )}
       {view.part === 'split' && <span title={`split by the analyst at ${view.split?.title ?? ''}`}>second part</span>}
-      {view.part === 'story' && view.merged.length > 0 && <span title={view.merged.map((m) => m.story.title).join(', ')}>+{view.merged.length} merged</span>}
+      {view.part === 'story' && view.merged.length > 0 && (
+        <span title={view.merged.map((m) => m.story.title).join(', ')}>{view.merged.every((m) => m.merge) ? `+${view.merged.length} merged` : `one incident, ${view.merged.length + 1} stories`}</span>
+      )}
     </>
   )
 }

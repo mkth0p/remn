@@ -1,6 +1,6 @@
 from django.urls import path
 
-from api.views import access, ai, chains, enrich, health, ingest, meta, relationships, reputation, rules, store, stories, upload
+from api.views import access, ai, chains, enrich, health, images, ingest, meta, relationships, reputation, rules, sessions, store, stories, upload, webserver
 
 urlpatterns = [
     path("health", health.health),
@@ -21,6 +21,10 @@ urlpatterns = [
     path("chains/build", chains.build),
     # stories: each person's and host's incident, read as ATT&CK phases
     path("stories/build", stories.build),
+    # what a web server's process did on the host, tied to the requests of its log
+    path("webserver/build", webserver.build),
+    # Microsoft 365 sessions: those someone else used, followed through the logs
+    path("sessions/build", sessions.build),
     path("relationships/build", relationships.relationships),
     # enrichment passes (sender baseline, campaigns)
     path("enrich/mails", enrich.mails),
@@ -35,12 +39,16 @@ urlpatterns = [
     path("store/<str:key>", store.store_root),
     path("store/<str:key>/evidence/<int:evidence_id>", store.delete_evidence),
     path("store/<str:key>/ingest", store.ingest),
+    path("store/<str:key>/images", images.browse),
+    path("store/<str:key>/images/probe", images.probe),
+    path("store/<str:key>/images/register", images.register),
     path("store/<str:key>/import", store.import_rows),
     path("store/<str:key>/export", store.export_rows),
     path("store/<str:key>/search", store.search),
     path("store/<str:key>/count", store.count),
     path("store/<str:key>/aggregate", store.aggregate),
     path("store/<str:key>/stack", store.stack),
+    path("store/<str:key>/coverage", store.coverage),
     path("store/<str:key>/timeline", store.timeline),
     path("store/<str:key>/facets", store.facets),
     path("store/<str:key>/row", store.row),

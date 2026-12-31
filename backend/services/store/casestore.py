@@ -547,6 +547,7 @@ BODY_COLUMNS: list[tuple[str, tuple[str, Any]]] = [
     ("bodyHtml", _S),
     ("headersText", _S),
     ("visibleText", _S),
+    ("attachmentText", _S),
 ]
 IOC_COLUMNS: list[tuple[str, tuple[str, Any]]] = [
     ("kind", _S),
@@ -599,6 +600,32 @@ def as_bool(value: Any) -> bool | None:
     return None
 
 
+def _arrow_array(values: list[Any], patype: Any) -> pa.Array:
+    """The values of one column as Arrow, each coerced to the column's type when they are not of it already."""
+    try:
+        return pa.array(values, type=patype)
+    except (pa.ArrowInvalid, pa.ArrowTypeError, OverflowError, TypeError):
+        # coerce defensively: numbers -> None when not castable, others -> str
+        if patype in (pa.int32(), pa.int64()):
+            fixed = []
+            for v in values:
+                try:
+                    fixed.append(int(v) if v not in (None, "") else None)
+                except (TypeError, ValueError):
+                    fixed.append(None)
+            return pa.array(fixed, type=patype)
+        if patype == pa.list_(pa.string()):
+            return pa.array([[str(x) for x in (v or [])] if isinstance(v, (list, tuple)) else ([] if v is None else [str(v)]) for v in values], type=patype)
+        if patype == pa.bool_():
+            return pa.array([as_bool(v) for v in values], type=patype)
+        return pa.array([None if v is None else (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)) for v in values], type=patype)
+
+
+def columns_table(table: str, n: int, values: dict[str, list[Any]]) -> pa.Table:
+    """An Arrow table of `n` rows of a store table from its columns, those not given being null."""
+    return pa.table({name: _arrow_array(values[name], t[1]) if name in values else pa.nulls(n, type=t[1]) for name, t in TABLES[table]})
+
+
 def _arrow_table(columns: list[tuple[str, tuple[str, Any]]], rows: list[dict[str, Any]]) -> pa.Table:
     """Build an Arrow table from sparse row dicts: absent columns become null arrays without per-row work."""
     n = len(rows)
@@ -611,26 +638,7 @@ def _arrow_table(columns: list[tuple[str, tuple[str, Any]]], rows: list[dict[str
             arrays[name] = pa.nulls(n, type=patype)
             continue
         values = [r.get(name) for r in rows]
-        try:
-            arrays[name] = pa.array(values, type=patype)
-        except (pa.ArrowInvalid, pa.ArrowTypeError, OverflowError, TypeError):
-            # coerce defensively: numbers -> None when not castable, others -> str
-            if patype in (pa.int32(), pa.int64()):
-                fixed = []
-                for v in values:
-                    try:
-                        fixed.append(int(v) if v not in (None, "") else None)
-                    except (TypeError, ValueError):
-                        fixed.append(None)
-                arrays[name] = pa.array(fixed, type=patype)
-            elif patype == pa.list_(pa.string()):
-                arrays[name] = pa.array(
-                    [[str(x) for x in (v or [])] if isinstance(v, (list, tuple)) else ([] if v is None else [str(v)]) for v in values], type=patype
-                )
-            elif patype == pa.bool_():
-                arrays[name] = pa.array([as_bool(v) for v in values], type=patype)
-            else:
-                arrays[name] = pa.array([None if v is None else (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)) for v in values], type=patype)
+        arrays[name] = _arrow_array(values, patype)
     return pa.table(arrays)
 
 
@@ -793,8 +801,11 @@ class CaseStore:
     def insert_rows(self, table: str, rows: list[dict[str, Any]]) -> int:
         if not rows:
             return 0
+        return self.insert_table(table, _arrow_table(TABLES[table], rows))
+
+    def insert_table(self, table: str, tbl: pa.Table) -> int:
+        """Write rows given as an Arrow table with the columns of the store's table."""
         columns = TABLES[table]
-        tbl = _arrow_table(columns, rows)
         cols = ", ".join(q(n) for n, _ in columns)
         with self.lock:
             con = self._con
@@ -814,7 +825,7 @@ class CaseStore:
                     con.execute(f"INSERT INTO {table} ({cols}) SELECT {cols} FROM _batch")
             finally:
                 con.unregister("_batch")
-        return len(rows)
+        return tbl.num_rows
 
     def existing_record_keys(self, keys: list[str], other_than: int | None = None) -> set[str]:
         """The keys of ``keys`` some event of the case already carries, outside evidence ``other_than``."""
@@ -922,7 +933,7 @@ class CaseStore:
             """)
             # Verdicts are ranked as numbers: max() over the labels themselves is alphabetical,
             # which put 'suspicious' above 'malicious' on a mail that has both. A link is matched in
-            # the form its indicator is stored in (writers.ioc_value: scheme and host in lower case,
+            # the form its indicator is stored in (iocs.ioc_value: scheme and host in lower case,
             # credentials, path and query as they are), or all in lower case as stores written
             # before that keep it.
             con.execute("""

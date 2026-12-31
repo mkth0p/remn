@@ -5,6 +5,40 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- Django 6.1.4 and pypdf 7.4, which close published vulnerabilities of the versions installed so far
+  (CVE-2026-132092, CVE-2026-124827, CVE-2026-150312).
+- The stolen sessions of the Sessions page can be taken as the attacker's on the Mailbox exposure
+  page: the analyst adds one or all, and corrects them before the exposure is worked out.
+- The pages that each examine one kind of evidence (Sessions, Mailbox exposure, Web server, Hosts)
+  have a part of the sidebar of their own, and the sidebar fits the window of a laptop.
+- The owner, organisation, domain and logon server that `systeminfo` prints, the computer a shortcut
+  was made on, and the surname in an account such as `p.martin` are replaced by pseudonyms too.
+- IIS logs in the W3C extended format (`u_ex*.log`, a `W3SVC*` folder, or any log with the IIS
+  `#Software` or `#Fields` header) are read in a package or on their own: one event per request,
+  in UTC, with the client, the server, the method, the path and query, the status and every other
+  column. A path with spaces in it, which IIS writes as it came, is read between the columns either
+  side. Two rules look for the NemesIIS exploit (CVE-2026-142748) in them: a request to the .NET
+  Framework's pages under WinSxS, or carrying the VB.NET the exploit compiles, answered 200
+  (critical) or otherwise (high).
+- A new Web server page ties what a web server's process did on its host (programs started, files
+  written, connections) to the requests in progress at that moment, says what each tie rests on and
+  how sure it is, lists the scripts written to the site with who asked for them, and says what the
+  logs cannot show. On a synthetic break-in, commands sent in an address were tied to their request
+  every time and no sure tie was wrong; code run through an ordinary page of a busy site stays
+  unsettled, and the page says so ([Web servers](docs/webservers.md)).
+- Access logs of Apache, nginx and Tomcat are read beside those of IIS, rotated and compressed files
+  included. Sixteen rules look in them for web shells, exploitation (path traversal, SQL injection,
+  Log4Shell, ProxyShell, ToolShell, PHP code execution), scanning, password guessing and large
+  downloads.
+- A new Mailbox exposure page answers what an attacker reached in a Microsoft 365 mailbox. Once the
+  analyst has said which addresses and sessions are the attacker's, it lists the messages opened,
+  sent, synchronised, moved or forwarded with the records behind each, keeps what a record
+  establishes apart from what it only makes possible, and says where throttling, missing records or
+  a cut export leave the answer unknown. It counts the personal data in those messages by category,
+  attached PDF, Office and text files included, without keeping any value, and fills in a draft
+  article 33 notification. The report gains the section, in English and French. Attachment text is
+  extracted at import, so evidence imported before has to be added again to be counted. Message
+  files in an investigation package now keep their directory as their mail folder.
 - A new Anonymization page holds what was in Settings → AI for pseudonyms and shows how the
   replacement went: what the case knows, every name replaced and what it became, the last turns
   in figures (what the second reading caught, names left inside longer words, what an answer
@@ -15,6 +49,36 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   from an assistant outside REMN; a new preflight check stays open when a text holds a
   pseudonym the case does not know, or an address that is one of its pseudonyms. A pseudonym a
   model writes back with typographic or escaped hyphens is read back too.
+- REMN runs from the command line: `backend/remn.py analyze` takes evidence files or folders and
+  writes the report, the findings, the stories, a case bundle and a summary, with an exit code a
+  script can act on. It is the application's own code run by Node against a private loopback
+  server, so findings, stories and report are the ones the web interface gives. `backend/remn.py
+  mcp` serves such a case, or a bundle, to an outside agent over the Model Context Protocol:
+  reading only, with pseudonyms in place of the organisation's names unless turned off, no
+  lookup by a third party, and proposals only on request and into a copy of the case. See
+  docs/cli.md.
+- Disk images are read. A server-store case can take an E01, raw, VMDK, VHD, VHDX, QCOW2, VDI or
+  ISO image from a folder of the server (`FORENSIC_EVIDENCE_DIRS`): the Evidence page shows its
+  volumes, then the server hashes it where it lies, compares it with the hash stored at acquisition
+  and reads the Windows or Linux artifacts in it into the case, with a line for each volume and
+  artifact saying how far it was read. ISO, IMG, VHD and VHDX files that arrive by mail or in a
+  package are listed file by file, and the shortcuts in them have their targets read. Each kind of
+  evidence is now declared in one place, so another can be added without touching the rest. The
+  Linux and FAT file systems are an optional install (`backend/requirements-disk.txt`).
+- Rules can find a sequence: several events in order, or several different ones in any order,
+  within a time window, joined on the host, session, account, process or file, each step counted
+  if need be (`sequence`, docs/rules.md). A finding lists the records behind each step. The server
+  and the browser give the same findings. Nine rules ship with it, among them ransomware
+  preparation on a Windows host and mailbox takeover in Microsoft 365. They were kept out of thirty
+  candidates; what they find, their noise and what was left out are in
+  docs/reviews/2026-12-25-sequence-rules.md.
+- A Coverage page says what the evidence of a case can and cannot establish, for each host and for
+  a Microsoft 365 tenant and its accounts: what was recorded and over which period, logs cleared,
+  rolled over or silent while the machine went on, auditing that was off. It turns that into plain
+  sentences, printed first under "Where it stops" in the HTML and Word reports, and into a list of
+  what to collect or turn on next with the date by which a service deletes it. A device package
+  without web logs or process auditing now says itself that finding nothing rules nothing out.
+  See docs/coverage.md.
 - What goes to a model can carry pseudonyms in place of the organisation's names (Settings → AI:
   when the model is outside the organisation, which is the default and means Claude Code; always;
   never). A gateway between the agent and the transport rewrites the question, the tool results,
@@ -24,6 +88,20 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   case bundles. Each turn is read a second time before it leaves, and is not sent if a name
   cannot be replaced. The same translation is offered by hand for a text taken to an assistant
   REMN does not connect to. See docs/ai.md, "Pseudonyms".
+- One intrusion reads as one story. Stories now also join by what the intruder left in both (an
+  outside address or domain, a file, a service, a task, the web server's worker process) and by a
+  host seen in their hands twice within a week; the page and the report show an incident's stories
+  as one, "not part of it" takes one back out, and several stories ticked in the list merge at once.
+- A person's first name or surname typed in lower case, or without its accents, is replaced by its
+  pseudonym before a text goes to a model or into an anonymized bundle; it used to pass in clear. A
+  name that is also an ordinary word (`will`, `mark`) is left alone in lower case, and shown.
+- A new Sessions page follows a stolen Microsoft 365 session through the case. Sign-in, audit and
+  mailbox records are put back into the session each one states, by session, token, request or
+  correlation id, and by address and time when it states none; each record shows which. A session
+  used by someone other than the account's owner (a phishing proxy, a stolen cookie, a device
+  code, a device registered by the intruder) is a finding with its reasons, and starts the story
+  of that account. The network of an address is named from a table that ships with REMN
+  (IPtoASN, public domain), without any lookup. See docs/sessions.md.
 - Pseudonyms keep what names share, in the gateway and in anonymized case bundles: a name is
   replaced part by part and a part's tail is the same wherever it appears, so one person's
   account, mailbox and display name (`jdupont`, `jean.dupont@…`, `Dupont, Jean`, `adm_jdupont`),
@@ -37,6 +115,22 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   A domain registered under the organisation's name (`acmegroup.com`) is read as a sister
   company's, a listed domain is the organisation's, and a listed name of several words is known
   written joined too.
+- A new Hosts page reads many Defender for Endpoint packages against one vulnerability, one row per
+  host: exposed or not, fix installed and active or not, traces found, what the package cannot show
+  and the next step, each with the records behind it. A host with missing evidence reads "unknown",
+  never clean. It exports as an HTML page, a PDF or a CSV, in English or French. The checks are YAML
+  files and one can be pasted on the page, so a new vulnerability needs no code; three ship, for the
+  IIS and ASP.NET flaws of December 2026. The host name, the last start and the installed updates
+  that `systeminfo` printed in a package are now read, and the package's rows carry that host name.
+  See docs/fleet.md.
+- A server case of ten million events and more can be worked on. A long event log is decoded by
+  several processes and written by column (`FORENSIC_PARSE_WORKERS`), the rules that read the same
+  events share one scan, a pivot reads the case once instead of once a field, and a story build
+  chooses its records by id before reading them: on a case of a million events it used to run out
+  of the store's memory and give no story. An archive member may pass 4 GiB, and a package
+  16 GiB, where the staging area has the room. Rows, findings and stories are those given before;
+  accounts seen equally often now always come in the same order. `samples/synthetic/make_scale.py`
+  generates cases of that size.
 - Microsoft Defender for Endpoint device timelines are read. The portal's timeline export and
   the CSV of an Advanced Hunting query over the Device*Events tables are recognised by their
   header and read in the event-log import, alone or in an archive or a package. Process

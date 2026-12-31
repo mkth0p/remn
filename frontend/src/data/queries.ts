@@ -1,8 +1,10 @@
 /**
  * Read queries over IndexedDB used by the views and by the AI tools.
  */
+import { holdsFiles } from './packageCoverage'
 import Dexie from 'dexie'
 import { getDb, type EventRow, type Facet, type MailBody, type MailRow } from '../db/schema'
+import { compileCond, type RuleCond } from '../rules/engine'
 import { compileFilter, extractEventIds, getPath, type Filter, type SettingsLike } from '../rules/filter'
 
 export interface SearchResult<T> {
@@ -110,6 +112,9 @@ export async function searchEvents(caseId: number, filter: Filter, opts: { limit
   return { rows, truncated, ...(sampled ? { sampledFrom: cap } : {}) }
 }
 
+/** rows read from the event table at a time */
+const CHUNK = 2000
+
 /**
  * Collection snapshots (autoruns, services, installed programs) have no event time, and Dexie
  * omits rows with a null key from the [caseId+ts] index, so they are invisible to every read
@@ -123,9 +128,95 @@ function undatedEventCollection(caseId: number, pred: (r: Record<string, unknown
     .filter((r) => (r as { ts?: number | null }).ts == null && pred(r as Record<string, unknown>))
 }
 
+const datedEvents = (caseId: number) => getDb().events.where('[caseId+ts]').between([caseId, Dexie.minKey], [caseId, Dexie.maxKey], true, true)
+
+/** Whether the case has rows without a time: two counts the browser reads from its indexes, where the rows would take seconds. */
+async function hasUndated(caseId: number): Promise<boolean> {
+  const [all, dated] = await Promise.all([getDb().events.where('caseId').equals(caseId).count(), datedEvents(caseId).count()])
+  return all > dated
+}
+
+/** The rows of a case without a time, found by their keys: those of the case that the time index does not have. */
+async function eachUndated(caseId: number, visit: (r: EventRow) => void): Promise<void> {
+  if (!(await hasUndated(caseId))) return
+  const db = getDb()
+  const [all, dated] = await Promise.all([db.events.where('caseId').equals(caseId).primaryKeys(), datedEvents(caseId).primaryKeys()])
+  const timed = new Set(dated)
+  const ids = all.filter((id) => !timed.has(id))
+  for (let i = 0; i < ids.length; i += CHUNK) for (const r of await db.events.bulkGet(ids.slice(i, i + CHUNK))) if (r) visit(r)
+}
+
 async function undatedEvents(caseId: number, pred: { from?: number | null; to?: number | null } & ((r: Record<string, unknown>) => boolean), limit: number) {
-  if (pred.from != null || pred.to != null || limit <= 0) return []
+  if (pred.from != null || pred.to != null || limit <= 0 || !(await hasUndated(caseId))) return []
   return undatedEventCollection(caseId, pred).limit(limit).toArray()
+}
+
+/** One condition of a scan: the rows it matches are returned, or only counted by evidence item and file. */
+export interface ScanTest {
+  where: RuleCond
+  /** leaves out dated rows older than this */
+  from?: number | null
+  count?: boolean
+}
+export interface ScanCount {
+  evidenceId: number
+  sourceFile: string
+  count: number
+  first: number | null
+  last: number | null
+}
+export interface ScanResult {
+  rows: EventRow[]
+  counts: ScanCount[]
+  /** evidence items with more matches than were kept */
+  capped: number[]
+}
+const SCAN_PAGE = 5000
+
+/**
+ * Many conditions over the events of a case in one pass. A search walks the whole case when no index
+ * serves it, so a page that asks thirty questions of 200,000 events would walk it thirty times.
+ */
+export async function scanEvents(caseId: number, tests: ScanTest[], evidenceIds: number[], perEvidence: number): Promise<ScanResult[]> {
+  const db = getDb()
+  const wanted = new Set(evidenceIds)
+  const run = tests.map((t) => ({ ...t, pred: compileCond(t.where), kept: new Map<number, number>(), groups: new Map<string, ScanCount>(), out: { rows: [], counts: [], capped: [] } as ScanResult }))
+  // an index holds the keys of one item in order: the first and the last of each bound the rows to read
+  let [first, last] = [Infinity, -Infinity]
+  for (const id of evidenceIds) {
+    const own = db.events.where('[caseId+evidenceId]').equals([caseId, id])
+    const [a, b] = [await own.first(), await own.last()]
+    if (a) first = Math.min(first, a.id!)
+    if (b) last = Math.max(last, b.id!)
+  }
+  for (let at = first; at <= last;) {
+    const page = await db.events.where(':id').between(at, last, true, true).limit(SCAN_PAGE).toArray()
+    if (!page.length) break
+    at = page.at(-1)!.id! + 1
+    for (const r of page) {
+      if (r.caseId !== caseId || !wanted.has(r.evidenceId)) continue
+      for (const t of run) {
+        if ((t.from != null && r.ts != null && r.ts < t.from) || !t.pred(r as Record<string, unknown>)) continue
+        if (t.count) {
+          const sourceFile = String(r.sourceFile ?? '')
+          const key = `${r.evidenceId} ${sourceFile}`
+          const g = t.groups.get(key) ?? { evidenceId: r.evidenceId, sourceFile, count: 0, first: null, last: null }
+          g.count++
+          if (r.ts != null) {
+            g.first = g.first == null ? r.ts : Math.min(g.first, r.ts)
+            g.last = g.last == null ? r.ts : Math.max(g.last, r.ts)
+          }
+          t.groups.set(key, g)
+          continue
+        }
+        const n = t.kept.get(r.evidenceId) ?? 0
+        if (n < perEvidence) t.out.rows.push(r)
+        else if (n === perEvidence) t.out.capped.push(r.evidenceId)
+        t.kept.set(r.evidenceId, n + 1)
+      }
+    }
+  }
+  return run.map((t) => ({ ...t.out, counts: [...t.groups.values()] }))
 }
 
 export async function countEvents(caseId: number, filter: Filter, settings?: SettingsLike): Promise<number> {
@@ -155,7 +246,33 @@ export interface AggGroup {
   last: number | null
 }
 
-async function eachEvent(caseId: number, filter: Filter, settings: SettingsLike | undefined, fn: (r: EventRow) => void): Promise<number> {
+/**
+ * The dated events of a case in time order. Read a few thousand at a time: a cursor asks the browser
+ * for each row on its own, which takes about ten times as long.
+ */
+export async function inTimeOrder(caseId: number, from: unknown, to: unknown, visit: (r: EventRow) => void, chunk = CHUNK): Promise<void> {
+  const db = getDb()
+  // one transaction, so that rows written meanwhile are all in or all out
+  await db.transaction('r', db.events, async () => {
+    let start = from
+    let size = chunk
+    // the rows already seen at the time the next chunk starts from
+    let seen = new Set<number>()
+    for (;;) {
+      const rows = await db.events.where('[caseId+ts]').between([caseId, start], [caseId, to], true, true).limit(size).toArray()
+      for (const r of rows) if (!seen.has(r.id!)) visit(r)
+      if (rows.length < size) return
+      const last = rows[rows.length - 1].ts!
+      const same = rows.filter((r) => r.ts === last).map((r) => r.id!)
+      // a chunk of rows that all have one time: read further into them
+      if (last === start) size *= 2
+      seen = last === start ? new Set([...seen, ...same]) : new Set(same)
+      start = last
+    }
+  })
+}
+
+export async function eachEvent(caseId: number, filter: Filter, settings: SettingsLike | undefined, fn: (r: EventRow) => void): Promise<number> {
   const db = getDb()
   const pred = compileFilter(filter, { source: 'events', settings })
   const ids = extractEventIds(filter.conditions, filter.logic)
@@ -174,14 +291,14 @@ async function eachEvent(caseId: number, filter: Filter, settings: SettingsLike 
   } else {
     const from = pred.from ?? Dexie.minKey
     const to = pred.to ?? Dexie.maxKey
-    await db.events.where('[caseId+ts]').between([caseId, from], [caseId, to], true, true).each(visit)
-    if (pred.from == null && pred.to == null) await undatedEventCollection(caseId, pred).each(visit)
+    await inTimeOrder(caseId, from, to, visit)
+    if (pred.from == null && pred.to == null) await eachUndated(caseId, visit)
   }
   return n
 }
 
 /** Group label of one value: addresses ({name, addr}) group by address, other objects by their JSON. */
-function groupKey(x: unknown): string {
+export function groupKey(x: unknown): string {
   if (x == null || x === '') return '(empty)'
   if (typeof x === 'object') {
     const o = x as Record<string, unknown>
@@ -270,7 +387,7 @@ export interface Stack {
 }
 
 /** A host as the stories count it (lineage.host_key): lower case, without its domain; an address stays whole. */
-function stackHost(v: unknown): string | null {
+export function stackHost(v: unknown): string | null {
   if (v == null || v === '') return null
   const h = String(v).toLowerCase()
   const k = /^[0-9.]+$/.test(h) ? h : h.split('.')[0]
@@ -605,7 +722,7 @@ export async function caseSummary(caseId: number): Promise<Record<string, unknow
   for (const e of evidence) {
     const s = e.stats as { firstTs?: number; lastTs?: number; eventRange?: { firstTs?: number; lastTs?: number }; mailRange?: { firstTs?: number; lastTs?: number } } | undefined
     if (!s) continue
-    if (e.kind === 'package') {
+    if (holdsFiles(e)) {
       for (const [range, target] of [
         [s.eventRange, evRange],
         [s.mailRange, mailRange],
@@ -620,7 +737,17 @@ export async function caseSummary(caseId: number): Promise<Record<string, unknow
     if (s.lastTs != null) tgt.last = tgt.last == null ? s.lastTs : Math.max(tgt.last, s.lastTs)
   }
   return {
-    evidence: evidence.map((e) => ({ id: e.id, name: e.name, kind: e.kind, format: e.format, size: e.size, count: e.count, sha256: e.sha256Client, integrity: e.integrity, status: e.status })),
+    evidence: evidence.map((e) => ({
+      id: e.id,
+      name: e.name,
+      kind: e.kind,
+      format: e.format,
+      size: e.size,
+      count: e.count,
+      sha256: e.sha256Client ?? e.sha256Server,
+      integrity: e.integrity,
+      status: e.status,
+    })),
     counts: { events, mails, findings: findings.length, iocs },
     eventsTimeRange: { firstIso: evRange.first ? new Date(evRange.first).toISOString() : null, lastIso: evRange.last ? new Date(evRange.last).toISOString() : null },
     mailsTimeRange: { firstIso: mailRange.first ? new Date(mailRange.first).toISOString() : null, lastIso: mailRange.last ? new Date(mailRange.last).toISOString() : null },

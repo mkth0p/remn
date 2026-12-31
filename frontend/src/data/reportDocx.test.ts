@@ -3,7 +3,7 @@ import type { Case, Finding, QuestionAnswer } from '../db/schema'
 import { buildIncidents } from '../rules/incidents'
 import { DEFAULT_REPORT } from './review'
 import { buildReportDocx, reportDocumentXml } from './reportDocx'
-import { computeConfidence, limitLines, producedLines, computeVerdict, type ReportData } from './reportHtml'
+import { buildReportHtml, computeConfidence, limitLines, producedLines, computeVerdict, type ReportData } from './reportHtml'
 import { questionsForReport } from './questions/answers'
 import { evidenceProfile } from './questions/coverage'
 import { readMeasure } from './ruleMeasures'
@@ -227,6 +227,35 @@ describe('Word report against the HTML report', () => {
       ],
     }
   }
+
+  it('prints what the evidence covers, its limits and what to collect, as the HTML does', () => {
+    const missing = [{ source: 'web', why: 'absent' as const }]
+    const web = { aspect: 'web', level: 'none' as const, by: [], first: null, last: null, missing }
+    const d: ReportData = {
+      ...full(),
+      coverage: {
+        period: null,
+        hosts: [{ host: 'web01', name: 'WEB01', roles: ['web'], held: [], other: 0, rows: 5, runs: [], aspects: [web] }],
+        tenant: null,
+        accounts: [],
+        limits: [{ weight: 'high', say: { kind: 'aspect', aspect: 'web', level: 'none', where: { names: ['WEB01'], total: 1 }, by: [], missing } }],
+        collect: [{ kind: 'collect', source: 'web', where: { names: ['WEB01'], total: 1 }, aspects: ['web'], weight: 'high' }],
+      },
+    }
+    const doc = reportDocumentXml(d)
+    const html = buildReportHtml(d)
+    for (const out of [doc, html]) {
+      expect(out).toContain('What the evidence covers')
+      expect(out).toContain('WEB01 cannot be told from the evidence (not in the case: web server logs)')
+      expect(out).toContain('Web server logs on WEB01: ')
+    }
+    // the map says why a log starts late; the shorter statement of the same thing is not printed beside it
+    const late: ReportData = {
+      ...d,
+      gaps: [{ kind: 'log-starts-late', severity: 'medium', text: 'x', say: { kind: 'log-starts-late', computer: 'WEB01', start: 0, logs: [['Security', 1]], count: 1 } }],
+    }
+    expect(limitLines(late, computeConfidence(late))).toEqual(limitLines({ ...d, gaps: [] }, computeConfidence(d)))
+  })
 
   it('carries every line of how it was produced and where it stops that the HTML prints', () => {
     const d = full()

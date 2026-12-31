@@ -31,12 +31,16 @@ import {
   IconTerminal,
   IconTimeline,
   IconPivot,
+  IconLayers,
   IconLink,
+  IconHost,
   IconGraph,
   IconFile,
   IconArrowLeft,
   IconCheck,
   IconQuestion,
+  IconUser,
+  IconServer,
 } from './components/Icons'
 import { ConsolePanel, Toasts } from './components/ConsolePanel'
 import { TokenGate } from './components/TokenGate'
@@ -62,10 +66,13 @@ function page<K extends string>(load: () => Promise<{ [P in K]: ComponentType }>
 }
 const Dashboard = page(() => import('./views/Dashboard'), 'Dashboard')
 const EvidenceView = page(() => import('./views/EvidenceView'), 'EvidenceView')
+const CoverageView = page(() => import('./views/CoverageView'), 'CoverageView')
 const EventsView = page(() => import('./views/EventsView'), 'EventsView')
 const MailsView = page(() => import('./views/MailsView'), 'MailsView')
 const FindingsView = page(() => import('./views/FindingsView'), 'FindingsView')
 const StoriesView = page(() => import('./views/StoriesView'), 'StoriesView')
+const WebServerView = page(() => import('./views/WebServerView'), 'WebServerView')
+const SessionsView = page(() => import('./views/SessionsView'), 'SessionsView')
 const GraphView = page(() => import('./views/GraphView'), 'GraphView')
 const TimelineView = page(() => import('./views/TimelineView'), 'TimelineView')
 const IocsView = page(() => import('./views/IocsView'), 'IocsView')
@@ -73,7 +80,9 @@ const AiView = page(() => import('./views/AiView'), 'AiView')
 const AnonymizationView = page(() => import('./views/AnonymizationView'), 'AnonymizationView')
 const ReportView = page(() => import('./views/ReportView'), 'ReportView')
 const CaseView = page(() => import('./views/CaseView'), 'CaseView')
+const ExposureView = page(() => import('./views/ExposureView'), 'ExposureView')
 const QuestionsView = page(() => import('./views/QuestionsView'), 'QuestionsView')
+const FleetView = page(() => import('./views/FleetView'), 'FleetView')
 const ReviewView = page(() => import('./views/ReviewView'), 'ReviewView')
 const HomeView = page(() => import('./views/HomeView'), 'HomeView')
 const RulesView = page(() => import('./views/RulesView'), 'RulesView')
@@ -84,6 +93,7 @@ const loadingPage = <div className="empty">loading the page…</div>
 const NAV: { id: View; label: string; icon: React.ComponentType; count?: 'events' | 'mails' | 'findings' | 'iocs' | 'evidence'; section?: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: IconDashboard },
   { id: 'evidence', label: 'Evidence', icon: IconEvidence, count: 'evidence' },
+  { id: 'coverage', label: 'Coverage', icon: IconLayers },
   { id: 'events', label: 'Events', icon: IconEvents, count: 'events', section: 'investigate' },
   { id: 'mails', label: 'Mails', icon: IconMail, count: 'mails' },
   { id: 'timeline', label: 'Timeline', icon: IconTimeline },
@@ -92,6 +102,10 @@ const NAV: { id: View; label: string; icon: React.ComponentType; count?: 'events
   { id: 'graph', label: 'Graph', icon: IconGraph },
   { id: 'rules', label: 'Rules', icon: IconRules },
   { id: 'iocs', label: 'Indicators', icon: IconIoc, count: 'iocs' },
+  { id: 'sessions', label: 'Sessions', icon: IconPivot, section: 'examine' },
+  { id: 'exposure', label: 'Mailbox exposure', icon: IconUser },
+  { id: 'webserver', label: 'Web server', icon: IconHost },
+  { id: 'hosts', label: 'Hosts', icon: IconServer },
   { id: 'ai', label: 'AI analyst', icon: IconAi, section: 'assist' },
   { id: 'anonymization', label: 'Anonymization', icon: IconShield },
   { id: 'review', label: 'Review', icon: IconCheck },
@@ -586,12 +600,17 @@ export default function App() {
           <Suspense fallback={loadingPage}>
             {view === 'dashboard' && <Dashboard />}
             {view === 'evidence' && <EvidenceView />}
+            {view === 'coverage' && <CoverageView />}
             {view === 'events' && <EventsView />}
             {view === 'mails' && <MailsView />}
             {view === 'timeline' && <TimelineView />}
             {view === 'findings' && <FindingsView />}
             {view === 'stories' && <StoriesView key={kase?.id} />}
+            {view === 'sessions' && <SessionsView key={kase?.id} />}
             {view === 'graph' && <GraphView key={kase?.id} />}
+            {view === 'webserver' && <WebServerView key={kase?.id} />}
+            {view === 'exposure' && <ExposureView key={kase?.id} />}
+            {view === 'hosts' && <FleetView key={kase?.id} />}
             {view === 'rules' && <RulesView />}
             {view === 'iocs' && <IocsView />}
             {view === 'ai' && <AiView />}

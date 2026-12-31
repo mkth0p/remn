@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import type { StoryDecision, StoryView } from '../../data/storyDecisions'
 import type { OrphanNote, Story, StoryResult } from '../../data/stories'
-import { OrphanDecisions } from '../StoryDecisions'
+import { MergePicked, OrphanDecisions } from '../StoryDecisions'
 import { StoryList } from './StoryList'
 import { OrphanNotes } from './StoryNote'
 
@@ -27,6 +28,7 @@ export function StoryRail({
   view,
   onAttachDecision,
   onDropDecision,
+  onMergeAll,
 }: {
   res: StoryResult | null
   loaded: boolean
@@ -48,7 +50,11 @@ export function StoryRail({
   view: StoryView | null
   onAttachDecision: (key: string) => void
   onDropDecision: (key: string) => void
+  onMergeAll: (target: StoryView, others: StoryView[], reason: string, orgs?: string[]) => Promise<void>
 }) {
+  // the stories ticked to merge into one; null when none are being picked
+  const [picked, setPicked] = useState<Set<string> | null>(null)
+  const pick = (id: string) => setPicked((p) => new Set(p?.has(id) ? [...p].filter((x) => x !== id) : [...(p ?? []), id]))
   return (
     <>
       {res && res.stories.length > 0 && (
@@ -59,7 +65,27 @@ export function StoryRail({
             <option value="person">People</option>
             <option value="host">Hosts</option>
           </select>
+          {res.stories.length > 1 && (
+            <button
+              className={'btn xs' + (picked ? ' active' : '')}
+              aria-pressed={!!picked}
+              onClick={() => setPicked(picked ? null : new Set())}
+              title="tick the stories that are one incident and merge them"
+            >
+              merge
+            </button>
+          )}
         </div>
+      )}
+      {picked && (
+        <MergePicked
+          picked={[...picked].map((id) => views.get(id)).filter((v): v is StoryView => !!v)}
+          onMerge={async (target, others, reason, orgs) => {
+            await onMergeAll(target, others, reason, orgs)
+            setPicked(null)
+          }}
+          onCancel={() => setPicked(null)}
+        />
       )}
       {!res && loaded && !busy && (
         <div className="muted small" style={{ padding: 14, lineHeight: 1.5 }}>
@@ -74,7 +100,7 @@ export function StoryRail({
           {res.unstoried.length ? ` ${res.unstoried.length} flag(s) stand outside any story; Campaigns groups them by sender and address.` : ''}
         </div>
       )}
-      <StoryList stories={shown} incidents={res?.incidents} active={storyId} onSelect={onSelect} views={views} />
+      <StoryList stories={shown} incidents={res?.incidents} active={storyId} onSelect={onSelect} views={views} picked={picked} onPick={pick} />
       {orphanNotes.length > 0 && <OrphanNotes orphans={orphanNotes} story={story} onAttach={onAttachNote} onDelete={onDropNote} />}
       {orphanDecisions.length > 0 && <OrphanDecisions orphans={orphanDecisions} story={view} onAttach={onAttachDecision} onDelete={onDropDecision} />}
     </>

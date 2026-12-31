@@ -3,7 +3,7 @@ import { uuid4 } from '../util/uuid'
 import { anchorStoredFindings } from '../data/findingAnchors'
 
 export type Severity = 'info' | 'low' | 'medium' | 'high' | 'critical'
-export type EvidenceKind = 'evtx' | 'mail' | 'package'
+export type EvidenceKind = 'evtx' | 'mail' | 'package' | 'disk'
 export type EvidenceStatus = 'hashing' | 'uploading' | 'parsing' | 'done' | 'error'
 
 export interface CaseSettings {
@@ -105,6 +105,8 @@ export interface Evidence {
   importLock?: string
   /** where the file was parsed: 'browser' when it never left this page */
   parsedIn?: 'browser' | 'server'
+  /** the job reading it on the server, for a disk image: the page may be closed and opened again meanwhile */
+  serverJob?: string
   /** the date order and time zone the file was read in where it does not say (data/dateSetting.ts) */
   dates?: DateSetting
 }
@@ -294,6 +296,8 @@ export interface MailBody {
   bodyHtml: string | null
   headersText: string | null
   visibleText: string | null
+  /** the text of the attachments that hold some, as JSON [{name, text, cut?}]; absent when none does */
+  attachmentText?: string | null
 }
 
 export interface AttachmentRow extends AttachmentSummary {
@@ -313,6 +317,13 @@ export interface UrlRow extends UrlEntry {
   evidenceId: number
 }
 
+/** A step of a sequence rule in a finding: its rows are the next `rows` of the finding's refs (rules/sequence.ts stepRefs). */
+export interface FindingStep {
+  name: string
+  rows: number
+  /** the time of its first row */
+  ts: number | null
+}
 export interface Finding {
   id?: number
   caseId: number
@@ -329,6 +340,8 @@ export interface Finding {
   count: number
   /** the rows the finding cites, by their id in this browser (renumbered when evidence is added again) */
   refs: number[]
+  /** the steps of a sequence rule, whose rows `refs` holds step after step */
+  steps?: FindingStep[]
   /**
    * the record key of each of those rows, in the same order (data/recordKeys.ts): the file's
    * SHA-256 and the record's place in it, which re-ingest and case import leave unchanged; empty
@@ -636,6 +649,8 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'chains',
     'ruleDiags',
     'baseline',
+    // the period the analyst set for the evidence coverage map (data/coverage)
+    'coverage-period',
     'mail-calibration',
     'report-summary',
     'report-summary-by',
@@ -658,6 +673,8 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'stories',
     'story-notes',
     'story-decisions',
+    // the Microsoft 365 sessions read from the evidence (data/sessions.ts)
+    'sessions',
     // the rule choices in force when the case was exported (packs, disabled rules), for the record
     'rule-context',
     // facet fields whose distinct values passed what one ingest counts, and the imports that stopped collecting indicators
@@ -669,6 +686,12 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'question-scenarios',
     // an engine's findings kept inside REMN's finding of the same Sigma rule on the same record (data/engineDuplicates.ts)
     'engine-duplicates',
+    // the attacker's sessions and addresses the mailbox exposure is worked out from (data/exposure/attacker.ts)
+    'exposure',
+    // the counts worked out from them, as the Mailbox exposure page last showed them, for the report
+    'exposure-result',
+    // the host check last opened and the traces the analyst set aside (data/fleet/decisions.ts)
+    'fleet',
   ].map((p) => `${p}-${caseId}`)
 
 /** kv keys of one case that carry an extra suffix after the case id (one record per hypothesis). */

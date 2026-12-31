@@ -132,6 +132,8 @@ JSONL/NDJSON are supported under these directory names or matching file stems:
 | Registry | native hive keys/values; service and Run/RunOnce configurations |
 | Forensics Collection Summary.csv | collection summary |
 | dhcp, or `DhcpSrvLog-*.log` / `DhcpV6SrvLog-*.log` | DHCP server audit log: one observation per line, the lease's address, host name and MAC; also recognised by its header when renamed |
+| a `W3SVC*` folder, or `u_ex*.log` / `ex*.log` | IIS log in the W3C extended format: one event per request, in UTC; also recognised by its `#Software` or `#Fields` header when renamed |
+| `access.log`, `access_log`, `localhost_access_log.*`, rotated and `.gz` copies | Apache, nginx or Tomcat access log: one event per request, in UTC; also recognised by its lines when renamed |
 
 Column matching ignores capitalization, spaces and punctuation. Aliases include
 `ComputerName`/`HostName`, `PID`/`ProcessId`/`OwningProcess`,
@@ -149,6 +151,33 @@ Other XML schemas/actions produce an explicit parser error.
 A DHCP audit log's lines carry the server's local date and time without its zone. They are
 kept as written (`data.Date`, `data.Time`) and the observation has no time: REMN does not guess
 a zone. The stories read its leases (events 10 and 11) to attribute an address to a host.
+
+### Web server logs
+
+An IIS log is read by the columns its last `#Fields` line names. Each request is an event at its
+`date` and `time`, which IIS writes in UTC: the client address is `ipAddress`, the server's address
+and port `destinationIp` and `destinationPort`, the method `operation`, the path `path`, the query
+`query`, the path and query together `url`, the account `user`, the status `status` and
+`subStatus`, and every column under its own name in `data` (`data.cs(User-Agent)`). IIS writes a
+URI stem as it came, so a path with spaces in it has more values than the header has names: the
+path is then read between the columns before it and those after it, and the member says how many
+requests were read that way. The two `collection-iis-nemesiis-*` rules look for the request shape
+of CVE-2026-142748 in these events. The host of the requests is the one the package names: a
+proxy or load balancer in front of the site is the client every request comes from, and the
+real client addresses are in its own logs. A log exported without its header is read with the
+columns IIS writes by default, when its lines have that many, and the member says so.
+
+An access log of Apache, nginx or Tomcat gives the same fields from its common or combined format,
+with a virtual host in front of the line and a request time (`rt=`) or forwarded address after it
+when the site logs them, and nginx's `key="value"` layout as well. Its times carry their zone and are
+converted to UTC. Lines in another format are counted on the member, not guessed at.
+
+Every web request also has, in `data`: `decodedUrl`, the address with its percent-encoding undone up to
+three times, as an attacker may have encoded it; `script`, the script it names; `userAgent`,
+`referer`, `bytesOut`, `durationMs` and `forwardedFor` when logged; `server`; and `timeIs`, whether
+the time is when the request began (Apache, Tomcat) or ended (IIS, nginx). The rules in
+`rules/collection/web-server.yaml` read these, and the [Web server page](webservers.md) ties the
+requests to what the web server did on the host.
 
 Text encoding is determined from the bytes, not from a byte order mark. Several
 Windows Defender support logs are UTF-16 with nothing declaring it; read as UTF-8
@@ -209,8 +238,9 @@ as an error with that reason. These versions are checked on prefetch files Windo
 wrote (`tests/fixtures/real/prefetch/`). Registry last-write times remain metadata;
 no transaction-log replay or deleted-key recovery is performed. In-transaction hives
 are identified in the original fields. Services and Run/RunOnce values become
-configuration observations. Memory/disk images and arbitrary collector schemas
-still require exported records or additional adapters.
+configuration observations. Memory images and arbitrary collector schemas still
+require exported records or additional adapters; disk images are read from the server
+([Data sources](sources.md#disk-images)).
 
 CAB supports uncompressed and MSZIP members; LZX/Quantum and duplicate-name CABs
 produce explicit errors. A CAB expands to at most 256 MiB across at most 20,000
@@ -267,6 +297,16 @@ Observations share the existing event record store and query interface with an
 explicit record type, keeping migration, rules and deletion compatible. They are
 not classified as Windows/Sysmon events. New rules can target `recordKind`,
 `artifactType`, `category` (for example `collection:process`) and `data.*`.
+
+## The host of a package
+
+A Defender for Endpoint package has no manifest. What `systeminfo` printed in its
+`System Information/SystemInformation.txt` is read as one record in any Windows language: the host
+name, the Windows version, the last start and the installed updates. The rows that name no computer
+then take that host name. In an archive of several packages each keeps its own, and two different
+names in one package name nothing. The last start is printed in the host's date format: the record
+keeps every reading the text allows (`BootTimeReadings`) with its margin in minutes. The
+[Hosts page](fleet.md) compares such packages with one another.
 
 ## Relationships
 
@@ -326,8 +366,9 @@ verdicts, and have the same tested behavior in the browser and SQL engines.
 
 ## Limits and synthetic verification
 
-Packages allow 20,000 archive entries and 16 GiB read out of their archives in all. One member
-may be at most 4 GiB and at most half what the staging area may hold (see
+Packages allow 20,000 archive entries. What is read out of their archives in all is at most four
+times what the staging area may hold, never less than 16 GiB and never more than 256 GiB. One
+member may be at most 64 GiB and at most half what the staging area may hold (see
 [security](security.md)). What a package holds in the staging area at once, the member being read
 at each nesting level, an expanded 7z, a decoded cabinet and the artifacts held back below, is
 at most the room set aside for the parse when it began: what the area had free that no unfinished

@@ -11,6 +11,7 @@ ignore = ["E501", "E701", "E702", "E741", "B905", "UP031"]
 [lint.per-file-ignores]
 # scripts set up Django or sys.path before importing the project
 "backend/run.py" = ["E402"]
+"backend/remn.py" = ["E402"]
 "backend/manage.py" = ["E402"]
 "tools/*.py" = ["E402"]
 "samples/synthetic/*.py" = ["E402"]

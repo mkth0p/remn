@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from services.common import is_public_ip
+import pyarrow as pa
+
 from services.store.casestore import (
     ATTACHMENT_COLUMNS,
     EVENT_COLUMNS,
@@ -18,16 +18,23 @@ from services.store.casestore import (
     URL_COLUMNS,
     CaseStore,
     as_bool,
+    columns_table,
 )
+from services.store.iocs import IocBatch, event_iocs, mail_iocs
+
+if TYPE_CHECKING:
+    from services.ingest.blocks import Columns
 
 EVENT_NAMES = [n for n, _ in EVENT_COLUMNS]
 MAIL_NAMES = [n for n, _ in MAIL_COLUMNS]
 ATT_NAMES = [n for n, _ in ATTACHMENT_COLUMNS]
 URL_NAMES = [n for n, _ in URL_COLUMNS]
 BATCH = 5000
-_IPV4 = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
-# a URL's scheme, its authority (credentials and host) and the rest
-_URL_PARTS = re.compile(r"^((?:[a-z][a-z0-9+.-]*:)?//)?([^/?#]*)(.*)$", re.I | re.S)
+# rows of the blocks of a long log written at once: a row group of the store, which DuckDB
+# compresses and writes to the file as it comes instead of through its log
+BLOCK_BATCH = 122_880
+# distinct indicators gathered from blocks before they are written
+IOC_BATCH = 50_000
 
 
 def _int(v: Any) -> int | None:
@@ -47,100 +54,6 @@ def _json(v: Any) -> str | None:
     return json.dumps(v, ensure_ascii=False, separators=(",", ":"), default=str)
 
 
-def ioc_value(kind: str, value: Any) -> str:
-    """The stored form of an indicator, as the browser store keeps it (iocValue in
-    frontend/src/util/format.ts). Only a URL's scheme and host are case-insensitive: its path and
-    query name another resource when their case changes, so they keep it. Every other kind folds."""
-    v = str(value).strip()[:2048]
-    if kind != "url":
-        return v.lower()
-    m = _URL_PARTS.match(v)
-    scheme, authority, rest = (m.group(1) or "", m.group(2), m.group(3)) if m else ("", "", v)
-    # credentials before the host keep their case
-    at = authority.rfind("@")
-    return scheme.lower() + authority[: at + 1] + authority[at + 1 :].lower() + rest
-
-
-class IocBatch:
-    def __init__(self, evidence_id: int) -> None:
-        self.evidence_id = evidence_id
-        self.map: dict[tuple[str, str], dict[str, Any]] = {}
-
-    def add(self, kind: str, value: Any, source: str, ts: int | None) -> None:
-        if not value:
-            return
-        v = ioc_value(kind, value)
-        if not v:
-            return
-        key = (kind, v)
-        cur = self.map.get(key)
-        if cur:
-            cur["count"] += 1
-            if source not in cur["sources"] and len(cur["sources"]) < 8:
-                cur["sources"].append(source)
-            if ts is not None:
-                cur["firstSeen"] = ts if cur["firstSeen"] is None else min(cur["firstSeen"], ts)
-                cur["lastSeen"] = ts if cur["lastSeen"] is None else max(cur["lastSeen"], ts)
-        elif len(self.map) < 200000:
-            self.map[key] = {"kind": kind, "value": v, "evidenceId": self.evidence_id, "count": 1, "firstSeen": ts, "lastSeen": ts, "sources": [source]}
-
-    def drain(self) -> list[dict[str, Any]]:
-        rows = list(self.map.values())
-        self.map = {}
-        return rows
-
-
-def _hashes_from_sysmon(h: Any) -> list[str]:
-    if not isinstance(h, str):
-        return []
-    out = []
-    for part in h.split(","):
-        k, _, v = part.partition("=")
-        if k.strip().upper() in ("SHA256", "MD5", "SHA1") and v.strip():
-            out.append(v.strip())
-    return out
-
-
-def event_iocs(row: dict[str, Any], batch: IocBatch) -> None:
-    ts = row.get("ts") if isinstance(row.get("ts"), int) else None
-    src = f"event:{row.get('eventId')}"
-    for f in ("ipAddress", "destinationIp", "sourceIp"):
-        v = row.get(f)
-        if isinstance(v, str) and is_public_ip(v):
-            batch.add("ip", v, src, ts)
-    if isinstance(row.get("query"), str) and "." in row["query"]:
-        batch.add("domain", row["query"], "sysmon-dns", ts)
-    if isinstance(row.get("destinationHostname"), str) and "." in row["destinationHostname"]:
-        batch.add("domain", row["destinationHostname"], "sysmon-net", ts)
-    for h in _hashes_from_sysmon(row.get("hashes")):
-        batch.add("hash", h, f"sysmon:{row.get('eventId')}", ts)
-    u = row.get("url")
-    if isinstance(u, str) and re.match(r"^https?://(?![+*]|localhost|127\.)[a-z0-9.-]+(?::\d+)?(?:/|$)", u, re.I):
-        batch.add("url", u, str(row.get("provider") or "event"), ts)
-
-
-def mail_iocs(row: dict[str, Any], batch: IocBatch) -> None:
-    ts = row.get("date") if isinstance(row.get("date"), int) else None
-    if row.get("originIp") and is_public_ip(row["originIp"]):
-        batch.add("ip", row["originIp"], "mail-origin", ts)
-    if row.get("fromAddr"):
-        batch.add("email", row["fromAddr"], "mail-from", ts)
-    if row.get("fromRegistrable"):
-        batch.add("domain", row["fromRegistrable"], "mail-from", ts)
-    for u in row.get("urls") or []:
-        scheme = u.get("scheme")
-        if scheme in ("http", "https", None, ""):
-            batch.add("url", u.get("normalized") or u.get("url"), "mail-url", ts)
-            dom = u.get("domain")
-            if dom and not _IPV4.match(dom):
-                batch.add("domain", dom, "mail-url", ts)
-            elif dom and is_public_ip(dom):
-                batch.add("ip", dom, "mail-url", ts)
-    for a in row.get("attachments") or []:
-        if a.get("sha256"):
-            batch.add("hash", a["sha256"], "attachment", ts)
-
-
 class EventWriter:
     def __init__(self, store: CaseStore, evidence_id: int, include_raw: bool = True, preserve_ids: bool = False, replaces: int | None = None) -> None:
         self.store = store
@@ -155,6 +68,9 @@ class EventWriter:
         self.count = 0
         # rows not written because the case already holds the same record (same recordKey)
         self.duplicates = 0
+        # blocks of rows (services/ingest/blocks.py) not written yet, and the rows they hold
+        self.tables: list[pa.Table] = []
+        self.held = 0
         # rows with a record key keep their indicators until the batch knows it is writing them
         self.keyed: list[dict[str, Any]] = []
 
@@ -180,7 +96,36 @@ class EventWriter:
         if len(self.batch) >= BATCH:
             self.flush()
 
+    def add_block(self, block: Columns) -> None:
+        """Rows that come by column, from a log decoded in blocks: written as add() writes the same rows."""
+        if self.batch:
+            self.flush()
+        n = block.n
+        start = self.store.reserve_ids("events", n)
+        columns = {**block.columns, "id": list(range(start, start + n)), "evidenceId": [self.evidence_id] * n}
+        if not self.include_raw:
+            columns.pop("raw", None)
+        self.tables.append(columns_table("events", n, columns))
+        self.held += n
+        for ioc in block.iocs:
+            self.iocs.merge(ioc)
+        if self.held >= BLOCK_BATCH:
+            self._write_blocks()
+        if len(self.iocs.map) >= IOC_BATCH:
+            self._write_iocs()
+
+    def _write_blocks(self) -> None:
+        if self.tables:
+            tables, self.tables, self.held = self.tables, [], 0
+            self.count += self.store.insert_table("events", pa.concat_tables(tables))
+
+    def _write_iocs(self) -> None:
+        iocs = self.iocs.drain()
+        if iocs:
+            self.store.insert_rows("iocs", iocs)
+
     def flush(self) -> None:
+        self._write_blocks()
         if self.keyed:
             have = self.store.existing_record_keys(list({r["recordKey"] for r in self.keyed}), other_than=self.replaces)
             if have:
@@ -199,9 +144,7 @@ class EventWriter:
             self.store.insert_rows("events", self.batch)
             self.count += len(self.batch)
             self.batch = []
-        iocs = self.iocs.drain()
-        if iocs:
-            self.store.insert_rows("iocs", iocs)
+        self._write_iocs()
 
 
 def preserved_id(store: CaseStore, table: str, value: Any) -> int:
@@ -270,6 +213,7 @@ class MailWriter:
                     "bodyHtml": row.get("bodyHtml"),
                     "headersText": row.get("headersText"),
                     "visibleText": row.get("visibleText"),
+                    "attachmentText": row.get("attachmentText"),
                 }
             )
         for a in row.get("attachments") or []:

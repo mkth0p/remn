@@ -49,8 +49,8 @@ Everything becomes rows of two tables, events and mails. See [Data sources](sour
 
 - It does not collect evidence: it installs nothing on the machines under investigation and
   acquires nothing remotely. It reads exports and collections made with other tools.
-- It does not read disk images, memory images, network captures, or Linux and macOS logs. The
-  Sigma converter skips rules for products other than Windows.
+- It does not read memory images or network captures. Disk images are read by the server only,
+  within [stated limits](sources.md#disk-images). The Sigma converter skips rules for products other than Windows.
 - It does not open or run attachments. They are analysed statically (structure, macros, PDF
   content, archives, YARA when installed), and their bytes are not kept.
 - It does not contain, block or remediate anything on the machines under investigation.
@@ -66,7 +66,7 @@ Every event rule, REMN's own and those of the SigmaHQ packs, is run by `tools/me
 on five public sets of recorded attacks and on the logs of seven clean Windows machines, at
 pinned versions. A rule that fires on a recording of what it looks for is shown as detecting;
 the findings of a rule that never did are marked as leads, and a rule added or changed since it
-was measured is shown as unmeasured or changed. In the committed measure, 1,038 of the 3,101
+was measured is shown as unmeasured or changed. In the committed measure, 1,042 of the 3,128
 event rules measured fire on a recording of what they look for. A recording counts as detected
 when a rule of its ATT&CK technique raises a finding anywhere in the file, so the counts say that
 a rule fired, not that it found the attack's own events.

@@ -1,7 +1,8 @@
 # REMN in one container: the built frontend served by the Python API (backend/run.py, waitress).
 #
 #   docker build -t remn .                                                  # core
-#   docker build --build-arg EXTRA_PIP="yara-python libpff-python py7zr" -t remn .  # full: YARA, PST and 7z support
+#   docker build --build-arg EXTRA_PIP="yara-python libpff-python py7zr"
+# and the file systems of disk images: "dissect.extfs dissect.xfs dissect.btrfs dissect.fat" -t remn .  # full: YARA, PST and 7z support
 #   docker run --rm -p 127.0.0.1:8000:8000 -e FORENSIC_PUBLISHED_ON=127.0.0.1 -v remn-data:/app/backend/data remn
 #
 # Python packages are installed in a build stage that has a compiler (libpff builds from source) and
@@ -36,14 +37,16 @@ FROM python:3.13-slim@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c
 ENV PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get -y --no-install-recommends install build-essential && rm -rf /var/lib/apt/lists/*
 RUN python -m venv /opt/venv && /opt/venv/bin/pip install --upgrade pip
-COPY backend/requirements.txt backend/requirements-optional.txt /tmp/
+COPY backend/requirements.txt backend/requirements-optional.txt backend/requirements-disk.txt /tmp/
 # the optional parsers go in here, by name: --build-arg EXTRA_PIP="yara-python libpff-python py7zr"
+# and the file systems of disk images: "dissect.extfs dissect.xfs dissect.btrfs dissect.fat"
 ARG EXTRA_PIP=""
 # requirements.txt fixes every version and hash. The optional parsers are the operator's choice of
-# names from requirements-optional.txt, installed at the versions and hashes that file fixes: a
-# name it does not list, or a download whose hash differs, fails the build.
+# names from requirements-optional.txt and requirements-disk.txt, installed at the versions and
+# hashes those files fix: a
+# name they do not list, or a download whose hash differs, fails the build.
 RUN /opt/venv/bin/pip install --require-hashes -r /tmp/requirements.txt \
-    && if [ -n "$EXTRA_PIP" ]; then /opt/venv/bin/pip install --require-hashes -c /tmp/requirements-optional.txt $EXTRA_PIP; fi \
+    && if [ -n "$EXTRA_PIP" ]; then /opt/venv/bin/pip install --require-hashes -c /tmp/requirements-optional.txt -c /tmp/requirements-disk.txt $EXTRA_PIP; fi \
     && /opt/venv/bin/python -m pip uninstall -y pip
 
 # Hayabusa: Sigma over EVTX as a detection engine, pinned by version and by the release

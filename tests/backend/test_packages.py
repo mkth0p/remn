@@ -280,6 +280,8 @@ def test_store_roundtrip_relationship_parity_and_deletion(tmp_path, registry, mo
     assert len(events) == 3 and all(e["recordKind"] == "observation" and e["ts"] is None for e in events)
     assert all(e["sourceSha256"] and e["packageId"] and e["observedAt"] for e in events)
     assert mails[0]["sourceFile"] == "mail/message.eml" and mails[0]["sourceSha256"]
+    # a message file's directory is its mail folder, as in an archive read as mail
+    assert mails[0]["folder"] == "mail"
     monkeypatch.setattr("api.views.relationships.registry", registry)
     c = Client()
     response = c.post("/api/relationships/build", json.dumps({"storeKey": key}), content_type="application/json", **HDR)

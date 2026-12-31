@@ -16,6 +16,7 @@ LOCKS = (
     "THIRD_PARTY_NOTICES.md",
     "backend/requirements.txt",
     "backend/requirements-optional.txt",
+    "backend/requirements-disk.txt",
     "frontend/package-lock.json",
     "frontend/wasm/evtx/Cargo.lock",
 )

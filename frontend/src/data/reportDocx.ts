@@ -1,6 +1,8 @@
 import type { Severity } from '../db/schema'
 import { chainSeverity, effectiveSeverity, stepVisible } from './review'
-import { packageCoverageIssues } from './packageCoverage'
+import { exposureBlocks } from './exposure/report'
+import { exposureWords } from './exposure/words'
+import { holdsFiles, packageCoverageIssues } from './packageCoverage'
 import {
   aiTexts,
   assetRow,
@@ -25,6 +27,7 @@ import {
   foldSteps,
   groupByRule,
   incidentBases,
+  coverageSection,
   limitLines,
   MAX_STEP_ROWS,
   measureWords,
@@ -339,6 +342,18 @@ export function reportDocumentXml(d: ReportData): string {
     }
   }
 
+  if (d.exposure) {
+    const w = exposureWords(t.lang)
+    body.push(heading(w.title, 1))
+    for (const b of exposureBlocks(d.exposure.result, d.exposure.stale, w, t)) {
+      if ('h' in b) body.push(heading(b.h, 2))
+      else if ('list' in b) body.push(...b.list.map((l) => bullet(l)))
+      else if ('head' in b) body.push(table(b.head, b.rows))
+      else if ('p' in b) body.push(para(b.p))
+      else body.push(caption('warn' in b ? b.warn : b.note))
+    }
+  }
+
   if (d.questions) {
     const q = d.questions
     body.push(heading(t.section.questions, 1))
@@ -505,13 +520,13 @@ export function reportDocumentXml(d: ReportData): string {
         table(
           t.evidence.head,
           d.evidence.map((e) => {
-            const issue = e.kind === 'package' ? packageCoverageIssues(e, t).join('; ') : evidenceIssue(e, t)
+            const issue = holdsFiles(e) ? packageCoverageIssues(e, t).join('; ') : evidenceIssue(e, t)
             return [
               e.name,
               e.format || e.kind,
               t.bytes(e.size),
               n(e.count),
-              e.sha256Client ?? '',
+              e.sha256Client ?? e.sha256Server ?? '',
               t.integrity[e.integrity] ?? e.integrity,
               issue ? t.evidence.incomplete(issue) : t.evidence.complete,
               t.ts(e.addedAt),
@@ -520,7 +535,7 @@ export function reportDocumentXml(d: ReportData): string {
         ),
       )
     else body.push(para(t.evidence.none))
-    const packages = d.evidence.filter((e) => e.kind === 'package')
+    const packages = d.evidence.filter((e) => holdsFiles(e))
     if (packages.length) {
       body.push(heading(t.evidence.packages, 3))
       body.push(
@@ -532,6 +547,18 @@ export function reportDocumentXml(d: ReportData): string {
     }
   }
 
+  const covered = coverageSection(d)
+  if (covered) {
+    body.push(heading(t.section.coverage, 1))
+    body.push(para(covered.intro))
+    body.push(table(covered.head, covered.rows))
+    if (covered.left) body.push(caption(covered.left))
+    if (covered.collect.length) {
+      body.push(heading(covered.collectTitle, 3))
+      body.push(table(covered.collectHead, covered.collect))
+      if (covered.collectLeft) body.push(caption(covered.collectLeft))
+    }
+  }
   const relationships = (d.relationships ?? []).filter((r) => r.status === 'accepted' && r.includeInReport)
   if (relationships.length) {
     body.push(heading(t.section.relationships, 1))

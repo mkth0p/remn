@@ -18,6 +18,7 @@ from email.message import Message
 from typing import Any
 
 from services.analysis.attachments.analyzer import analyze_attachment
+from services.analysis.attachments.text import message_attachment_text
 from services.analysis.body import analyze_body
 from services.analysis.headers import (
     analyze_headers,
@@ -370,6 +371,14 @@ def _score(flags: Iterable[str], attachment_risk: int, trust: dict[str, bool] | 
     return max(0, min(100, score))
 
 
+def _attachment_text(attachments: list[RawAttachment], ctx: ParseContext, depth: int) -> dict[str, str]:
+    """The text of the attachments, as a field of the row only when there is some (the message's own, not a nested one's)."""
+    if depth or not ctx.analyze_attachments:
+        return {}
+    text = message_attachment_text(attachments[:MAX_ATTACHMENTS])
+    return {"attachmentText": text} if text else {}
+
+
 def build_row(
     headers: list[Header],
     body_text: str | None,
@@ -672,6 +681,7 @@ def build_row(
         "hasHtml": bool(html),
         "hasText": bool(text),
         "visibleText": body.get("visibleText"),
+        **_attachment_text(attachments, ctx, depth),
         "textPreview": body["textPreview"],
         "keywordHits": body["keywordHits"],
         "hiddenText": body["hiddenText"],

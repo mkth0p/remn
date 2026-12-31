@@ -4,7 +4,7 @@ import { getSource } from '../../data/source'
 import { type NoteOnStory, type OrphanNote, type Story, storyRowIds } from '../../data/stories'
 import { useStore } from '../../state/store'
 import { day } from './model'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 
 /**
  * The analyst's note on a story, checked against the story's own rows: every address, hash and name it
@@ -31,7 +31,8 @@ export function StoryNote({
   const [check, setCheck] = useState<TextCheck | null>(null)
   const text = draft ?? saved
   const dirty = draft !== null && draft !== saved
-  useEffect(() => onDirty(dirty), [dirty, onDirty])
+  // before the page can be used again: a press right after a switch must not read the last note as unsaved
+  useLayoutEffect(() => onDirty(dirty), [dirty, onDirty])
   useEffect(() => {
     let alive = true
     setCheck(null)

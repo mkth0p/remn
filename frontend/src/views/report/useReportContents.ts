@@ -8,11 +8,43 @@ import type { EvidenceProfile } from '../../data/questions/coverage'
 import { chainSeverity, selectForReport, type ChainReview, type ReportSettings } from '../../data/review'
 import { settingsForRules } from '../../data/rules'
 import { getSource } from '../../data/source'
-import { storyRowIds, type StoryNotes, type StoryResult } from '../../data/stories'
+import { storyRowIds, type ReportStory, type StoryNotes, type StoryResult } from '../../data/stories'
 import { storiesForReport, type StoryDecisions } from '../../data/storyDecisions'
 import type { Case, Evidence, Finding, QuestionAnswer } from '../../db/schema'
 import type { Rule } from '../../rules/engine'
 import { buildIncidents } from '../../rules/incidents'
+
+/** The printed findings and written texts read back against the rows they cite. */
+export function printedClaims({
+  kase,
+  selection,
+  reviews,
+  ruleMap,
+  evidence,
+  summary,
+  stories,
+}: {
+  kase: Case
+  selection: { findings: Finding[]; chains: Chain[] }
+  reviews: Record<string, ChainReview>
+  ruleMap: Map<string, Rule>
+  evidence: Evidence[]
+  summary: string
+  stories: ReportStory[]
+}): Promise<ReportClaims> {
+  return loadReportClaims({
+    source: getSource(kase),
+    findings: selection.findings,
+    rules: ruleMap,
+    settings: settingsForRules(kase),
+    evidence,
+    chains: selection.chains,
+    narratives: Object.fromEntries(Object.entries(reviews).map(([id, r]) => [id, r.narrative])),
+    incidents: buildIncidents(selection.findings, { chains: selection.chains, severityOf: (c) => chainSeverity(c, reviews[c.id]) }).filter((i) => i.kind !== 'chain'),
+    summary,
+    stories: stories.filter((st) => st.note).map((st) => ({ key: st.key, title: st.story.title, note: st.note!, ids: storyRowIds(st.story) })),
+  })
+}
 
 /**
  * What the report prints, from what the page read: the questions and their answers, the findings
@@ -78,20 +110,8 @@ export function useReportContents({
     if (!kase?.id || !settings) return
     let alive = true
     setClaims(undefined)
-    const printed = buildIncidents(selection.findings, { chains: selection.chains, severityOf: (c) => chainSeverity(c, reviews[c.id]) }).filter((i) => i.kind !== 'chain')
     const timer = setTimeout(() => {
-      loadReportClaims({
-        source: getSource(kase),
-        findings: selection.findings,
-        rules: ruleMap,
-        settings: settingsForRules(kase),
-        evidence,
-        chains: selection.chains,
-        narratives: Object.fromEntries(Object.entries(reviews).map(([id, r]) => [id, r.narrative])),
-        incidents: printed,
-        summary,
-        stories: printedStories.stories.filter((st) => st.note).map((st) => ({ key: st.key, title: st.story.title, note: st.note!, ids: storyRowIds(st.story) })),
-      })
+      printedClaims({ kase, selection, reviews, ruleMap, evidence, summary, stories: printedStories.stories })
         .then((c) => alive && setClaims(c))
         .catch(() => alive && setClaims(undefined))
     }, 400)

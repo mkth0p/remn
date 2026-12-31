@@ -20,7 +20,8 @@
  * held out for noise; the levels never read the attack libraries, so they are held out for detection
  * too (docs/detection.md#detection-level).
  */
-import type { Finding, Severity } from '../db/schema'
+import type { Finding, FindingStep, Severity } from '../db/schema'
+import { stepRefs } from '../rules/sequence'
 import type { RuleMeasure } from './ruleMeasures'
 import { fmtNum } from '../util/format'
 import FIGURES from './detectionLevels.gen.json'
@@ -185,6 +186,35 @@ const foldHost = (f: Pick<Finding, 'entities'>) => String(f.entities?.computer |
 /** A finding's title without what folding added to it. */
 const baseTitle = (f: Pick<Finding, 'title' | 'folded'>) => ((f.folded ?? 1) > 1 ? f.title.replace(/ \([\d,]+ findings[^()]*, folded[^()]*\)$/, '') : f.title)
 
+/** The steps of several findings of a sequence rule as one: the rows of each step together, null when a finding has none. */
+function foldSteps(findings: Finding[], withKeys: boolean): { steps: FindingStep[]; refs: number[]; recordKeys: string[] } | null {
+  if (!findings.every((f) => f.steps?.length)) return null
+  const byName = new Map<string, { ts: number | null; rows: Map<number, string> }>()
+  for (const f of findings) {
+    let at = 0
+    for (const s of stepRefs(f)) {
+      const step = byName.get(s.name) ?? { ts: s.ts, rows: new Map<number, string>() }
+      byName.set(s.name, step)
+      if (s.ts != null && (step.ts == null || s.ts < step.ts)) step.ts = s.ts
+      for (const id of s.refs) {
+        step.rows.set(id, (withKeys && f.recordKeys![at]) || '')
+        at++
+      }
+    }
+  }
+  const room = Math.floor(MAX_FOLDED_REFS / byName.size)
+  const out = { steps: [] as FindingStep[], refs: [] as number[], recordKeys: [] as string[] }
+  for (const [name, { ts, rows }] of byName) {
+    const kept = [...rows].slice(0, room)
+    out.steps.push({ name, rows: kept.length, ts })
+    for (const [id, key] of kept) {
+      out.refs.push(id)
+      if (withKeys) out.recordKeys.push(key)
+    }
+  }
+  return out
+}
+
 /**
  * Fold the findings below their rule's floor: the findings of one rule on one host become one,
  * led by the most severe (then the earliest), with their count, time span and the rows they cite
@@ -223,7 +253,13 @@ export function foldBelowLevel<F extends Finding>(findings: F[], floors: Record<
     const refs: number[] = []
     const recordKeys: string[] = []
     const withKeys = g.every((f) => Array.isArray(f.recordKeys))
-    for (const f of g) {
+    // the findings of a sequence are folded step by step, so that each step still names its rows
+    const stepped = foldSteps(g, withKeys)
+    if (stepped) {
+      refs.push(...stepped.refs)
+      recordKeys.push(...stepped.recordKeys)
+    }
+    for (const f of stepped ? [] : g) {
       for (let i = 0; i < (f.refs?.length ?? 0) && refs.length < MAX_FOLDED_REFS; i++) {
         refs.push(f.refs[i])
         if (withKeys) recordKeys.push(f.recordKeys![i] ?? '')
@@ -238,6 +274,7 @@ export function foldBelowLevel<F extends Finding>(findings: F[], floors: Record<
       tsEnd: last ?? lead.tsEnd ?? null,
       refs,
       ...(withKeys ? { recordKeys } : {}),
+      ...(stepped ? { steps: stepped.steps } : {}),
       folded: n,
     })
   }

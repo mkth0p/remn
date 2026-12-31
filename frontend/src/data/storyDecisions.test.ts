@@ -6,6 +6,7 @@ import {
   applyStoryDecisions,
   attachStoryDecision,
   decideStory,
+  keepApart,
   loadStoryDecisions,
   mergeCheck,
   mergeInto,
@@ -208,7 +209,7 @@ describe('after a rebuild', () => {
     expect(decided.views.map((v) => v.story.id)).toEqual(['story-a2', splitId('story-a2'), 'story-c2'])
     // the host story merged into daniel's reads as part of it; its id leads there
     expect(decided.byId.get('story-b2')).toBe(first1)
-    expect(first1.merged.map((m) => [m.story.id, m.merge.reason])).toEqual([['story-b2', 'the same session on WS-009']])
+    expect(first1.merged.map((m) => [m.story.id, m.merge?.reason])).toEqual([['story-b2', 'the same session on WS-009']])
     // the records taken out stay out, the split still cuts at the service, the steps keep their calls
     expect(first1.story.steps.map((s) => s.id)).toEqual(['event:0', 'event:20', 'event:2', 'event:21'])
     expect(part2.story.steps.map((s) => s.id)).toEqual(['event:6'])
@@ -364,5 +365,103 @@ describe('in the report', () => {
     expect(first.decisions).toMatchObject({ part: 'first', merged: [{ title: 'ws-009', reason: 'same session' }] })
     expect(second.note).toBeUndefined()
     expect(second.decisions).toMatchObject({ part: 'second', split: { reason: 'second intrusion' } })
+  })
+})
+
+describe('the stories of one incident', () => {
+  /** Daniel's story and the host's as the engine links them, and a third part of the same incident. */
+  function incident(): StoryResult {
+    const res = build()
+    const [a, b] = res.stories
+    const d = story('story-d', { kind: 'host', id: 'ws-009', label: 'ws-009', org: null }, [
+      // a record the host's first story holds too
+      step(21, 30, { host: 'ws-009', phase: 'discovery', findings: flag('disc|21', 'Domain discovery', 'medium') }),
+      step(40, 5000, { host: 'ws-009', phase: 'impact', findings: flag('wipe|40', 'Shadow copies deleted', 'critical') }),
+    ])
+    a.score = 80
+    b.score = 60
+    d.score = 40
+    const link = (story: string, basis: string, confidence: 'medium' | 'weak' = 'medium') => ({ story, kind: 'mark' as const, basis, confidence, refs: [] })
+    a.links = [link('story-b', 'the same file'), link('story-c', 'only near', 'weak')]
+    b.links = [link('story-a', 'the same file'), link('story-d', 'the same service')]
+    d.links = [link('story-b', 'the same service')]
+    for (const s of [a, b, d]) s.incident = 'incident-1'
+    res.stories = [a, b, d, res.stories[2]]
+    res.incidents = [
+      { id: 'incident-1', label: 'x', stories: ['story-a', 'story-b', 'story-d'], start: a.start, end: d.end, severity: 'critical', score: 80, people: [], hosts: [], cut: 0, cutStories: [] },
+    ]
+    return res
+  }
+  const ids = (res: StoryResult, d: StoryDecisions = {}) => applyStoryDecisions(res, d).views.map((v) => [v.story.id, ...v.merged.map((m) => m.story.id)])
+
+  it('read as one story, under the highest-scoring, each with the link that joins it, and leave the others alone', () => {
+    const res = incident()
+    const decided = applyStoryDecisions(res, {})
+    expect(ids(res)).toEqual([['story-a', 'story-b', 'story-d'], ['story-c']])
+    const [one] = decided.views
+    expect(one.story.title).toBe('daniel.roy@northstar.example, ws-009')
+    expect(one.merged.map((m) => m.joined?.basis)).toEqual(['the same file', 'the same service'])
+    // the record two of them hold is one step
+    expect(one.story.steps.map((s) => s.id)).toEqual(['event:1', 'event:20', 'event:2', 'event:3', 'event:21', 'event:6', 'event:40'])
+    expect(one.story.end).toBe(T0 + 5000 * MIN)
+    // only what links it to a story outside is left
+    expect(one.story.links?.map((l) => l.story)).toEqual(['story-c'])
+    // a link to any of them opens the one
+    expect(decided.byId.get('story-d')).toBe(one)
+    // nothing was decided
+    expect(one.call).toBeUndefined()
+  })
+
+  it('leave out the one the analyst keeps apart, after a rebuild too, and take it back', () => {
+    const res = incident()
+    const apart = on(res, 'story-a', (d) => keepApart(d, 'another matter'))
+    expect(ids(res, apart)).toEqual([['story-a'], ['story-b', 'story-d'], ['story-c']])
+    expect(applyStoryDecisions(res, apart).views[0].story.incident).toBeNull()
+    const back = on(res, 'story-a', (d) => delete d.apart, apart)
+    expect(ids(res, back)[0]).toHaveLength(3)
+  })
+
+  it('keep what the analyst decided on one of them: the decided one leads, a dismissed one stands alone', () => {
+    const res = incident()
+    const confirmed = on(res, 'story-b', (d) => setCall(d, 'story', 'confirmed', 'seen'))
+    expect(ids(res, confirmed)).toEqual([['story-b', 'story-a', 'story-d'], ['story-c']])
+    expect(applyStoryDecisions(res, confirmed).views[0].call?.verdict).toBe('confirmed')
+    const benign = on(res, 'story-b', (d) => setCall(d, 'story', 'benign', 'a test'))
+    expect(ids(res, benign)).toEqual([['story-a', 'story-d'], ['story-b'], ['story-c']])
+  })
+
+  it('take a story merged by hand in with them, and one of them merged elsewhere out', () => {
+    const res = incident()
+    const target = (id: string) =>
+      storyAnchor(
+        res.stories.find((s) => s.id === id)!,
+        res.identities,
+      )
+    const added = on(res, 'story-c', (d) => mergeInto(d, target('story-d'), 'same actor'))
+    expect(ids(res, added)).toEqual([['story-a', 'story-b', 'story-d', 'story-c']])
+    const away = on(res, 'story-b', (d) => mergeInto(d, target('story-c'), 'hers'))
+    expect(ids(res, away)).toEqual([
+      ['story-a', 'story-d'],
+      ['story-c', 'story-b'],
+    ])
+    // the main one merged into another takes them all along
+    const all = on(res, 'story-a', (d) => mergeInto(d, target('story-c'), 'hers'))
+    expect(ids(res, all).flat().sort()).toEqual(['story-a', 'story-b', 'story-c', 'story-d'])
+  })
+
+  it('hold a step taken out of any of them out of the whole', () => {
+    const res = incident()
+    const out = on(res, 'story-b', (d) => takeOut(d, stepOf(res, 'story-b', 'event:21'), 'the administrator'))
+    expect(applyStoryDecisions(res, out).views[0].story.steps.map((s) => s.id)).not.toContain('event:21')
+  })
+
+  it('print as one story in the report, which says why', () => {
+    const printed = storiesForReport(incident(), {}, {}, [], 'low').stories
+    expect(printed).toHaveLength(2)
+    expect(printed[0].decisions?.joined).toEqual([
+      { title: 'ws-009', start: T0 + 10 * MIN, basis: 'the same file' },
+      { title: 'ws-009', start: T0 + 30 * MIN, basis: 'the same service' },
+    ])
+    expect(printed[0].decisions?.merged).toEqual([])
   })
 })

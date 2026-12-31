@@ -331,18 +331,28 @@ def pivot(store: CaseStore, value: str) -> dict[str, Any]:
     cur = store.cursor()
     ev_fields = [f for f in TEXT_FIELDS_EVENTS if f != "raw"] + ["hashes", "memberName", "sourceIp", "hashes"]
     ev_fields = list(dict.fromkeys(ev_fields))
-    hits = " OR ".join(f"lower({q(f)}) LIKE ? ESCAPE '\\'" for f in ev_fields)
-    params = [needle] * len(ev_fields)
-    cur.execute(f"SELECT count(*), min(ts), max(ts) FROM events WHERE {hits} OR lower(\"raw\") LIKE ? ESCAPE '\\'", params + [needle])
-    c, first, last = cur.fetchone()
-    res["events"].update({"count": int(c), "first": first, "last": last})
-    if c:
-        cur.execute(
-            f'SELECT "eventId", count(*) FROM events WHERE {hits} OR lower("raw") LIKE ? ESCAPE \'\\\' GROUP BY 1 ORDER BY 2 DESC LIMIT 12', params + [needle]
+    # one reading of the table for every figure, by event id: a scan for each field took most of a pivot's time
+    hit = [f"coalesce(lower({q(f)}) LIKE ? ESCAPE '\\', FALSE)" for f in (*ev_fields, "raw")]
+    marks = ", ".join(f"{h} AS h{i}" for i, h in enumerate(hit))
+    any_hit = " OR ".join(f"h{i}" for i in range(len(hit)))
+    counts = ", ".join(f"count(*) FILTER (WHERE h{i})" for i in range(len(ev_fields)))
+    cur.execute(
+        f'SELECT "eventId", count(*), min(ts), max(ts), {counts} FROM (SELECT "eventId", ts, {marks} FROM events) WHERE {any_hit} GROUP BY 1',
+        [needle] * len(hit),
+    )
+    by_id = cur.fetchall()
+    if by_id:
+        by_id.sort(key=lambda r: (-r[1], r[0] is None, r[0] or 0))
+        res["events"].update(
+            {
+                "count": sum(r[1] for r in by_id),
+                "first": min((r[2] for r in by_id if r[2] is not None), default=None),
+                "last": max((r[3] for r in by_id if r[3] is not None), default=None),
+                "byEventId": {str(r[0]): int(r[1]) for r in by_id[:12]},
+            }
         )
-        res["events"]["byEventId"] = {str(k): int(v) for k, v in cur.fetchall()}
-        for f in ev_fields:
-            n = cur.execute(f"SELECT count(*) FROM events WHERE lower({q(f)}) LIKE ? ESCAPE '\\'", [needle]).fetchone()[0]
+        for i, f in enumerate(ev_fields):
+            n = sum(r[4 + i] for r in by_id)
             if n:
                 res["events"]["fields"][f] = int(n)
     m_fields = ["fromAddr", "fromName", "fromDomain", "subject", "originIp", "returnPath", "messageId", "textPreview", "replyToAddr"]
@@ -369,12 +379,12 @@ def summary(store: CaseStore) -> dict[str, Any]:
     counts = store.counts()
     ev = cur.execute("SELECT min(ts), max(ts) FROM events").fetchone()
     ml = cur.execute("SELECT min(date), max(date) FROM mails").fetchone()
-    top_ids = cur.execute('SELECT "eventId", count(*) FROM events GROUP BY 1 ORDER BY 2 DESC LIMIT 15').fetchall()
-    top_comp = cur.execute("SELECT computer, count(*) FROM events WHERE computer IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 10").fetchall()
+    top_ids = cur.execute('SELECT "eventId", count(*) FROM events GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 15').fetchall()
+    top_comp = cur.execute("SELECT computer, count(*) FROM events WHERE computer IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10").fetchall()
     top_send = cur.execute(
-        'SELECT "fromAddr", count(*) FROM mails WHERE "fromAddr" IS NOT NULL AND "fromAddr" <> \'\' GROUP BY 1 ORDER BY 2 DESC LIMIT 10'
+        'SELECT "fromAddr", count(*) FROM mails WHERE "fromAddr" IS NOT NULL AND "fromAddr" <> \'\' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10'
     ).fetchall()
-    top_flags = cur.execute("SELECT f, count(*) FROM mails, UNNEST(flags) AS t(f) GROUP BY 1 ORDER BY 2 DESC LIMIT 15").fetchall()
+    top_flags = cur.execute("SELECT f, count(*) FROM mails, UNNEST(flags) AS t(f) GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 15").fetchall()
     evidence = rows_to_dicts(cur.execute("SELECT * FROM evidence ORDER BY id"), json_columns=("stats",))
     return {
         "counts": counts,

@@ -23,8 +23,9 @@ the repository is laid out.
   tools (`gemma4`, `qwen3` and `llama3.1` are known to), or a Claude Code sign-in on the
   server machine. See [AI analyst](ai.md).
 - Optional Python packages: `libpff-python` for PST and OST mailboxes, `yara-python` for
-  YARA scanning of attachments, `py7zr` for packages delivered as 7z (DFIR-ORC). Everything
-  else works without them.
+  YARA scanning of attachments, `py7zr` for packages delivered as 7z (DFIR-ORC), and those of
+  `backend/requirements-disk.txt` for the Linux and FAT volumes of [disk images](#disk-images).
+  Everything else works without them.
 
 ## Install
 
@@ -202,7 +203,7 @@ docker build --build-arg EXTRA_PIP="yara-python libpff-python py7zr" -t remn .
 
 or, with compose, `REMN_EXTRA_PIP="yara-python libpff-python" docker compose up --build`
 (`set REMN_EXTRA_PIP=yara-python libpff-python` first in a Windows command prompt). The
-names are chosen from `backend/requirements-optional.txt` and installed at the versions
+names are chosen from `backend/requirements-optional.txt` and `backend/requirements-disk.txt` and installed at the versions
 and hashes that file fixes; a name it does not list fails the build. The health endpoint,
 `/api/health`, reports what the running server has under `optional` to a request that
 carries the `X-Forensic-Client` header (the token, when one is set). Without the header it
@@ -226,6 +227,39 @@ build time, runs as a non-root user with neither a compiler nor pip, and continu
 integration scans every build with Trivy, failing on critical or high findings that have
 a fix. Findings without a fix from Debian yet (zlib and tar at the time of writing) stay
 visible in a scan but do not fail the build.
+
+## Disk images
+
+The server reads disk images from folders you name, separated by `:` (`;` on Windows):
+
+```
+FORENSIC_EVIDENCE_DIRS=/srv/evidence
+```
+
+Whoever may add evidence to a server-store case can open every image in those folders, so name
+folders that hold nothing they should not see. The account the server runs as, or
+`FORENSIC_PARSE_UID` when it is set, needs to read them and nothing more.
+
+NTFS disks need no other package. For ext, XFS, Btrfs and FAT volumes:
+
+```
+.venv/bin/python -m pip install -r backend/requirements-disk.txt
+```
+
+In Docker, build with `EXTRA_PIP="dissect.extfs dissect.xfs dissect.btrfs dissect.fat"` and mount
+the folder read-only: `-v /srv/evidence:/evidence:ro -e FORENSIC_EVIDENCE_DIRS=/evidence`. With
+compose, add both to a `docker-compose.override.yml`:
+
+```
+services:
+  remn:
+    environment:
+      FORENSIC_EVIDENCE_DIRS: /evidence
+    volumes:
+      - /srv/evidence:/evidence:ro
+```
+
+What is read and what is not is in [Data sources](sources.md#disk-images).
 
 ## A public instance
 

@@ -1,12 +1,14 @@
-"""Archive and disk-image attachment analysis (zip/tar/gz + heuristics for rar/7z/iso)."""
+"""Archive and disk-image attachment analysis (zip/tar/gz, iso/udf/img/vhd + heuristics for rar/7z)."""
 
 from __future__ import annotations
 
 import gzip
 import io
 import logging
+import os
 import re
 import tarfile
+import tempfile
 import time
 import zipfile
 from collections.abc import Callable
@@ -14,6 +16,7 @@ from typing import Any
 
 from services.analysis.attachments.magic import DANGEROUS_EXT, EXEC_CATEGORIES, analyze_name, extension_of
 from services.common import read_zip_member
+from services.parsers import images
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +32,12 @@ _UTF16_EXE_RE = re.compile(
 # the lookahead names the first letters of the extensions: on a long run of dots each of the 60
 # positions a name may end at tried all thirteen extensions, five microseconds a byte
 _ASCII_EXE_RE = re.compile(rb"(?i)[A-Z0-9_\-. ]{1,60}\.(?=[bcdehjlmpsvw])(exe|lnk|dll|js|vbs|bat|cmd|hta|ps1|scr|msi|wsf|cpl)\b")
+
+
+# the names that make a disk image one that carries something to run
+IMAGE_PAYLOAD = re.compile(r"\.(?:exe|lnk|dll|js|vbs|bat|cmd|hta|ps1|scr|msi|wsf|cpl)$", re.I)
+# the most read out of one disk image, to hash its files and to look into them
+MAX_IMAGE_READ = 256 * 1024 * 1024
 
 
 def bounded_decompress(fmt: str, data: bytes, limit: int) -> tuple[bytes, bool]:
@@ -235,22 +244,14 @@ def analyze_archive(
                     out["encryptedHeaders"] = "possible"
         elif fmt in ("iso", "img", "vhd", "vhdx", "udf", "daa", "bin"):
             flags.add("disk_image")
-            names = set()
-            for m in _UTF16_EXE_RE.finditer(data[:20_000_000]):
-                start = max(0, m.start() - 120)
-                chunk = data[start : m.end()]
-                try:
-                    txt = chunk.decode("utf-16-le", "ignore")
-                except Exception:  # noqa: BLE001
-                    continue
-                cand = re.findall(r"[\w\-. ]{1,60}\.(?=[bcdehjlmpsvw])(?:exe|lnk|dll|js|vbs|bat|cmd|hta|ps1|scr|msi|wsf|cpl)", txt, re.I)
-                if cand:
-                    names.add(cand[-1].strip())
-            for m in _ASCII_EXE_RE.finditer(data[:20_000_000]):
-                names.add(m.group(0).decode("latin-1", "replace").strip())
-            for n in sorted(names)[:50]:
-                add_entry(n, 0, None, False, False)
-            if names:
+            names = _analyze_image(data, fmt, out, flags, entries, analyze_nested, depth)
+            if names is None:
+                # the image could not be listed: the names its bytes hold are better than nothing
+                flags.add("disk_image_unreadable")
+                names = _scraped_names(data)
+                for n in sorted(names)[:50]:
+                    add_entry(n, 0, None, False, False)
+            if any(IMAGE_PAYLOAD.search(n) for n in names):
                 flags.add("disk_image_contains_executable")
             if any(n.lower().endswith(".lnk") for n in names):
                 flags.add("disk_image_contains_shortcut")
@@ -272,6 +273,87 @@ def analyze_archive(
         flags.add("archive_many_entries")
     out["flags"] = sorted(flags)
     return out
+
+
+def _scraped_names(data: bytes) -> set[str]:
+    """The program names a pattern finds in the bytes of an image that could not be listed."""
+    names: set[str] = set()
+    for m in _UTF16_EXE_RE.finditer(data[:20_000_000]):
+        txt = data[max(0, m.start() - 120) : m.end()].decode("utf-16-le", "ignore")
+        cand = re.findall(r"[\w\-. ]{1,60}\.(?=[bcdehjlmpsvw])(?:exe|lnk|dll|js|vbs|bat|cmd|hta|ps1|scr|msi|wsf|cpl)", txt, re.I)
+        if cand:
+            names.add(cand[-1].strip())
+    for m in _ASCII_EXE_RE.finditer(data[:20_000_000]):
+        names.add(m.group(0).decode("latin-1", "replace").strip())
+    return names
+
+
+def _analyze_image(
+    data: bytes,
+    fmt: str,
+    out: dict[str, Any],
+    flags: set[str],
+    entries: list[dict[str, Any]],
+    analyze_nested: Callable[[str, bytes, int], dict[str, Any]] | None,
+    depth: int,
+) -> list[str] | None:
+    """List the files of a disk image and look into the ones that matter. Returns their names, or
+    None when no volume of the image could be listed."""
+    with tempfile.TemporaryDirectory(suffix=".image") as folder:
+        path = os.path.join(folder, "image")
+        with open(path, "wb") as fh:
+            fh.write(data)
+        # what an image expands to is bounded as an archive is: a dynamic VHD or an ISO whose
+        # entries share sectors can declare far more than it holds
+        with images.listing(path, folder, read=MAX_IMAGE_READ, keep=MAX_IMAGE_READ, each=MAX_NESTED_BYTES, files=MAX_ENTRIES_ANALYZED) as (found, copies):
+            out["volumes"] = [{k: v.get(k) for k in ("format", "label", "size", "reason")} for v in found.volumes][:20]
+            out["container"] = found.container
+            if notes := found.notes():
+                out["notes"] = notes[:20]
+            if not found.readable:
+                out["error"] = found.reasons()[:300]
+                return None
+            files = [f for f in found.files if f["kind"] == "file"]
+            out["entryCount"] = len(found.files)
+            out["uncompressedSize"] = sum(f["size"] for f in files)
+            if found.stopped or any(f["size"] and not f.get("sha256") for f in files):
+                flags.add("archive_partially_analyzed")
+            # programs first, so the 300 entries kept of a large image are the ones that matter
+            for f in sorted(found.files, key=lambda f: DANGEROUS_EXT.get(extension_of(f["path"])) not in EXEC_CATEGORIES):
+                ext = extension_of(f["path"])
+                category = DANGEROUS_EXT.get(ext)
+                entry = {
+                    "name": f["path"][:300],
+                    "size": f["size"],
+                    "compressedSize": None,
+                    "encrypted": False,
+                    "dir": f["kind"] == "dir",
+                    "ext": ext,
+                    "category": category,
+                }
+                entry.update({k: f[k] for k in ("modified", "hidden", "sha256", "md5", "note", "error") if f.get(k)})
+                entries.append(entry)
+                unseen = f.get("hidden") or str(f.get("note") or "").startswith("only in")
+                if unseen and category in EXEC_CATEGORIES and f["kind"] == "file":
+                    flags.add("disk_image_hidden_payload")
+            if analyze_nested and depth < 2:
+                for f in files:
+                    if not f.get("kept"):
+                        continue
+                    ext = extension_of(f["path"])
+                    if DANGEROUS_EXT.get(ext) is None and ext in ("png", "jpg", "jpeg", "gif", "bmp"):
+                        continue
+                    with open(os.path.join(copies, str(f["f"])), "rb") as fh:
+                        nested = analyze_nested(f["path"], fh.read(), depth + 1)
+                    out["nested"].append(nested)
+                    # a program under a name that says something else is still a program
+                    if nested.get("realExt") in ("exe", "lnk"):
+                        flags.add("disk_image_contains_executable")
+                        if nested["realExt"] == "lnk":
+                            flags.add("disk_image_contains_shortcut")
+                    for flag in nested.get("flags", []):
+                        flags.add(flag if flag.startswith("archive_") else "nested_" + flag)
+            return [f["path"] for f in files]
 
 
 def _truncated(out: dict[str, Any], flags: set[str], expanded: bytes, compressed: bytes) -> None:
