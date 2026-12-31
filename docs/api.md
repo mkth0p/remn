@@ -103,6 +103,8 @@ once. Both are off on a private server and on in browser-only mode; see
 | GET | `/api/rules/packs` | signed-in | open |
 | GET | `/api/rules/packs/<pack_id>` | signed-in | open |
 | GET | `/api/rules/packs/<pack_id>/license` | signed-in | open |
+| POST | `/api/attack-rules/build` | signed-in | open |
+| POST | `/api/attack-rules/test` | signed-in | open |
 | POST | `/api/chains/build` | signed-in | open |
 | POST | `/api/stories/build` | read | open |
 | POST | `/api/webserver/build` | read | open |
@@ -244,6 +246,16 @@ repository and commit, licence, counts, whether a new case enables it.
 **`GET /api/rules/packs/<pack_id>/license`.** The pack's upstream licence, as plain text.
 
 ## Correlation
+
+**`POST /api/attack-rules/build`.** Detection rules from the steps of a confirmed attack:
+`{"steps": [{"id", "title", "phase", "confirmed", "routine", "findings", "attack", "rows"}],
+"names", "settings"}`, where `names` are the names no rule may hold. Response: `proposals` (each
+with `rule`, `yaml`, `why`, `rows`, `tests` and the words `withheld`), `setAside` with the reasons,
+`detected`, `reference` (the clean machines) and `cut`. Nothing is kept. See
+[Rules from a confirmed attack](attack-rules.md).
+
+**`POST /api/attack-rules/test`.** The same tests on one rule: `{"rule", "rows", "names",
+"settings"}`. Response: `problems`, `variations`, `clean` and `names`.
 
 **`POST /api/chains/build`.** Attack chains from rows the page posts: `{"mails", "events",
 "findings", "settings"}` and the options `seedMinRisk`, `windowHours`, `beforeMinutes`,

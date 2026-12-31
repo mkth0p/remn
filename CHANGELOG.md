@@ -47,6 +47,11 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   stop or does not, from what the step's record states, and which later steps fall with them. The
   controls kept make a list of fixes, with costs that the analyst enters and that are marked as
   estimates until they come from a quote; it can be printed in the report ([Controls](docs/controls.md)).
+- A confirmed attack gives detection rules. For the steps the rules missed, the Investigation area
+  writes a rule, runs it on altered copies of the attack, on what seven clean Windows machines logged
+  and on the case itself, and shows the results. The analyst turns it on, for every case or for this
+  one; until then it is off. Names, addresses and words that are not public are kept out of it
+  ([Rules from a confirmed attack](docs/attack-rules.md)).
 - A window narrower than the top bar no longer cuts the pages off on the right.
 - A new Web server page ties what a web server's process did on its host (programs started, files
   written, connections) to the requests in progress at that moment, says what each tie rests on and

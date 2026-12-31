@@ -3,6 +3,7 @@ from django.urls import path
 from api.views import (
     access,
     ai,
+    attackrules,
     chains,
     controls,
     enrich,
@@ -48,6 +49,9 @@ urlpatterns = [
     path("controls/replay", controls.replay),
     # an attacker's infrastructure compared across cases: what each value is worth as a link
     path("infrastructure/assess", infrastructure.assess),
+    # rules proposed from a confirmed attack, and the tests of one the analyst changed
+    path("attack-rules/build", attackrules.build),
+    path("attack-rules/test", attackrules.test),
     path("relationships/build", relationships.relationships),
     # enrichment passes (sender baseline, campaigns)
     path("enrich/mails", enrich.mails),

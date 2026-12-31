@@ -44,6 +44,8 @@ ANCHORED = {"match", "fullmatch"}
 FLAGS_AT = {"compile": 1, "search": 2, "match": 2, "fullmatch": 2, "findall": 2, "finditer": 2, "split": 3, "sub": 4, "subn": 4}
 # patterns that are not literals in the source, so there is nothing to time: each is built from data
 NOT_LITERAL = {
+    "services/analysis/attackrules/variations.py": "a name of the case or a fixed option, escaped, between fixed ends",
+    "services/analysis/attackrules/words.py": "a name of the case, escaped, between fixed ends",
     "services/analysis/attachments/pdf.py": "a fixed PDF keyword, escaped",
     "services/analysis/body.py": "a fixed lure phrase, escaped",
     "services/parsers/collection.py": "a fixed hexadecimal length",

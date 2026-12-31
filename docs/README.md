@@ -37,6 +37,7 @@ Using REMN:
 
 Extending and checking:
 
+- [Rules from a confirmed attack](attack-rules.md): what a proposed rule is made from, what never goes into it, how it is tried, turning it on
 - [Writing rules](rules.md): the rule format, fields and operators, trying a rule, the checks and measures a shipped rule passes, importing Sigma and Sublime rules, patterns that backtrack
 - [API reference](api.md): every route under `/api/`, the role it needs and its main fields
 - [Validation and test data](validation.md): the test suites, the public corpora and the measured rates, the synthetic lab
