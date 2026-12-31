@@ -156,6 +156,7 @@ export function assembleReportData(
     storyDecisionsOrphaned: printedStories.decisionsOrphaned,
     questions,
     exposure: read.exposure,
+    controls: read.controls,
     scope: read.scope,
     ruleAuthors: ruleAuthors(read.ruleMap.values()),
   }

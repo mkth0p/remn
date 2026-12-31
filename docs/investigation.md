@@ -32,7 +32,7 @@ filled mark for done, and amber for what waits for a decision or is out of date.
 | Explanations | `investigator` |
 | Missing evidence | `evidence-requests` |
 | Earlier cases | `attacker-memory` |
-| Controls | `control-replay` |
+| [Controls](controls.md) | `control-replay` |
 | Detection rule | `case-to-rule` |
 | Signed report | `verifiable-report` |
 
