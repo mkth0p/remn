@@ -30,10 +30,10 @@ filled mark for done, and amber for what waits for a decision or is out of date.
 | part | id |
 | --- | --- |
 | Explanations | `investigator` |
-| Missing evidence | `evidence-requests` |
+| [Missing evidence](evidence-requests.md) | `evidence-requests` |
 | [Earlier cases](attacker-memory.md) | `attacker-memory` |
 | [Controls](controls.md) | `control-replay` |
-| Detection rule | `case-to-rule` |
+| [Detection rule](attack-rules.md) | `case-to-rule` |
 | [Signed report](verifiable-report.md) | `verifiable-report` |
 
 A record or a finding cited by a part opens beside it, and over it in a narrow window. The address
