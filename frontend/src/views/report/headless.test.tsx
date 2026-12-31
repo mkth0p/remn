@@ -7,11 +7,14 @@ import { useStore } from '../../state/store'
 vi.mock('../../api/client', () => ({ apiPost: vi.fn(), apiGet: vi.fn(), API_HEADERS: {} }))
 import { ReportView } from '../ReportView'
 import { buildReportHtml } from '../../data/reportHtml'
+import { reportDocumentXml } from '../../data/reportDocx'
 import { saveAttackerInput } from '../../data/exposure/attacker'
 import { loadExposure } from '../../data/exposure/load'
 import { saveExposureReport } from '../../data/exposure/report'
 import { scanMessages } from '../../data/exposure/scan'
 import { getSource } from '../../data/source'
+import { emptyPlan } from '../../data/controls/replay'
+import { savePanelState } from '../../investigation/panelState'
 import { headlessReport } from './headless'
 
 const kase: Case = { id: 1, name: 'Lab', storage: 'browser', createdAt: 1, updatedAt: 1, settings: defaultSettings() }
@@ -114,5 +117,31 @@ it('with what the case adds to it: the mailbox exposure and the coverage of the 
   expect(data.coverage).toBeTruthy()
   const headless = buildReportHtml(data)
   expect(headless).toContain('ailbox exposure')
+  await waitFor(() => expect(page()).toBe(headless), { timeout: 8000 })
+}, 30_000)
+
+it('and with the replay of an attack that the analyst left in the report', async () => {
+  const step = { id: 'event:1', ts: 1000, title: 'Sign-in of jdoe', host: null, phase: null, attack: true, failed: false, keys: [] }
+  const reading = {
+    version: 1,
+    controls: [{ id: 'mfa', group: 'identity', mitigations: ['M1032'], source: '' }],
+    verdicts: [{ control: 'mfa', step: 'event:1', effect: 'stops', why: 'mfa-single', args: {} }],
+    needs: [],
+    steps: [step],
+    stats: { steps: 1, read: 1, attack: 1, failed: 0, withoutRecord: 0 },
+  }
+  const kept = (printed: boolean) => ({ plan: { ...emptyPlan(), on: ['mfa'], printed }, reading, title: 'jdoe', readAt: 1 })
+  const subject = { kase, story: null, stories: [], result: null, identities: [] }
+  await savePanelState('control-replay', subject, kept(false))
+  expect(buildReportHtml(await headlessReport(kase))).not.toContain('What would have stopped it')
+  await savePanelState('control-replay', subject, kept(true))
+  await act(async () => {
+    render(<ReportView />)
+  })
+  const page = () => (document.querySelector('iframe[title="report preview"]') as HTMLIFrameElement).getAttribute('srcdoc') ?? ''
+  const headless = buildReportHtml(await headlessReport(kase))
+  expect(headless).toContain('What would have stopped it')
+  expect(reportDocumentXml(await headlessReport(kase))).toContain('What would have stopped it')
+  expect(headless).toContain('The record says one factor was enough for this sign-in.')
   await waitFor(() => expect(page()).toBe(headless), { timeout: 8000 })
 }, 30_000)

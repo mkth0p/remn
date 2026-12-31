@@ -1,0 +1,258 @@
+.cr {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 14px 16px 24px;
+}
+.cr h3,
+.cr h4,
+.cr p {
+  margin: 0;
+}
+.cr h4 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-3);
+  margin: 12px 0 4px;
+}
+.cr-stopped {
+  --cr: var(--ok);
+}
+.cr-unreached {
+  --cr: color-mix(in srgb, var(--ok) 55%, var(--fg-3));
+}
+.cr-maybe {
+  --cr: var(--sev-medium);
+}
+.cr-goes-on {
+  --cr: var(--sev-high);
+}
+.cr-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cr-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 22px;
+}
+.cr-count {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--fg-2);
+}
+.cr-count b {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cr);
+}
+.cr .cr-lead {
+  flex-basis: 100%;
+  color: var(--fg-2);
+}
+.cr-track {
+  display: flex;
+  gap: 2px;
+}
+.cr-cell {
+  flex: 1 1 0;
+  min-width: 3px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--cr);
+  cursor: pointer;
+}
+/* not told by the colour alone: what falls with another step is an outline, what is uncertain is hatched */
+.cr-cell.cr-unreached {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--cr);
+}
+.cr-cell.cr-maybe {
+  background: repeating-linear-gradient(135deg, var(--cr) 0 3px, transparent 3px 6px);
+}
+.cr-cell.later {
+  opacity: 0.18;
+}
+.cr-cell.here {
+  outline: 2px solid var(--fg-1);
+  outline-offset: 1px;
+}
+.cr-play {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cr-play input {
+  flex: 1;
+  min-width: 80px;
+  max-width: 420px;
+}
+.cr-cols {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 24px;
+}
+.cr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.cr-head h3 {
+  margin-right: auto;
+}
+.cr-control {
+  border-top: 1px solid var(--line);
+  padding: 7px 0;
+}
+.cr-control > label {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 6px;
+  cursor: pointer;
+}
+.cr-control > label > span {
+  display: flex;
+  flex-direction: column;
+}
+.cr-control.on .cr-name {
+  color: var(--fg-1);
+  font-weight: 600;
+}
+.cr-more {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0 2px 24px;
+  color: var(--fg-2);
+}
+.cr-since {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cr-since .input {
+  width: 140px;
+}
+.cr-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cr-step {
+  border-top: 1px solid var(--line);
+}
+.cr-step-head {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 92px;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cr-step-head:hover .cr-title {
+  color: var(--fg-1);
+}
+.cr-time,
+.cr-what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cr-title {
+  overflow-wrap: anywhere;
+}
+.cr-stopped .cr-title,
+.cr-unreached .cr-title {
+  color: var(--fg-3);
+}
+.cr-state {
+  color: var(--cr);
+  font-weight: 600;
+}
+.cr-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 4px 0 14px 162px;
+}
+.cr-verdict {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+}
+.cr-fixes td {
+  vertical-align: middle;
+}
+.cr-limits ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.cr-fixes td .input {
+  max-width: 100%;
+}
+@container inv-panel (max-width: 860px) {
+  /* a row takes two lines: the fix with what it adds, then its cost */
+  .cr-fixes thead {
+    display: none;
+  }
+  .cr-fixes tr {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    border-bottom: 1px solid var(--line);
+  }
+  .cr-fixes td {
+    border: 0;
+  }
+  .cr-fixes td:nth-child(2) {
+    grid-column: 2 / -1;
+    justify-self: end;
+  }
+  .cr-fixes td:nth-child(2)::before {
+    content: 'steps it adds: ';
+    font-family: var(--sans, inherit);
+  }
+  .cr-fixes .cr-fix {
+    white-space: normal;
+  }
+  .cr-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cr-detail {
+    padding-left: 0;
+  }
+}
+@container inv-panel (max-width: 560px) {
+  .cr-step-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cr-time {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 8px;
+  }
+  .cr-verdict,
+  .cr-fixes tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cr-fixes td:nth-child(2) {
+    grid-column: auto;
+    justify-self: start;
+  }
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { summariseLedger } from '../../ai/ledger'
 import { listNotes } from '../../data/caseNotes'
 import { loadChains, type Chain, type ChainResult } from '../../data/chains'
+import { loadPrintedReplays } from '../../data/controls/report'
 import { loadAttackerInput } from '../../data/exposure/attacker'
 import { exposureStale, loadExposureReport } from '../../data/exposure/report'
 import type { CoverageMap } from '../../data/coverage/analyse'
@@ -68,6 +69,8 @@ export function useReportData(kase: Case | null) {
   const [questionScenarios, setQuestionScenarios] = useState<string[]>([])
   const [answers, setAnswers] = useState<Map<string, QuestionAnswer>>(new Map())
   const [profile, setProfile] = useState<EvidenceProfile | null>(null)
+  /** the attacks replayed with controls in place, when the analyst left them in the report */
+  const [controls, setControls] = useState<ReportData['controls']>(undefined)
   /** what the attacker reached in the mailboxes, when the analyst worked it out and left it in the report */
   const [exposure, setExposure] = useState<ReportData['exposure']>(undefined)
   const [summary, setSummary] = useState<string>('')
@@ -124,6 +127,10 @@ export function useReportData(kase: Case | null) {
     Promise.all([loadExposureReport(caseId), loadAttackerInput(caseId)])
       .then(async ([result, input]) => setExposure(result?.printed ? { result, stale: await exposureStale(caseId, result, input) } : undefined))
       .catch(() => setExposure(undefined))
+    storyInputs(kase)
+      .then((now) => loadPrintedReplays(caseId, now))
+      .then(setControls)
+      .catch(() => setControls(undefined))
     loadScenarioChoice(kase.id).then(setQuestionScenarios)
     loadAnswers(kase.id).then(setAnswers)
     loadChains(kase.id).then((r) => {
@@ -186,6 +193,7 @@ export function useReportData(kase: Case | null) {
     setSummaryBy,
     summaryAt,
     exposure,
+    controls,
     setSummaryAt,
     fontData,
     scope,

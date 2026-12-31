@@ -25,6 +25,11 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   show; a cited record opens beside the part that cites it. Each part keeps its work per story, finds
   it again when the stories are rebuilt, and the case bundle carries it
   ([Investigation area](docs/investigation.md)).
+- The Controls part of the Investigation area replays a story with security controls switched on
+  (28 controls, and the fix of each vulnerability a finding names) and says which steps each stops, may
+  stop or does not, from what the step's record states, and which later steps fall with them. The
+  controls kept make a list of fixes, with costs that the analyst enters and that are marked as
+  estimates until they come from a quote; it can be printed in the report ([Controls](docs/controls.md)).
 - A window narrower than the top bar no longer cuts the pages off on the right.
 - A new Web server page ties what a web server's process did on its host (programs started, files
   written, connections) to the requests in progress at that moment, says what each tie rests on and

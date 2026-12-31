@@ -107,6 +107,7 @@ once. Both are off on a private server and on in browser-only mode; see
 | POST | `/api/stories/build` | read | open |
 | POST | `/api/webserver/build` | read | open |
 | POST | `/api/sessions/build` | read | open |
+| POST | `/api/controls/replay` | signed-in | open |
 | POST | `/api/relationships/build` | read | open |
 | POST | `/api/enrich/mails` | write | open |
 | POST | `/api/enrich/mails/rescore` | write | open |
@@ -265,6 +266,12 @@ account's owner used first: `{"storeKey", "settings"}` for a server case, or `{"
 "settings"}` for rows the page posts. Response: `sessions` (each with its `places`, its `steps`
 and the `link` that puts each step in it), `quiet` (sessions without a sign, in summary), `limits`
 (what the evidence cannot show, in sentences) and `stats`. See [Sessions](sessions.md).
+
+**`POST /api/controls/replay`.** What each security control would have done to each step of a story:
+`{"story": {"steps", "lineage", "attackerAddresses"}, "findings", "rows": {"event:12": {...}},
+"settings"}`, for both kinds of case, since the page posts the records behind the steps. Response:
+`controls`, `verdicts` (a control, a step, `stops`, `may` or `no`, and the reason), `needs` (which
+step each step needed), `steps` and `stats`. See [Controls](controls.md).
 
 **`POST /api/relationships/build`.** The relationship graph Explore draws: `{"storeKey",
 "evidenceId", "cursor", "pageSize", "options"}` for a server case, read a page at a time, or

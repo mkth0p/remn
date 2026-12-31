@@ -18,7 +18,9 @@ import { coverageText } from './coverage/text'
 import type { GapStatement } from './evidenceGaps'
 import { isLead, type MeasureReading } from './ruleMeasures'
 import { CHECKED_ROWS, type ClaimCheck, type ReportClaims, type TextStatus } from './claims'
-import { exposureBlocks, type ExposureReport } from './exposure/report'
+import { replaysBlocks, type PrintedReplay } from './controls/report'
+import { controlWords } from './controls/words'
+import { exposureBlocks, type Block, type ExposureReport } from './exposure/report'
 import { exposureWords } from './exposure/words'
 import type { ReportQuestion, ReportQuestions } from './questions/answers'
 // every word, number and time the report prints comes from the dictionary of its language; every time is UTC
@@ -125,6 +127,8 @@ export interface ReportData {
   questions?: ReportQuestions
   /** what the attacker reached in the mailboxes, as last worked out (data/exposure/report.ts), and whether that is out of date */
   exposure?: { result: ExposureReport; stale: boolean }
+  /** the attacks replayed with the controls the analyst switched on (data/controls/report.ts), those left in the report */
+  controls?: PrintedReplay[]
   /** the hosts and accounts the evidence's records name, for the scope when the analyst wrote none */
   scope?: EvidenceScope
   /** the author each rule names, by rule id (ruleAuthors): the Detection Rule License of the Sigma rules asks that a match keeps it */
@@ -1609,8 +1613,10 @@ function questionRow(t: ReportText, q: ReportQuestion): string {
 }
 
 /** What the attacker reached in the mailboxes, and the personal data counted in it. */
-function exposureSection(x: NonNullable<ReportData['exposure']>, t: ReportText): string {
-  return exposureBlocks(x.result, x.stale, exposureWords(t.lang), t)
+const exposureSection = (x: NonNullable<ReportData['exposure']>, t: ReportText): string => blocksHtml(exposureBlocks(x.result, x.stale, exposureWords(t.lang), t))
+
+function blocksHtml(blocks: Block[]): string {
+  return blocks
     .map((b) => {
       if ('h' in b) return `<h3>${h(b.h)}</h3>`
       if ('list' in b) return `<ul>${b.list.map((l) => `<li>${h(l)}</li>`).join('')}</ul>`
@@ -1968,6 +1974,7 @@ export function buildReportHtml(d: ReportData): string {
   })
   sections.push(...client.afterHappened)
   if (d.exposure) sections.push({ id: 'exposure', title: exposureWords(t.lang).title, count: d.exposure.result.mailboxes.length, body: exposureSection(d.exposure, t) })
+  if (d.controls?.length) sections.push({ id: 'controls', title: controlWords(t.lang).report.title, count: d.controls.length, body: blocksHtml(replaysBlocks(d.controls, controlWords(t.lang), t)) })
   if (d.questions)
     sections.push({
       id: 'questions',

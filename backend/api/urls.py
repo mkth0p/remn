@@ -1,6 +1,24 @@
 from django.urls import path
 
-from api.views import access, ai, chains, enrich, health, images, ingest, meta, relationships, reputation, rules, sessions, store, stories, upload, webserver
+from api.views import (
+    access,
+    ai,
+    chains,
+    controls,
+    enrich,
+    health,
+    images,
+    ingest,
+    meta,
+    relationships,
+    reputation,
+    rules,
+    sessions,
+    store,
+    stories,
+    upload,
+    webserver,
+)
 
 urlpatterns = [
     path("health", health.health),
@@ -25,6 +43,8 @@ urlpatterns = [
     path("webserver/build", webserver.build),
     # Microsoft 365 sessions: those someone else used, followed through the logs
     path("sessions/build", sessions.build),
+    # which steps of a story a control would have stopped
+    path("controls/replay", controls.replay),
     path("relationships/build", relationships.relationships),
     # enrichment passes (sender baseline, campaigns)
     path("enrich/mails", enrich.mails),

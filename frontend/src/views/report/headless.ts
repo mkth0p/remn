@@ -9,6 +9,7 @@ import { summariseLedger } from '../../ai/ledger'
 import { vaultReader } from '../../ai/gateway'
 import { listNotes } from '../../data/caseNotes'
 import { loadChains } from '../../data/chains'
+import { loadPrintedReplays } from '../../data/controls/report'
 import { loadCoverage } from '../../data/coverage/load'
 import { loadAttackerInput } from '../../data/exposure/attacker'
 import { exposureStale, loadExposureReport } from '../../data/exposure/report'
@@ -83,6 +84,7 @@ export async function readReportInputs(kase: Case): Promise<ReportInputs & { set
     summaryBy: await text<'analyst' | 'ai'>('report-summary-by'),
     summaryAt: await text<number>('report-summary-at'),
     exposure: exposed?.printed ? { result: exposed, stale: await exposureStale(id, exposed, await loadAttackerInput(id)) } : undefined,
+    controls: await loadPrintedReplays(id, storyNow ?? (await storyInputs(kase))),
     fontData: await loadReportFont(),
     scope: evidenceScope(hosts, [targets, subjects]),
   }
