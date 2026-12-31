@@ -46,6 +46,20 @@ export function printedClaims({
   })
 }
 
+/** The pictures of the printed chains, and of the campaign they make, by chain id: drawn off-screen, in a page. */
+export function drawReportGraphs(chains: Chain[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const c of chains) {
+    const png = renderGraphPng({ mode: 'chain', chain: c })
+    if (png) out[c.id] = png
+  }
+  if (chains.length > 1) {
+    const png = renderGraphPng({ mode: 'campaign', chains: chains })
+    if (png) out['campaign'] = png
+  }
+  return out
+}
+
 /**
  * What the report prints, from what the page read: the questions and their answers, the findings
  * and chains the Review page's settings select, the stories past the floor, the chain graphs drawn
@@ -94,16 +108,7 @@ export function useReportContents({
       setGraphs({})
       return
     }
-    const out: Record<string, string> = {}
-    for (const c of selection.chains) {
-      const png = renderGraphPng({ mode: 'chain', chain: c })
-      if (png) out[c.id] = png
-    }
-    if (selection.chains.length > 1) {
-      const png = renderGraphPng({ mode: 'campaign', chains: selection.chains })
-      if (png) out['campaign'] = png
-    }
-    setGraphs(out)
+    setGraphs(drawReportGraphs(selection.chains))
   }, [selection.chains, settings?.includeGraphs])
   // what the report will print, read back against the rows it cites (after the summary settles)
   useEffect(() => {

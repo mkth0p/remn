@@ -74,6 +74,9 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("case", help="output folder of analyze, or a case bundle")
     r.add_argument("--out", required=True, metavar="FILE", help="a new .html or .docx file")
     report_options(r)
+    r.add_argument("--sign", dest="sign_key", metavar="KEY", help="write a signed file anyone can check, with this P-256 private key (PEM); see docs/verifiable-report.md")
+    r.add_argument("--signer", metavar="NAME", help="with --sign: who signs, as the reader will see it")
+    r.add_argument("--quote-bodies", action="store_true", help="with --sign: quote the bodies of the messages that a rule read")
 
     q = command("query", "Run one read-only query on a case and print its JSON. Real names, nothing is sent anywhere.")
     q.add_argument("case", help="output folder of analyze, or a case bundle")
@@ -109,7 +112,7 @@ def case_folder(target: Path) -> Path | None:
 def request(args: argparse.Namespace) -> tuple[dict, Path | None]:
     """What the built code is asked, and the folder of the DuckDB stores when the case keeps them."""
     r = {k: v for k, v in vars(args).items() if v is not None}
-    for key in ("out", "settings", "case", "file", "proposals", "log"):
+    for key in ("out", "settings", "case", "file", "proposals", "log", "sign_key"):
         if key in r:
             r[key] = str(Path(r[key]).resolve())
     if args.command == "analyze":
@@ -143,6 +146,16 @@ def request(args: argparse.Namespace) -> tuple[dict, Path | None]:
             stop("--out must end in .html or .docx")
         if Path(r["out"]).exists():
             stop(f"{r['out']} exists: results are never written over")
+        if "sign_key" in r:
+            if Path(r["out"]).suffix.lower() != ".html":
+                stop("a signed report is an .html file")
+            if not Path(r["sign_key"]).is_file():
+                stop(f"{r['sign_key']} does not exist")
+            if not r.get("signer", "").strip():
+                stop("--sign needs --signer: who signs, as the reader will see it")
+        elif "signer" in r or r["quote_bodies"]:
+            stop("--signer and --quote-bodies go with --sign")
+        r["signKey"], r["quoteBodies"] = r.pop("sign_key", None), r.pop("quote_bodies")
     if args.command == "mcp":
         r["pseudonyms"] = not r.pop("no_pseudonyms")
         r["terms"] = r.pop("term")

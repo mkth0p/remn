@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { build, defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 import { execSync } from 'node:child_process'
@@ -78,6 +78,56 @@ const ruleMeasurePlugin = () => {
 }
 
 /**
+ * The page that checks signed reports (src/verify), built apart into one script that needs nothing
+ * else: a signed report carries it, and /verify.html serves it alone. The application reads the
+ * script as text when a report is signed (src/data/verifiable/checker.ts).
+ */
+const CHECKER_PAGE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report check</title>
+</head>
+<body>
+<div id="checker"></div>
+<script src="/verify.js"></script>
+</body>
+</html>
+`
+async function buildChecker(): Promise<string> {
+  const out = await build({
+    configFile: false,
+    root: fileURLToPath(new URL('.', import.meta.url)),
+    publicDir: false,
+    logLevel: 'error',
+    build: { write: false, target: 'es2022', lib: { entry: fileURLToPath(new URL('./src/verify/main.ts', import.meta.url)), formats: ['iife'], name: 'remnVerify' } },
+  })
+  const [result] = [out].flat() as { output: { type: string; code?: string }[] }[]
+  const [script, ...rest] = result.output
+  if (!script.code || rest.length) throw new Error('the report checker must build into one script')
+  return script.code
+}
+export const checkerPlugin = (): Plugin => ({
+  name: 'remn-checker',
+  async generateBundle() {
+    // the workers are built with these plugins as well; the page is the application's
+    if (this.environment.name === 'ssr' || this.environment.name === 'client') {
+      this.emitFile({ type: 'asset', fileName: 'verify.js', source: await buildChecker() })
+      if (this.environment.name === 'client') this.emitFile({ type: 'asset', fileName: 'verify.html', source: CHECKER_PAGE })
+    }
+  },
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (req.url === '/verify.html') res.setHeader('Content-Type', 'text/html').end(CHECKER_PAGE)
+      else if (req.url === '/verify.js') void buildChecker().then((code) => res.setHeader('Content-Type', 'text/javascript').end(code), next)
+      else next()
+    })
+  },
+})
+
+/**
  * The source commit this page is built from, shown beside the server's so a visitor can check both
  * against the published source. The image build passes it (REMN_BUILD_ID: the checkout's .git is
  * not copied in); a checkout reads it from git.
@@ -98,7 +148,7 @@ const VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.u
 const REMN_BUILD = `${VERSION}+${COMMIT ? COMMIT.slice(0, 12) : 'unknown'}`
 
 export default defineConfig({
-  plugins: [react(), cspPlugin(), ruleMeasurePlugin()],
+  plugins: [react(), cspPlugin(), ruleMeasurePlugin(), checkerPlugin()],
   define: { __REMN_BUILD__: JSON.stringify(REMN_BUILD) },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

@@ -206,7 +206,7 @@ export function namedValues(text: string, names: Iterable<string> = []): string[
   return [...out]
 }
 
-function rowText(r: Row): string {
+export function rowText(r: Row): string {
   const parts: string[] = []
   const walk = (v: unknown, depth: number) => {
     if (v == null || depth > 4) return
@@ -326,7 +326,7 @@ interface IncidentLike {
 }
 
 /** Values the findings name (hosts, accounts, addresses): a text that mentions one should be about rows that hold it. */
-function caseNames(findings: Finding[]): string[] {
+export function caseNames(findings: Finding[]): string[] {
   const out = new Set<string>()
   for (const f of findings)
     for (const v of Object.values(f.entities ?? {})) {
