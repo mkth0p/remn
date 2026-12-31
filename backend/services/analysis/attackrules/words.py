@@ -37,7 +37,7 @@ GENERIC = frozenset(
     """.split()
 )
 _IP = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
-_MAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+_MAIL = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]+")
 _SID = re.compile(r"\bS-1-5-21-\d+", re.I)
 _URL = re.compile(r"\b(?:https?|ftp)://[^\s\"'<>)]+", re.I)
 

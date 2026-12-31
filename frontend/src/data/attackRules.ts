@@ -354,7 +354,7 @@ export async function retestProposal(subject: Subject, p: Proposal, yaml: string
   const first = ruleOf(p.yaml).rule
   // a proposal's id says what it matches: a rule that matches something else is another rule
   if (rule.id === p.id && first && logic(first) !== logic(rule)) {
-    yaml = yaml.replace(new RegExp(`^id:\\s*['"]?${p.id}['"]?\\s*$`, 'm'), `id: ${p.id}-edited`)
+    yaml = yaml.replace(/^id:[^\n]*/m, `id: ${p.id}-edited`)
     rule.id = `${p.id}-edited`
   }
   const db = getDb()

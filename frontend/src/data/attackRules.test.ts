@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultSettings, RemnDB, setDb, type Case } from '../db/schema'
 import type { Subject } from '../investigation/contract'
+import type { Meta } from '../api/client'
+import { useStore } from '../state/store'
+import { loadRules } from './rules'
 import type { Story, StoryStep } from './stories'
 import type { StoryView } from './storyDecisions'
 
@@ -130,6 +133,9 @@ describe('deciding on a rule', () => {
     expect(row).toMatchObject({ caseId: null, ruleId: p.id, enabled: true, yaml: YAML })
     expect(JSON.stringify(row)).not.toMatch(/kestrelholm|Lab|record 1/)
     expect(await stillOn(v.proposals[0], 1)).toBe(true)
+    // the next run of the rules has it, in another case too
+    useStore.setState({ meta: { rules: [], packs: [] } as unknown as Meta })
+    expect((await loadRules(7)).filter((r) => r.enabled).map((r) => r.rule.id)).toContain(p.id)
     expect((await status(subject)).state).toBe('done')
     await db.customRules.update(row.id!, { enabled: false })
     expect(await stillOn(v.proposals[0], 1)).toBe(false)

@@ -101,11 +101,11 @@ AROUND = {
 USUAL_PIPES = {"srvsvc", "samr", "lsarpc", "lsass", "netlogon", "wkssvc", "spoolss", "winreg", "svcctl", "epmapper", "eventlog", "ntsvcs", "browser"}
 # options PowerShell reads by any unambiguous start of their name
 POWERSHELL = {
-    "encodedcommand": ("an encoded command", r"\s[-/]e(c|nc?|nco[a-z]*)?\s"),
-    "windowstyle": ("a hidden window", r"\s[-/]w[a-z]*\s+['\"]?(hidden|1)\b"),
-    "executionpolicy": ("the execution policy bypassed", r"\s[-/]ex?[a-z]*\s+['\"]?(bypass|unrestricted)\b"),
-    "noprofile": ("no profile", r"\s[-/]nop[a-z]*\b"),
-    "noninteractive": ("no prompt", r"\s[-/]noni[a-z]*\b"),
+    "encodedcommand": ("an encoded command", re.compile(r"\s[-/]e(c|nc?|nco[a-z]*)?\s", re.I)),
+    "windowstyle": ("a hidden window", re.compile(r"\s[-/]w[a-z]*\s+['\"]?(hidden|1)\b", re.I)),
+    "executionpolicy": ("the execution policy bypassed", re.compile(r"\s[-/]ex?[a-z]*\s+['\"]?(bypass|unrestricted)\b", re.I)),
+    "noprofile": ("no profile", re.compile(r"\s[-/]nop[a-z]*\b", re.I)),
+    "noninteractive": ("no prompt", re.compile(r"\s[-/]noni[a-z]*\b", re.I)),
 }
 _OPTION = re.compile(r"(?:^|\s|\")([-/]{1,2})([a-z][\w-]*)(?=$|[\s:=\"])", re.I)
 _WORD = re.compile(r"[a-z][\w$]*(?:[.\-][\w$]+)*", re.I)
@@ -113,7 +113,7 @@ _CMDLET = re.compile(r"\b[a-z]+-[a-z][a-z0-9]+\b", re.I)
 _MEMBER = re.compile(r"(?:\.|::)([a-z][a-z0-9_]{4,})\s*\(", re.I)
 _TYPE = re.compile(r"\b(?:system|microsoft|win32|management|net|io|reflection|runtime)(?:\.[a-z][a-z0-9]+)+\b(?<!\.com)(?<!\.dll)", re.I)
 # a path, spaces and all when it ends in a file name with an extension
-_PATH = re.compile(r"(?:(?<![a-z])[a-z]:|\\\\|%+\w+%+)(?:[^\"'<>|*?;,]{0,200}?\.[a-z0-9]{1,5}(?=$|[\s\"'<>|;,])|[^\s\"',;|>]*)", re.I)
+_PATH = re.compile(r"(?:(?<![a-z])[a-z]:|\\\\|%{1,2}\w{1,64}%{1,2})(?:[^\"'<>|*?;,]{0,200}?\.[a-z0-9]{1,5}(?=$|[\s\"'<>|;,])|[^\s\"',;|>]*)", re.I)
 # an identifier, which is no word whoever publishes it
 _ID = re.compile(r"^(?:s-1-\S*|[0-9a-f]{8}(?:-[0-9a-f]{4}){0,3}\S*|[\d.x]+)$", re.I)
 _BLOB = re.compile(r"[A-Za-z0-9+/=]{40,}")
@@ -201,8 +201,8 @@ class _Reader:
         read: set[str] = set()
         if powershell:
             for name, (label, pattern) in POWERSHELL.items():
-                if re.search(pattern, spaced if name != "encodedcommand" else f" {text} ", re.I):
-                    self.add("option", label, {f"{column}|re": pattern}, 2.5)
+                if pattern.search(spaced if name != "encodedcommand" else f" {text} "):
+                    self.add("option", label, {f"{column}|re": pattern.pattern}, 2.5)
         for m in _OPTION.finditer(line):
             opt = m.group(2).lower()
             read.add(opt)
@@ -355,7 +355,7 @@ def _task(r: _Reader, row: dict[str, Any]) -> Shape | None:
     xml = str(row.get("taskContent") or "")
     if not xml:
         return None
-    command = " ".join(re.findall(r"<(?:Command|Arguments)>(.*?)</(?:Command|Arguments)>", xml, re.S | re.I))
+    command = " ".join(re.findall(r"<(?:Command|Arguments)>([^<]*)</(?:Command|Arguments)>", xml, re.I))
     for a, b in (("&quot;", '"'), ("&amp;", "&"), ("&gt;", ">"), ("&lt;", "<"), ("&apos;", "'")):
         command = command.replace(a, b)
     m = re.match(r'\s*("[^"]+"|\S+)', command)

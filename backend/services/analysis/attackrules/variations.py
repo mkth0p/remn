@@ -75,7 +75,7 @@ def _file_names(row: Row, names: Names) -> Row | None:
 
     def change(text: str) -> str:
         return re.sub(
-            r"[\w$-]+(\.[a-z0-9]{1,5})\b",
+            r"(?<![\w$-])[\w$-]+(\.[a-z0-9]{1,5})\b",
             lambda m: m.group(0) if is_public(m.group(0), names) or m.group(1).lower() in (".com", ".net", ".org") else _word(m.group(0).lower()) + m.group(1),
             text,
             flags=re.I,

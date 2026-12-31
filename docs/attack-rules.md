@@ -78,8 +78,20 @@ A rule finds something from the next time the rules run.
 
 ## Measured
 
-On the 279 recordings of EVTX-to-MITRE-Attack, with every record taken as part of the attack, 84 gave
-149 rules, chosen on four of the clean machines. MEASURE
+Taken on 2026-12-31. The rules were chosen on four of the clean machines and run on the other three.
+Every record of a recording was taken as part of the attack, with no finding on it.
+
+| attack recordings | read | gave a rule | rules | could be tested there | fired on one of the three |
+| --- | --- | --- | --- | --- | --- |
+| EVTX-to-MITRE-Attack | 279 | 84 | 146 | 144 | 4 (3%) |
+| EVTX-ATTACK-SAMPLES | 278 | 185 | 554 | 552 | 32 (6%) |
+
+- Expect about one proposed rule in twenty to fire on the next clean machine. The estimate is on the
+  low side: the kinds of rule that fired in earlier runs were seen on these same three machines before
+  the method was corrected, and none of the machines has an administrator at work.
+- Of 77 EVTX-to-MITRE-Attack recordings that gave a rule and share their technique with another
+  recording, 18 had a rule that also saw another recording of that technique. A rule finds the same
+  way of doing it, seldom another way.
 
 ## Where the data goes
 

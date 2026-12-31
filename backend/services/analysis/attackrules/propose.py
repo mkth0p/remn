@@ -212,7 +212,8 @@ def _identified(rule: dict[str, Any]) -> dict[str, Any]:
 
 
 def _record_rule(shape: Shape, atoms: list[Atom], reads: list[Read], tested: bool) -> dict[str, Any]:
-    strong = tested and sum(a.weight for a in atoms) >= 5.5
+    # what opens another process's memory on a real desktop (agents, updaters, debuggers) is more than seven machines show
+    strong = tested and shape.kind != "process-access" and sum(a.weight for a in atoms) >= 5.5
     phases = sorted({r.step["phase"] for r in reads if r.step.get("phase")})
     attack = sorted({t for r in reads for t in r.step.get("attack") or []})
     return _identified(
@@ -389,7 +390,7 @@ def check(bench: Bench, rule: dict[str, Any], rows: list[dict[str, Any]], names:
 def _wraps(group: list[Read]) -> bool:
     """A shell started to run one command: read after the command itself."""
     return group[0].shape.kind == "process" and bool(
-        re.search(r"^\W*(\S*\\)?(cmd|powershell|pwsh)(\.exe)?\W+[/-]c", str(group[0].row.get("commandLine") or ""), re.I)
+        re.search(r"^\W{0,4}(\S{0,260}\\)?(cmd|powershell|pwsh)(\.exe)?\W{1,4}[/-]c", str(group[0].row.get("commandLine") or ""), re.I)
     )
 
 
