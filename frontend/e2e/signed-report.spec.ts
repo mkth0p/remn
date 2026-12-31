@@ -5,6 +5,10 @@ import { pathToFileURL } from 'node:url'
 
 const EVIDENCE = path.resolve('../tests/fixtures/evtx/lab-Defender.evtx')
 
+// the trace recorder runs a script of its own in every frame; the browser refuses it in the report's
+// sandboxed one and says so in the console, which this test wants empty
+test.use({ trace: 'off' })
+
 test('a report signed in the app is checked from the disk, offline, against the evidence', async ({ page, browser }, testInfo) => {
   await page.goto('/')
   await page.getByRole('button', { name: /^Open case/ }).click()
