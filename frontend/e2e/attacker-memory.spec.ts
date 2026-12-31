@@ -44,7 +44,10 @@ async function phishedCase(page: Page, name: string, storage: 'browser' | 'serve
   await expect(confirm).toBeVisible({ timeout: 15_000 })
   await confirm.click()
   await page.getByText('Investigation', { exact: true }).first().click()
-  await page.getByRole('button', { name: /^Earlier cases/ }).first().click()
+  await page
+    .getByRole('button', { name: /Earlier cases/ })
+    .first()
+    .click()
 }
 
 for (const storage of ['browser', 'server'] as const)
@@ -63,7 +66,7 @@ for (const storage of ['browser', 'server'] as const)
     const match = page.getByRole('region', { name: 'Match with Acme Corp' })
     await expect(match).toContainText('strong link', { timeout: 30_000 })
     await expect(match).toContainText('collector-kit.example')
-    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.setViewportSize({ width: 1440, height: 1100 })
     await page.screenshot({ path: testInfo.outputPath('match.png') })
     await match.getByRole('button', { name: 'Same attacker' }).click()
     await expect(match.getByRole('button', { name: 'Same attacker' })).toHaveAttribute('aria-pressed', 'true')

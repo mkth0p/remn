@@ -74,7 +74,7 @@ export function mailRuleMethod(name: unknown): Method | null {
 
 /** An option's name without its value: `--config=x` is `--config`, `-pSecret` is `-p*`. */
 function option(token: string): string | null {
-  const t = token.replace(/^["']+|["']+$/g, '')
+  const t = token.replace(/^["']/, '').replace(/["']$/, '')
   const long = /^--([a-z][a-z0-9-]{1,30})(?:[=:].*)?$/i.exec(t)
   if (long) return `--${long[1].toLowerCase()}`
   // a path of another system starts with a slash too

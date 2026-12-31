@@ -22,6 +22,7 @@ const day = (ms: number | null) => (ms == null ? 'no date' : new Date(ms).toISOS
 const period = (p: { first: number | null; last: number | null }) => (p.first == null || day(p.first) === day(p.last) ? day(p.first) : `${day(p.first)} to ${day(p.last)}`)
 const plural = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)} ${n === 1 ? one : many}`
 const PROPOSED_SHOWN = 200
+const isTechnique = (t: { kind: string }) => t.kind === 'technique'
 
 /**
  * Earlier cases of this browser that show the same infrastructure or methods, and what of this case
@@ -94,9 +95,10 @@ export default function Panel(props: PanelProps) {
   const save = async () => {
     if (!reading) return
     const chosen = reading.traits.filter((t) => picked.has(traitKey(t)))
+    const traces = chosen.filter((t) => !isTechnique(t)).length
     const record = await remember(caseId, chosen, keep, mine?.id)
     await savePanelState<Kept>('attacker-memory', subject.current, { record: record.id })
-    toast('ok', `${plural(chosen.length, 'trace')} remembered for later cases`)
+    toast('ok', `${plural(traces, 'trace')} remembered for later cases`)
     await again(reading)
   }
   const drop = async (r: Remembered) => {
@@ -191,7 +193,7 @@ export default function Panel(props: PanelProps) {
                 <span className="am-grow">
                   {label(r)} {r.id === mine?.id && <Badge>this one</Badge>}{' '}
                   <span className="muted">
-                    {plural(r.traits.length, 'trace')}, {day(r.savedAt)}
+                    {plural(r.traits.filter((t) => !isTechnique(t)).length, 'trace')}, {day(r.savedAt)}
                   </span>
                 </span>
                 {r.caseId != null && (
@@ -206,23 +208,25 @@ export default function Panel(props: PanelProps) {
               <div className="am-scroll">
                 <table className="table">
                   <tbody>
-                    {r.traits.map((t) => (
-                      <tr key={traitKey(t)}>
-                        <td className="muted">{KIND_LABEL[t.kind]}</td>
-                        <td className="mono am-value">{t.value}</td>
-                        <td className="muted">{period(t)}</td>
-                        <td className="am-acts">
-                          {t.kind !== 'technique' && t.kind !== 'access' && (
-                            <button className="btn ghost xs" onClick={() => void edit(setShared(t, !shared.has(traitKey(t))))}>
-                              {shared.has(traitKey(t)) ? 'count it again' : 'strangers share it'}
+                    {r.traits
+                      .filter((t) => !isTechnique(t))
+                      .map((t) => (
+                        <tr key={traitKey(t)}>
+                          <td className="sans muted">{KIND_LABEL[t.kind]}</td>
+                          <td className="mono am-value">{t.value}</td>
+                          <td className="sans muted">{period(t)}</td>
+                          <td className="am-acts">
+                            {t.kind !== 'access' && (
+                              <button className="btn ghost xs" onClick={() => void edit(setShared(t, !shared.has(traitKey(t))))}>
+                                {shared.has(traitKey(t)) ? 'count it again' : 'shared by strangers'}
+                              </button>
+                            )}
+                            <button className="btn ghost xs" aria-label={`forget ${t.value}`} onClick={() => void edit(forgetTrait(r.id, t))}>
+                              forget
                             </button>
-                          )}
-                          <button className="btn ghost xs" aria-label={`forget ${t.value}`} onClick={() => void edit(forgetTrait(r.id, t))}>
-                            forget
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
@@ -303,19 +307,21 @@ function Hits({ hits, openRecord, onShared }: { hits: Hit[]; openRecord: PanelPr
           {hits.map((h) => (
             <tr key={`${h.kind}|${h.value}`}>
               <td>
-                <span className="muted small">{KIND_LABEL[h.kind]}</span>
+                <span className="muted small am-kind">{KIND_LABEL[h.kind]}</span>
                 <div className="mono am-value">{h.value}</div>
               </td>
-              <td className="small">
+              <td className="sans small">
                 {h.why}
                 {h.network && <div className="muted">{h.network}</div>}
                 {onShared && (
-                  <button className="btn ghost xs" onClick={() => onShared(h)}>
-                    strangers share it
-                  </button>
+                  <div>
+                    <button className="btn link small" title="It stops counting in every case" onClick={() => onShared(h)}>
+                      mark as shared by strangers
+                    </button>
+                  </div>
                 )}
               </td>
-              <td className="small">
+              <td className="sans small">
                 {period(h)}
                 <div className="muted">{h.where === 'finding' ? 'a finding rests on it' : `in ${plural(h.seen ?? 0, 'record')} no finding cites`}</div>
                 {h.refs[0] && (
@@ -324,7 +330,7 @@ function Hits({ hits, openRecord, onShared }: { hits: Hit[]; openRecord: PanelPr
                   </button>
                 )}
               </td>
-              <td className="small">{period(h.before)}</td>
+              <td className="sans small">{period(h.before)}</td>
             </tr>
           ))}
         </tbody>
@@ -359,8 +365,11 @@ function RememberBox({
   onSave: () => void
 }) {
   const [all, setAll] = useState(false)
-  const confirmed = useMemo(() => reading.traits.filter((t) => t.confirmed), [reading])
-  const proposed = useMemo(() => reading.traits.filter((t) => !t.confirmed), [reading])
+  const confirmed = useMemo(() => reading.traits.filter((t) => t.confirmed && !isTechnique(t)), [reading])
+  const proposed = useMemo(() => reading.traits.filter((t) => !t.confirmed && !isTechnique(t)), [reading])
+  // said for context and never counted: they go along with the rest, on one line
+  const techniques = reading.traits.filter((t) => isTechnique(t) && picked.has(traitKey(t))).map((t) => t.value)
+  const count = picked.size - techniques.length
   const named = Object.values(reading.named).reduce((n, x) => n + x, 0)
   const toggle = (t: Candidate) => {
     const next = new Set(picked)
@@ -376,15 +385,15 @@ function RememberBox({
           <input type="checkbox" aria-label={`remember ${KIND_LABEL[t.kind]} ${t.value}`} checked={picked.has(traitKey(t))} onChange={() => toggle(t)} />
         </td>
         <td>
-          <span className="muted small">{KIND_LABEL[t.kind]}</span>
+          <span className="muted small am-kind">{KIND_LABEL[t.kind]}</span>
           <div className="mono am-value">{t.value}</div>
         </td>
-        <td className="small">
+        <td className="sans small">
           {t.why}
           {t.network && <div className="muted">{t.network}</div>}
           {t.note && <div className="am-note">Check first: {t.note}.</div>}
         </td>
-        <td className="small">
+        <td className="sans small">
           {period(t)}
           {t.refs[0] && (
             <button className="btn link small" onClick={() => openRecord(t.refs[0])}>
@@ -414,7 +423,7 @@ function RememberBox({
             {fmtNum(reading.cut)} of the {fmtNum(reading.cut + reading.rows)} records the findings cite were not read.
           </div>
         )}
-        {reading.traits.length === 0 ? (
+        {!confirmed.length && !proposed.length ? (
           <div className="muted">Nothing of the attacker to remember yet. Confirm a story or escalate a finding, then compare again.</div>
         ) : (
           <div className="am-scroll am-tall">
@@ -441,6 +450,7 @@ function RememberBox({
             )}
           </div>
         )}
+        {techniques.length > 0 && <div className="small muted">Also kept, for context only: the techniques of the confirmed findings ({techniques.join(', ')}).</div>}
         <label className="row small">
           <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep them if this case is deleted. They then no longer say which case they came from.
         </label>
@@ -450,8 +460,8 @@ function RememberBox({
           </div>
         )}
         <div>
-          <button className="btn primary" disabled={busy || !picked.size} onClick={onSave}>
-            {mine ? `Update: keep ${plural(picked.size, 'trace')}` : `Remember ${plural(picked.size, 'trace')}`}
+          <button className="btn primary" disabled={busy || !count} onClick={onSave}>
+            {mine ? `Update: keep ${plural(count, 'trace')}` : `Remember ${plural(count, 'trace')}`}
           </button>
         </div>
       </div>

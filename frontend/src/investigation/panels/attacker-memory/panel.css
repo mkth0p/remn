@@ -48,3 +48,6 @@
     margin-left: 0;
   }
 }
+.am-kind {
+  font-family: var(--sans);
+}
