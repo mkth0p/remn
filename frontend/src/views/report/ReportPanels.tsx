@@ -5,7 +5,7 @@ import { Badge } from '../../components/ui'
 import type { IssueStatus, PreflightCheck, ReportIssue } from '../../data/reportPreflight'
 import type { ReportSettings } from '../../data/review'
 import { getDb, type Case, type CaseNote, type Finding } from '../../db/schema'
-import { toast } from '../../state/store'
+import { toast, useStore } from '../../state/store'
 import { fmtNum, renderMarkdown } from '../../util/format'
 import { downloadBlob, exportAnonymizedCaseBundle, exportCaseBundle, importCaseBundle } from '../../util/export'
 import { navigatorLayer, timelineRecords, toTimelineCsv, toTimesketchJsonl } from '../../util/responderExports'
@@ -212,13 +212,14 @@ export function CaseBundlePanel({ kase }: { kase: Case }) {
           multiple={false}
           onFiles={(f) =>
             importCaseBundle(f[0], setProgress)
-              .then((id) =>
+              .then((id) => {
+                useStore.getState().bumpCases() // the case selector lists it
                 toast(
                   'ok',
                   `case imported (#${id}) - switch to it from the case selector. External lookups are off in the imported case whatever the bundle had; switch them on there if it may use them.`,
                   9000,
-                ),
-              )
+                )
+              })
               .catch((e) => toast('err', e.message, 0))
           }
         >

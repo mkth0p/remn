@@ -57,6 +57,8 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   records, and keeps the one left. Each sentence opens the record it rests on. When the evidence cannot
   say, it says so, and lists the logs or the person that would settle it
   ([Rival explanations](docs/investigator.md)).
+- A case bundle imported from the Report page is in the case selector at once, not only after the page
+  is loaded again.
 - A window narrower than the top bar no longer cuts the pages off on the right.
 - A new Web server page ties what a web server's process did on its host (programs started, files
   written, connections) to the requests in progress at that moment, says what each tie rests on and
