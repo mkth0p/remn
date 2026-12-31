@@ -273,48 +273,81 @@ export interface DryRunResult {
   sample: DryFinding[]
 }
 
+/** The findings of each rule a dry run gives back at most, and the rows of each. */
+const DRY_FINDINGS = 50
+const DRY_REFS = 10
+
 /**
  * Run one rule on a case without storing anything (the AI's test_rule and propose_rule): the
  * browser store in a rules worker in dry-run mode, a server store through its rule job, which
  * never writes findings itself.
  */
 export async function dryRunRule(kase: Case, rule: Rule, signal?: AbortSignal): Promise<DryRunResult> {
+  return (await dryRunRules(kase, [rule], signal)).get(rule.id)!
+}
+
+/** Several rules in one dry run, each with its own result: the case is read once for those that read the same events. */
+export async function dryRunRules(kase: Case, rules: Rule[], signal?: AbortSignal): Promise<Map<string, DryRunResult>> {
+  const out = new Map<string, DryRunResult>(rules.map((r) => [r.id, { findings: 0, errors: [], diagnostics: [], sample: [] }]))
+  if (!rules.length) return out
   if (kase.storage === 'server' && kase.serverKey) {
     const { getSource } = await import('./source')
-    const r = await getSource(kase).runRules([rule])
-    const sample = r.findings.slice(0, 50).map((f) => ({
-      ruleId: String(f.ruleId ?? rule.id),
-      title: String(f.title ?? ''),
-      severity: String(f.severity ?? ''),
-      key: String(f.key ?? ''),
-      ts: typeof f.ts === 'number' ? f.ts : null,
-      count: Number(f.count ?? 0),
-      refs: ((f.refs as number[] | undefined) ?? []).slice(0, 10),
-      entities: (f.entities as Record<string, string> | undefined) ?? {},
-    }))
-    return { findings: r.findings.length, errors: r.errors, diagnostics: r.diagnostics ?? [], sample }
+    const r = await getSource(kase).runRules(rules)
+    const only = rules.length === 1 ? rules[0].id : ''
+    for (const f of r.findings) {
+      const res = out.get(String(f.ruleId ?? only))
+      if (!res) continue
+      res.findings++
+      if (res.sample.length < DRY_FINDINGS)
+        res.sample.push({
+          ruleId: String(f.ruleId ?? only),
+          title: String(f.title ?? ''),
+          severity: String(f.severity ?? ''),
+          key: String(f.key ?? ''),
+          ts: typeof f.ts === 'number' ? f.ts : null,
+          count: Number(f.count ?? 0),
+          refs: ((f.refs as number[] | undefined) ?? []).slice(0, DRY_REFS),
+          entities: (f.entities as Record<string, string> | undefined) ?? {},
+        })
+    }
+    for (const [id, res] of out) {
+      res.errors = only ? r.errors : r.errors.filter((e) => e.startsWith(`${id}:`))
+      res.diagnostics = (r.diagnostics ?? []).filter((d) => only || d.ruleId === id)
+    }
+    return out
   }
   const worker = new Worker(new URL('../workers/rules.worker.ts', import.meta.url), { type: 'module' })
-  const req: RunRequest = { cmd: 'run', caseId: kase.id!, rules: [rule], settings: settingsForRules(kase), dryRun: true }
-  const errors: string[] = []
+  const req: RunRequest = { cmd: 'run', caseId: kase.id!, rules, settings: settingsForRules(kase), dryRun: true }
   return new Promise((resolve, reject) => {
     const stop = () => {
       worker.terminate()
       reject(new DOMException('stopped', 'AbortError'))
     }
     signal?.addEventListener('abort', stop, { once: true })
-    const end = (r: DryRunResult) => {
+    const end = () => {
       signal?.removeEventListener('abort', stop)
       worker.terminate()
-      resolve(r)
+      resolve(out)
+    }
+    // the worker stopped before its end: no rule of the run has a result
+    const fail = (error: string) => {
+      for (const r of out.values()) Object.assign(r, { findings: 0, errors: [error], diagnostics: [], sample: [] })
+      end()
     }
     worker.onmessage = (ev: MessageEvent<Record<string, unknown>>) => {
       const m = ev.data
-      if (m.type === 'rule-error') errors.push(String(m.error))
-      else if (m.type === 'done') end({ findings: Number(m.total), errors, diagnostics: (m.diagnostics as RuleDiag[]) ?? [], sample: (m.findings as DryFinding[]) ?? [] })
-      else if (m.type === 'error') end({ findings: 0, errors: [String(m.error)], diagnostics: [], sample: [] })
+      if (m.type === 'rule-error') (out.get(String(m.ruleId)) ?? out.get(rules[0].id)!).errors.push(String(m.error))
+      else if (m.type === 'done') {
+        const byRule = (m.byRule as Record<string, number> | undefined) ?? {}
+        for (const [id, r] of out) {
+          r.findings = rules.length === 1 ? Number(m.total) : (byRule[id] ?? 0)
+          r.diagnostics = ((m.diagnostics as RuleDiag[]) ?? []).filter((d) => rules.length === 1 || d.ruleId === id)
+          r.sample = ((m.findings as DryFinding[]) ?? []).filter((f) => rules.length === 1 || f.ruleId === id)
+        }
+        end()
+      } else if (m.type === 'error') fail(String(m.error))
     }
-    worker.onerror = (e) => end({ findings: 0, errors: [e.message], diagnostics: [], sample: [] })
+    worker.onerror = (e) => fail(e.message)
     worker.postMessage(req)
   })
 }

@@ -63,6 +63,8 @@ SAME_PROGRAM = {
     "powershell.exe": ["powershell.exe", "pwsh.exe"],
     "pwsh.exe": ["powershell.exe", "pwsh.exe"],
 }
+# folders installers and tools a user fetched run from every day: a program there is no act by itself
+EVERYDAY = {"a user's Downloads, Desktop or Documents", "a user's AppData folder"}
 # what starts everything on a machine: being started by one of them says little
 STARTERS = {
     "explorer.exe",
@@ -170,7 +172,8 @@ class _Reader:
         """The program of a path: by its name when that is public, and by the kind of folder it is in. The name shown, or None."""
         name = base_name(path)
         shown = None
-        if name and self.public(columns[0], name):
+        # a name with no folder is the kernel's ("System"): no program someone started
+        if name and re.search(r"[\\/]", str(path)) and self.public(columns[0], name):
             same = SAME_PROGRAM.get(name, [name])
             cond = _either(columns, "endswith", _ending(same))
             first = str(original or "").strip()
@@ -181,7 +184,12 @@ class _Reader:
             shown = name
         where = folder(path)
         if where:
-            self.add(f"{kind}-folder", label.format(f"a program in {where[0]}"), _either(columns, "contains", [m for m in where[1] if "%" not in m]), weight)
+            self.add(
+                f"{kind}-folder",
+                label.format(f"a program in {where[0]}"),
+                _either(columns, "contains", [m for m in where[1] if "%" not in m]),
+                min(weight, 1.2) if where[0] in EVERYDAY else weight,
+            )
             shown = shown or f"a program in {where[0]}"
         return shown
 
@@ -198,6 +206,8 @@ class _Reader:
         for m in _OPTION.finditer(line):
             opt = m.group(2).lower()
             read.add(opt)
+            if opt in ("embedding", "processid"):
+                continue  # COM starting a program, not someone
             if powershell and (len(opt) < 5 or any(k.startswith(opt) for k in POWERSHELL)):
                 continue
             if len(opt) == 1 or self.public(column, opt):
@@ -245,7 +255,7 @@ class _Reader:
         """What a script calls: cmdlets, .NET types and methods."""
         code = _BLOB.sub(" ", str(text or ""))[:20_000]
         words: dict[str, tuple[str, float]] = {}
-        for rx, weight in ((_CMDLET, 2.0), (_MEMBER, 2.5), (_TYPE, 2.5)):
+        for rx, weight in ((_CMDLET, 2.0), (_MEMBER, 2.2), (_TYPE, 2.2)):
             for m in rx.finditer(code):
                 w = (m.group(1) if rx.groups else m.group(0)).lower()
                 if w not in _PLAIN and w not in words:
@@ -419,17 +429,17 @@ def _file(r: _Reader, row: dict[str, Any]) -> Shape | None:
     if ext and ext.group(1) in EXTENSIONS:
         r.add("extension", f"a .{ext.group(1)} file", {"targetFilename|endswith": f".{ext.group(1)}"}, 2)
     if where := folder(path):
-        r.add("folder", f"in {where[0]}", {"targetFilename|contains": [m for m in where[1] if "%" not in m]}, 2.5)
-    by = r.program("program", row.get("image"), ("image",), "written by {}", 3)
+        r.add("folder", f"in {where[0]}", {"targetFilename|contains": [m for m in where[1] if "%" not in m]}, 1.2 if where[0] in EVERYDAY else 2.5)
+    by = r.program("program", row.get("image"), ("image",), "written by {}", 1 if base_name(row.get("image")) in STARTERS | ADMIN else 3)
     what = name if r.atoms and r.atoms[0].kind == "file" else f"a .{ext.group(1)} file" if ext and ext.group(1) in EXTENSIONS else "a file"
     return Shape("file", f"{what} written" + (f" by {by}" if by else ""), {**SYSMON, "eventId|in": [11, 15]}, ["targetFilename"], r.atoms, r.withheld)
 
 
 def _network(r: _Reader, row: dict[str, Any]) -> Shape | None:
-    by = r.program("program", row.get("image"), ("image",), "from {}", 3)
+    by = r.program("program", row.get("image"), ("image",), "from {}", 1 if base_name(row.get("image")) in STARTERS | ADMIN else 3)
     port = row.get("destinationPort")
     if port:
-        r.add("port", f"to port {port}", {"destinationPort": int(port)}, 2)
+        r.add("port", f"to port {port}", {"destinationPort": int(port)}, 1 if int(port) in (53, 80, 443) else 2)
     if by is None:
         return None
     return Shape("network", f"a connection from {by}", {**SYSMON, "eventId": 3}, ["image"], r.atoms, r.withheld)
@@ -439,7 +449,7 @@ def _pipe(r: _Reader, row: dict[str, Any]) -> Shape | None:
     pipe = str(row.get("pipeName") or "")
     stem = re.split(r"[^a-z_]", pipe.strip("\\").lower())[0]
     if len(stem) >= 4 and r.public("pipeName", stem):
-        r.add("pipe", f"the pipe {stem}", {"pipeName|contains": "\\" + stem}, 3)
+        r.add("pipe", f"the pipe {stem}", {"pipeName|contains": "\\" + stem}, 1 if stem in USUAL_PIPES else 3)
     r.program("program", row.get("image"), ("image",), "of {}", 2.5)
     return Shape("pipe", "a named pipe opened", {**SYSMON, "eventId|in": [17, 18]}, ["pipeName"], r.atoms, r.withheld)
 

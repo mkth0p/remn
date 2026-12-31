@@ -30,6 +30,7 @@ from services.analysis.attackrules.words import Names, private_in
 from services.store import sequences
 from services.store.casestore import StoreRegistry
 from services.store.rules import parse_duration, rule_problem, run_rule
+from services.store.sqlfilter import Ctx, FilterError, compile_cond
 from services.store.writers import EventWriter
 
 ROWS_MAX = 2000
@@ -137,6 +138,8 @@ def _specific(atoms: list[Atom]) -> bool:
     kinds = {a.kind for a in telling}
     program = next((a for a in atoms if a.kind == "program"), None)
     process = any("processName|" in json.dumps(a.cond) or "commandLine|" in json.dumps(a.cond) for a in atoms)
+    if any("imageLoaded|" in json.dumps(a.cond) for a in atoms) and len(telling) < 3:
+        return False  # any program loads libraries: two parts of that are a program with an ordinary one
     if process:
         others = [a for a in telling if a.kind not in ("program", "program-folder")]
         if program is not None and program.label in ADMIN and len(others) < 2 and not any(a.kind == "parent" and a.weight >= 2 for a in others):
@@ -257,7 +260,8 @@ def _scenes(rule: dict[str, Any], rows: list[dict[str, Any]], names: Names) -> l
             scenes.append(
                 ({"id": vid, "group": group, "label": label}, [{**r, "ts": int(t0 + (int(r["ts"]) - t0) * factor)} for r in rows], set(range(len(rows))))
             )
-        for i in range(len(rows)):
+        # of two steps, one left out is no sequence
+        for i in range(len(rows) if len(rows) > 2 else 0):
             scenes.append(
                 (
                     {"id": f"without-{i + 1}", "group": "hidden", "label": f"Without step {i + 1}"},
@@ -355,6 +359,12 @@ def _is_cloud(rule: dict[str, Any]) -> bool:
 def check(bench: Bench, rule: dict[str, Any], rows: list[dict[str, Any]], names: Names, settings: dict[str, Any]) -> dict[str, Any]:
     """Every test of a rule, and what keeps it from being proposed (`problems`)."""
     problem = rule_problem(rule)
+    if not problem:
+        try:
+            for part in [rule, *(sequences.steps_of(rule) if sequences.is_sequence(rule) else [])]:
+                compile_cond(_with_exclude(part), Ctx(source="events"))
+        except FilterError as exc:
+            problem = str(exc)
     if problem:
         return {"problems": [{"code": "invalid", "text": problem}], "variations": [], "clean": {"tested": False, "why": "the rule does not run"}, "names": []}
     problems = []
@@ -588,6 +598,8 @@ def build(body: dict[str, Any]) -> dict[str, Any]:
             if tests["problems"]:
                 set_aside.append({"step": chain[0].step["id"], "title": "the steps in their order", "why": tests["problems"][0]["text"]})
             elif all(p["id"] != rule["id"] for p in proposals):
+                if not tests["clean"]["tested"]:
+                    rule |= {"severity": "medium", "confidence": "low"}
                 proposals.append(_proposal("sequence", "chain", rule, tests, used, [r.shape for r in used]))
     for s in steps:
         s.pop("_reads", None)

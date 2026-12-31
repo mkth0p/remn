@@ -1,6 +1,24 @@
 from django.urls import path
 
-from api.views import access, ai, attackrules, chains, enrich, health, images, ingest, meta, relationships, reputation, rules, sessions, store, stories, upload, webserver
+from api.views import (
+    access,
+    ai,
+    attackrules,
+    chains,
+    enrich,
+    health,
+    images,
+    ingest,
+    meta,
+    relationships,
+    reputation,
+    rules,
+    sessions,
+    store,
+    stories,
+    upload,
+    webserver,
+)
 
 urlpatterns = [
     path("health", health.health),
