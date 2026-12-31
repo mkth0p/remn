@@ -698,6 +698,14 @@ export const CASE_KV_KEYS = (caseId: number) =>
     ...PANEL_IDS.map((p) => `investigation-${p}`),
   ].map((p) => `${p}-${caseId}`)
 
+/**
+ * The attacker memory (data/attackerMemory/): what is remembered across cases, one row a record, and
+ * the last comparison of a case with it. Not among CASE_KV_KEYS on purpose: those travel in the case
+ * bundle, and what another client's case held must not.
+ */
+export const ATTACKER_MEMORY_PREFIX = 'attacker-memory:'
+export const ATTACKER_LAST_KEY = (caseId: number) => `attacker-memory-last-${caseId}`
+
 /** kv keys of one case that carry an extra suffix after the case id (one record per hypothesis). */
 export const CASE_KV_PREFIXES_WITH_SUFFIX = (caseId: number) => [`relationship-hypothesis-${caseId}-`]
 
@@ -733,12 +741,28 @@ export async function deleteCaseData(db: RemnDB, caseId: number): Promise<void> 
     await db.kv.delete(`ai-vault-${caseId}`)
     await db.kv.where('key').startsWith(`relationship-ai-${caseId}-`).delete()
     await db.kv.where('key').startsWith(`relationship-hypothesis-${caseId}-`).delete()
+    // what the attacker memory took from the case, unless the analyst chose to keep it past the case
+    await db.kv.delete(ATTACKER_LAST_KEY(caseId))
+    await db.kv
+      .where('key')
+      .startsWith(ATTACKER_MEMORY_PREFIX)
+      .filter((r) => (r.value as { caseId?: number; keep?: boolean }).caseId === caseId && !(r.value as { keep?: boolean }).keep)
+      .delete()
   })
 }
 
 /** Everything of a case, the case row included: rows, derived state, custom rules, and the last-case pointer when it was this one. */
 export async function deleteCase(db: RemnDB, caseId: number): Promise<void> {
   await deleteCaseData(db, caseId)
+  // what is kept of it in the attacker memory no longer says which case it came from
+  await db.kv
+    .where('key')
+    .startsWith(ATTACKER_MEMORY_PREFIX)
+    .modify((r) => {
+      const m = r.value as { caseId: number | null; links?: Record<string, unknown> }
+      if (m.caseId === caseId) m.caseId = null
+      if (m.links) delete m.links[caseId]
+    })
   await db.customRules.where('caseId').equals(caseId).delete()
   await db.cases.delete(caseId)
   const last = await db.kv.get('lastCase')

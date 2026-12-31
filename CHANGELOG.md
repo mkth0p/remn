@@ -7,6 +7,10 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 - Django 6.1.4 and pypdf 7.4, which close published vulnerabilities of the versions installed so far
   (CVE-2026-132092, CVE-2026-124827, CVE-2026-150312).
+- Earlier cases, in the Investigation area: the attacker's infrastructure and methods the analyst chose
+  to remember are recognised in later cases, by a finding or by a record nothing flagged. Addresses and
+  services that strangers share never make a link, nothing of the client is kept, and a case bundle
+  carries none of it.
 - The stolen sessions of the Sessions page can be taken as the attacker's on the Mailbox exposure
   page: the analyst adds one or all, and corrects them before the exposure is worked out.
 - The pages that each examine one kind of evidence (Sessions, Mailbox exposure, Web server, Hosts)

@@ -8,6 +8,7 @@ from api.views import (
     enrich,
     health,
     images,
+    infrastructure,
     ingest,
     meta,
     relationships,
@@ -45,6 +46,8 @@ urlpatterns = [
     path("sessions/build", sessions.build),
     # which steps of a story a control would have stopped
     path("controls/replay", controls.replay),
+    # an attacker's infrastructure compared across cases: what each value is worth as a link
+    path("infrastructure/assess", infrastructure.assess),
     path("relationships/build", relationships.relationships),
     # enrichment passes (sender baseline, campaigns)
     path("enrich/mails", enrich.mails),

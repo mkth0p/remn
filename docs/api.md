@@ -108,6 +108,7 @@ once. Both are off on a private server and on in browser-only mode; see
 | POST | `/api/webserver/build` | read | open |
 | POST | `/api/sessions/build` | read | open |
 | POST | `/api/controls/replay` | signed-in | open |
+| POST | `/api/infrastructure/assess` | read | open |
 | POST | `/api/relationships/build` | read | open |
 | POST | `/api/enrich/mails` | write | open |
 | POST | `/api/enrich/mails/rescore` | write | open |
@@ -272,6 +273,13 @@ and the `link` that puts each step in it), `quiet` (sessions without a sign, in 
 "settings"}`, for both kinds of case, since the page posts the records behind the steps. Response:
 `controls`, `verdicts` (a control, a step, `stops`, `may` or `no`, and the reason), `needs` (which
 step each step needed), `steps` and `stats`. See [Controls](controls.md).
+
+**`POST /api/infrastructure/assess`.** What an attacker's infrastructure is worth as a link between
+two cases: `{"values": [{"kind", "value"}], "storeKey"}`, with `kind` among `ip`, `domain`, `hash`,
+`app` and `agent`, and at most 5,000 values. Response: `values`, each with the `key` it is compared
+by, its `reach` (`own`, `limited`, `shared` or `out`) and `why`; and `seen`, the addresses, domains
+and hashes among them that the store of `storeKey` holds. Nothing is looked up outside REMN and
+nothing is kept. See [Attacker memory](attacker-memory.md).
 
 **`POST /api/relationships/build`.** The relationship graph Explore draws: `{"storeKey",
 "evidenceId", "cursor", "pageSize", "options"}` for a server case, read a page at a time, or
