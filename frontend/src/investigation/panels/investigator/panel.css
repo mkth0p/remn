@@ -1,0 +1,232 @@
+/* The Explanations part of the Investigation area. It is as wide as the area leaves it. */
+.ivg {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ivg-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  color: var(--fg-2);
+}
+.ivg-note {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sev-medium-bg);
+}
+.ivg-note.bad {
+  background: var(--sev-high-bg);
+  color: var(--danger);
+}
+.ivg-split {
+  display: grid;
+  grid-template-columns: minmax(200px, 270px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.ivg-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ivg-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--fg-1);
+  text-align: left;
+  cursor: pointer;
+}
+.ivg-list button:last-child {
+  border-bottom: 0;
+}
+.ivg-list button:hover,
+.ivg-list button.active {
+  background: var(--surface-3);
+}
+.ivg-list button.active {
+  box-shadow: inset 2px 0 0 var(--fg-1);
+}
+.ivg-list .v,
+.ivg-list .when {
+  color: var(--fg-2);
+  font-size: 11px;
+}
+.ivg-list .v.unsettled {
+  color: var(--sev-medium);
+}
+.ivg-matter {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.ivg-matter h2 {
+  margin: 0;
+  color: var(--fg-1);
+  font-size: 16px;
+}
+.ivg-matter h3 {
+  margin: 4px 0 8px;
+  color: var(--fg-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.ivg-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--fg-1);
+  background: var(--surface-2);
+}
+.ivg-verdict b {
+  color: var(--fg-1);
+  font-size: 15px;
+}
+.ivg-verdict.unsettled {
+  border-left-color: var(--sev-medium);
+}
+.ivg-rival {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 8px;
+}
+.ivg-rival summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.ivg-rival .claim {
+  color: var(--fg-1);
+  font-weight: 500;
+}
+.ivg-rival.fell .claim {
+  color: var(--fg-2);
+  text-decoration: line-through;
+}
+.ivg-rival .first {
+  flex-basis: 100%;
+  color: var(--fg-2);
+  font-size: 12px;
+}
+.ivg-rival[open] .first {
+  display: none;
+}
+.ivg-rival ul {
+  margin: 0;
+  padding: 0 12px 6px;
+  list-style: none;
+}
+.ivg-rival > p {
+  margin: 0;
+  padding: 0 12px 10px;
+}
+.ivg-check {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.ivg-check .did {
+  color: var(--fg-2);
+  font-size: 12px;
+}
+.ivg-check.contradicts .did {
+  color: var(--danger);
+}
+.ivg-check.for .did {
+  color: var(--fg-1);
+  font-weight: 500;
+}
+.ivg-check.aside .ivg-link,
+.ivg-check.aside > .did {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.ivg-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-1);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2, var(--fg-3));
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ivg-link:hover {
+  text-decoration-color: currentcolor;
+}
+.ivg-check .btn.ghost {
+  margin-left: 4px;
+}
+.ivg-refs {
+  gap: 8px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-left: 6px;
+}
+.ivg-question {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.ivg-question dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 8px 0;
+}
+.ivg-question dt {
+  color: var(--fg-2);
+}
+.ivg-question dd {
+  margin: 0;
+}
+.ivg-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ivg-ask .input {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+.ivg-ask > span {
+  flex: 1 1 260px;
+}
+@container inv-panel (max-width: 760px) {
+  .ivg-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ivg-list {
+    max-height: 250px;
+  }
+}
+@container inv-panel (max-width: 460px) {
+  .ivg-check {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

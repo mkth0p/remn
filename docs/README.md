@@ -18,6 +18,10 @@ Using REMN:
 - [Investigation packages](packages.md): mixed archives, triage collections, adapters, coverage and limits
 - [Detection](detection.md): bundled and community rules, Hayabusa, the measured rules, the detection level, mail risk scoring, sender baseline, the two engines
 - [Stories](stories.md): one story per person or host incident, with who is who, sessions, hops and process trees, phases, campaigns, where a story stops
+- [Investigation area](investigation.md): one story and the parts that work on it, how the next steps are ordered, how a part is added
+- [Controls](controls.md): what each security control would have stopped in a story, what a verdict rests on, the list of fixes and its costs, limits
+- [Attacker memory](attacker-memory.md): infrastructure and methods of earlier cases, how a match is weighed, what never leaves
+- [Rival explanations](investigator.md): what could explain the records, what rules an explanation out, what would settle the rest, how often it is wrong
 - [Microsoft 365 sessions](sessions.md): records put back into the sign-in session each one states, how a stolen session is told from its owner's, what each link rests on, the offline network table
 - [Attack chains](chains.md): how a phishing chain is built and scored, and how it relates to findings and stories
 - [Web servers](webservers.md): access logs tied to what the web server's process did on the host, planted scripts, and what the logs cannot show
@@ -25,13 +29,16 @@ Using REMN:
 - [Hosts](fleet.md): one row per host against one vulnerability, what each status means, the report, writing a check
 - [Interface](interface.md): the pages, the review workflow, the report, the tests that cover them
 - [Evidence coverage](coverage.md): what was recorded for each host and account, the limits it sets, what to collect next, adding a source
+- [Missing evidence](evidence-requests.md): read-only scripts for what a case cannot answer, what they do and do not do, what coming back changes
 - [Investigative questions](questions.md): the case as DFIQ's investigative questions and REMN's own, what answers each, whether the case holds the evidence, the analyst's answers in the report
 - [Command line and MCP server](cli.md): evidence to findings, stories and a report without the web interface; a case served to an outside agent, read-only and with pseudonyms
+- [Signed report](verifiable-report.md): one file a client, an insurer or a court checks against the evidence without REMN, what its signature proves and does not, the format
 - [Mailbox exposure](exposure.md): which messages an attacker read, sent, synchronised or had forwarded, by which records, what the records cannot tell, and the personal data counted for an article 33 notification
 - [AI analyst](ai.md): the investigating agent, playbooks, the approval inbox and ledger, the four transports, what leaves the machine
 
 Extending and checking:
 
+- [Rules from a confirmed attack](attack-rules.md): what a proposed rule is made from, what never goes into it, how it is tried, turning it on
 - [Writing rules](rules.md): the rule format, fields and operators, trying a rule, the checks and measures a shipped rule passes, importing Sigma and Sublime rules, patterns that backtrack
 - [API reference](api.md): every route under `/api/`, the role it needs and its main fields
 - [Validation and test data](validation.md): the test suites, the public corpora and the measured rates, the synthetic lab

@@ -1,6 +1,8 @@
 import type { Severity } from '../db/schema'
 import { chainSeverity, effectiveSeverity, stepVisible } from './review'
-import { exposureBlocks } from './exposure/report'
+import { replaysBlocks } from './controls/report'
+import { controlWords } from './controls/words'
+import { exposureBlocks, type Block } from './exposure/report'
 import { exposureWords } from './exposure/words'
 import { holdsFiles, packageCoverageIssues } from './packageCoverage'
 import {
@@ -342,16 +344,23 @@ export function reportDocumentXml(d: ReportData): string {
     }
   }
 
-  if (d.exposure) {
-    const w = exposureWords(t.lang)
-    body.push(heading(w.title, 1))
-    for (const b of exposureBlocks(d.exposure.result, d.exposure.stale, w, t)) {
+  const blocks = (title: string, all: Block[]) => {
+    body.push(heading(title, 1))
+    for (const b of all) {
       if ('h' in b) body.push(heading(b.h, 2))
       else if ('list' in b) body.push(...b.list.map((l) => bullet(l)))
       else if ('head' in b) body.push(table(b.head, b.rows))
       else if ('p' in b) body.push(para(b.p))
       else body.push(caption('warn' in b ? b.warn : b.note))
     }
+  }
+  if (d.exposure) {
+    const w = exposureWords(t.lang)
+    blocks(w.title, exposureBlocks(d.exposure.result, d.exposure.stale, w, t))
+  }
+  if (d.controls?.length) {
+    const w = controlWords(t.lang)
+    blocks(w.report.title, replaysBlocks(d.controls, w, t))
   }
 
   if (d.questions) {

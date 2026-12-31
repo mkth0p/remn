@@ -6,6 +6,7 @@
  */
 import { existsSync, lstatSync, openAsBlob, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { buildReportDocx } from '../data/reportDocx'
 import { holdsFiles, packageCoverageIssues } from '../data/packageCoverage'
 import { buildReportHtml, evidenceIssue } from '../data/reportHtml'
@@ -18,6 +19,9 @@ import { detectKind, ingestFiles, looksLikeMail } from '../data/ingest'
 import { setPackEnabled } from '../data/packs'
 import { parseRuleYaml } from '../data/rules'
 import { buildStories, type StoryResult } from '../data/stories'
+import { buildSignedReport } from '../data/verifiable/build'
+import { readPrivateKey } from '../data/verifiable/key'
+import { fingerprintOf, spaced } from '../data/verifiable/signature'
 import { defaultSettings, getDb, type Case, type CaseSettings, type Evidence, type Finding, type Severity } from '../db/schema'
 import { useStore } from '../state/store'
 import { navigatorLayer, timelineRecords, toTimesketchJsonl } from '../util/responderExports'
@@ -121,8 +125,28 @@ async function addRules(kase: Case, files: string[]): Promise<void> {
   }
 }
 
+// an option the launcher was not given arrives as null: it changes nothing, where a null floor would leave every finding out
+const changeOf = (options: ReportOptions) => Object.fromEntries(Object.entries({ language: options.language, minSeverity: options.minSeverity }).filter(([, v]) => v != null))
+
+/** The report as one signed file that checks itself (docs/verifiable-report.md). The key is read, used and not kept. */
+export async function writeSignedReport(kase: Case, options: ReportOptions, out: string, sign: { file: string; signer: string; bodies: boolean }): Promise<void> {
+  const key = await readPrivateKey(readFileSync(sign.file, 'utf-8')).catch((e: Error) => {
+    throw new CliError(`${sign.file}: ${e.message}`, 2)
+  })
+  const fingerprint = await fingerprintOf(key.publicKey)
+  const checker = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'verify.js'), 'utf-8')
+  const { html, payload } = await buildSignedReport(kase, { ...key, fingerprint, signer: sign.signer, createdAt: Date.now(), origin: 'imported' }, checker, {
+    bodies: sign.bodies,
+    change: changeOf(options),
+  })
+  await writeText(out, html)
+  say(
+    `signed as ${sign.signer}, key ${spaced(fingerprint)}: ${payload.claims.length} claims on ${payload.records.length} records${payload.report.status === 'draft' ? '; the report is a draft, and says so' : ''}`,
+  )
+}
+
 export async function writeReport(kase: Case, options: ReportOptions, html: string | null, docx: string | null): Promise<void> {
-  const change = Object.fromEntries(Object.entries({ language: options.language, minSeverity: options.minSeverity }).filter(([, v]) => v !== undefined))
+  const change = changeOf(options)
   const data = await headlessReport(kase, change)
   if (html) await writeText(html, buildReportHtml(data))
   if (docx) writeFileSync(docx, buildReportDocx(data), { mode: 0o600 })

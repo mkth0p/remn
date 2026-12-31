@@ -130,7 +130,7 @@ async function run(req: RunRequest): Promise<void> {
   // a dry run stores nothing; its findings go back to the caller
   const store = async (ruleId: string, found: Record<string, unknown>[]): Promise<number> => {
     if (!req.dryRun) return replaceFindings(caseId, [ruleId], found, undefined, req.floors)
-    for (const f of found.slice(0, Math.max(0, 50 - dry.length)))
+    for (const f of found.slice(0, 50))
       dry.push({
         ruleId,
         title: String(f.title ?? ''),

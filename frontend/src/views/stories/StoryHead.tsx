@@ -1,5 +1,5 @@
 import { AddToTimeline } from '../../components/AddToTimeline'
-import { IconAi, IconDownload, IconHost } from '../../components/Icons'
+import { IconAi, IconDownload, IconHost, IconTarget } from '../../components/Icons'
 import { Sev } from '../../components/ui'
 import type { MergedStory, StoryVerdict, StoryView } from '../../data/storyDecisions'
 import type { NoteOnStory, Story, StoryResult } from '../../data/stories'
@@ -98,6 +98,16 @@ export function StoryHead({
           </div>
         </div>
         <AddToTimeline ts={story.start} text={`Story ${story.title}: ${story.headline}`} link={{ source: 'stories', id: story.id, label: story.title }} severity={story.severity} />
+        <button
+          className="btn sm"
+          onClick={() => {
+            setFocusChain(story.id)
+            setView('investigation')
+          }}
+          title="open the Investigation area on this story"
+        >
+          <IconTarget /> investigate
+        </button>
         <button className="btn sm" onClick={onAsk}>
           <IconAi /> ask the analyst
         </button>

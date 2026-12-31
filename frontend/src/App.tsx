@@ -41,6 +41,7 @@ import {
   IconQuestion,
   IconUser,
   IconServer,
+  IconTarget,
 } from './components/Icons'
 import { ConsolePanel, Toasts } from './components/ConsolePanel'
 import { TokenGate } from './components/TokenGate'
@@ -67,6 +68,7 @@ function page<K extends string>(load: () => Promise<{ [P in K]: ComponentType }>
 const Dashboard = page(() => import('./views/Dashboard'), 'Dashboard')
 const EvidenceView = page(() => import('./views/EvidenceView'), 'EvidenceView')
 const CoverageView = page(() => import('./views/CoverageView'), 'CoverageView')
+const InvestigationView = page(() => import('./views/InvestigationView'), 'InvestigationView')
 const EventsView = page(() => import('./views/EventsView'), 'EventsView')
 const MailsView = page(() => import('./views/MailsView'), 'MailsView')
 const FindingsView = page(() => import('./views/FindingsView'), 'FindingsView')
@@ -94,6 +96,7 @@ const NAV: { id: View; label: string; icon: React.ComponentType; count?: 'events
   { id: 'dashboard', label: 'Dashboard', icon: IconDashboard },
   { id: 'evidence', label: 'Evidence', icon: IconEvidence, count: 'evidence' },
   { id: 'coverage', label: 'Coverage', icon: IconLayers },
+  { id: 'investigation', label: 'Investigation', icon: IconTarget },
   { id: 'events', label: 'Events', icon: IconEvents, count: 'events', section: 'investigate' },
   { id: 'mails', label: 'Mails', icon: IconMail, count: 'mails' },
   { id: 'timeline', label: 'Timeline', icon: IconTimeline },
@@ -582,11 +585,11 @@ export default function App() {
         <span className="title">{NAV.find((n) => n.id === view)?.label ?? ''}</span>
         <span className="spacer" />
         <ThemeToggle />
-        <div className="row" style={{ width: 420 }}>
+        <div className="row" style={{ flex: '0 1 420px', minWidth: 0 }}>
           <IconPivot style={{ color: 'var(--fg-3)' }} />
           <input
             className="input mono"
-            style={{ flex: 1 }}
+            style={{ flex: 1, minWidth: 0 }}
             placeholder="pivot: IP, user, domain, hash, subject… (Enter)"
             value={global}
             onChange={(e) => setGlobal(e.target.value)}
@@ -601,6 +604,7 @@ export default function App() {
             {view === 'dashboard' && <Dashboard />}
             {view === 'evidence' && <EvidenceView />}
             {view === 'coverage' && <CoverageView />}
+            {view === 'investigation' && <InvestigationView key={kase?.id} />}
             {view === 'events' && <EventsView />}
             {view === 'mails' && <MailsView />}
             {view === 'timeline' && <TimelineView />}

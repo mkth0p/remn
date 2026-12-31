@@ -281,6 +281,9 @@ missing setting.
 When an analyst model is configured, the **draft** box in the Rules page asks it for a rule from
 a sentence; the draft opens in the editor and is saved only by the analyst.
 
+A story confirmed as an incident can give rules of its own, tried before they are shown
+([Rules from a confirmed attack](attack-rules.md)).
+
 ## Adding a rule to REMN
 
 A rule shipped with REMN goes in the file of its subject under `rules/`, with an id of the

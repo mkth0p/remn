@@ -4,6 +4,7 @@ import type { Case } from '../../db/schema'
 import { activitySpan, attackerFindings } from '../questions/coverage'
 import { fileSequences } from '../evidenceGaps'
 import { getSource, type AggGroup, type DataSource } from '../source'
+import { readAnswers } from '../requests/answers'
 import type { Condition } from '../../rules/filter'
 import { analyseCoverage, hostKey, type CoverageInput, type CoverageMap, type Period } from './analyse'
 import { AUDITED_CHANNELS, OPERATIONS, RUN_CHANNELS, type Role } from './registry'
@@ -114,5 +115,6 @@ export async function loadCoverage(kase: Case, source: DataSource = getSource(ka
     }),
     period,
     now,
+    answers: readAnswers(evidence),
   })
 }

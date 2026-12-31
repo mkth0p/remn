@@ -1,0 +1,66 @@
+.er {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.er-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.er-group + .er-group {
+  margin-top: 8px;
+}
+.er-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.er-item {
+  display: grid;
+  grid-template-columns: 20px minmax(150px, 1fr) minmax(170px, 1fr) minmax(0, 2fr);
+  gap: 4px 12px;
+  align-items: start;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+}
+.er-item input,
+.er-group > summary input {
+  margin: 3px 0 0;
+}
+.er-when {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-2);
+}
+.er-ask {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.er-run {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.er-run code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.er-said {
+  display: grid;
+  grid-template-columns: minmax(90px, auto) minmax(110px, auto) minmax(0, 1fr);
+  gap: 3px 14px;
+}
+.er-said > * {
+  overflow-wrap: anywhere;
+}
+@container inv-panel (max-width: 720px) {
+  .er-item {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .er-item > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+}

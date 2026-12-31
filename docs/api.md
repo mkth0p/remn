@@ -103,10 +103,15 @@ once. Both are off on a private server and on in browser-only mode; see
 | GET | `/api/rules/packs` | signed-in | open |
 | GET | `/api/rules/packs/<pack_id>` | signed-in | open |
 | GET | `/api/rules/packs/<pack_id>/license` | signed-in | open |
+| POST | `/api/attack-rules/build` | signed-in | open |
+| POST | `/api/attack-rules/test` | signed-in | open |
 | POST | `/api/chains/build` | signed-in | open |
 | POST | `/api/stories/build` | read | open |
 | POST | `/api/webserver/build` | read | open |
+| POST | `/api/investigation/investigate` | read | open |
 | POST | `/api/sessions/build` | read | open |
+| POST | `/api/controls/replay` | signed-in | open |
+| POST | `/api/infrastructure/assess` | read | open |
 | POST | `/api/relationships/build` | read | open |
 | POST | `/api/enrich/mails` | write | open |
 | POST | `/api/enrich/mails/rescore` | write | open |
@@ -243,6 +248,16 @@ repository and commit, licence, counts, whether a new case enables it.
 
 ## Correlation
 
+**`POST /api/attack-rules/build`.** Detection rules from the steps of a confirmed attack:
+`{"steps": [{"id", "title", "phase", "confirmed", "routine", "findings", "attack", "rows"}],
+"names", "settings"}`, where `names` are the names no rule may hold. Response: `proposals` (each
+with `rule`, `yaml`, `why`, `rows`, `tests` and the words `withheld`), `setAside` with the reasons,
+`detected`, `reference` (the clean machines) and `cut`. Nothing is kept. See
+[Rules from a confirmed attack](attack-rules.md).
+
+**`POST /api/attack-rules/test`.** The same tests on one rule: `{"rule", "rows", "names",
+"settings"}`. Response: `problems`, `variations`, `clean` and `names`.
+
 **`POST /api/chains/build`.** Attack chains from rows the page posts: `{"mails", "events",
 "findings", "settings"}` and the options `seedMinRisk`, `windowHours`, `beforeMinutes`,
 `collapseMinutes`, `minScore`, `maxChains`. Response `{"chains": [...], "stats": {...}}`. A
@@ -260,11 +275,32 @@ of its log: `{"storeKey", "findings"}` for a server case, whose rows the server 
 `{"events", "stats", "findings"}` for rows and counts the page gathered. Response: `actions`,
 `files`, `pages`, `hosts`, `limits` and `stats`. See [Web servers](webservers.md).
 
+**`POST /api/investigation/investigate`.** The rival explanations of a case's records, or of one
+story's: `{"storeKey", "settings", "findings"}` for a server case, or `{"events", "mails",
+"sessionEvents", "coverage", "findings", "settings"}` for what the page posts; with either, `scope` (the
+ids of the story's events) and `answers` (what the analyst answered, by question id, and the checks set
+aside, by check id: `{"value": "yes"|"no"|"aside", "note"}`). Response: `matters` (each with its `rivals`,
+their `checks` and the `survivor`, null when it is not settled), `questions` and `stats`. Nothing is
+kept. See [Rival explanations](investigator.md).
+
 **`POST /api/sessions/build`.** The Microsoft 365 sessions of a case, those someone other than the
 account's owner used first: `{"storeKey", "settings"}` for a server case, or `{"events",
 "settings"}` for rows the page posts. Response: `sessions` (each with its `places`, its `steps`
 and the `link` that puts each step in it), `quiet` (sessions without a sign, in summary), `limits`
 (what the evidence cannot show, in sentences) and `stats`. See [Sessions](sessions.md).
+
+**`POST /api/controls/replay`.** What each security control would have done to each step of a story:
+`{"story": {"steps", "lineage", "attackerAddresses"}, "findings", "rows": {"event:12": {...}},
+"settings"}`, for both kinds of case, since the page posts the records behind the steps. Response:
+`controls`, `verdicts` (a control, a step, `stops`, `may` or `no`, and the reason), `needs` (which
+step each step needed), `steps` and `stats`. See [Controls](controls.md).
+
+**`POST /api/infrastructure/assess`.** What an attacker's infrastructure is worth as a link between
+two cases: `{"values": [{"kind", "value"}], "storeKey"}`, with `kind` among `ip`, `domain`, `hash`,
+`app` and `agent`, and at most 5,000 values. Response: `values`, each with the `key` it is compared
+by, its `reach` (`own`, `limited`, `shared` or `out`) and `why`; and `seen`, the addresses, domains
+and hashes among them that the store of `storeKey` holds. Nothing is looked up outside REMN and
+nothing is kept. See [Attacker memory](attacker-memory.md).
 
 **`POST /api/relationships/build`.** The relationship graph Explore draws: `{"storeKey",
 "evidenceId", "cursor", "pageSize", "options"}` for a server case, read a page at a time, or

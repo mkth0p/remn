@@ -5,7 +5,7 @@ import { shieldFor } from '../ai/gateway'
 import { SeenSet } from '../ai/evidence'
 import { runTool } from '../ai/tools'
 import { useStore } from '../state/store'
-import { analyze, writeReport, type AnalyzeOptions, type ReportOptions } from './analyze'
+import { analyze, writeReport, writeSignedReport, type AnalyzeOptions, type ReportOptions } from './analyze'
 import { McpCase, McpServer, serve } from './mcp'
 import { CliError, print, say } from './output'
 import { caseFolder, openCase, start, writeBundle } from './session'
@@ -14,7 +14,7 @@ import { watch } from './watchdog'
 
 export type Request = { quiet?: boolean } & (
   | ({ command: 'analyze' } & AnalyzeOptions)
-  | ({ command: 'report'; case: string; out: string } & ReportOptions)
+  | ({ command: 'report'; case: string; out: string; signKey?: string; signer?: string; quoteBodies?: boolean } & ReportOptions)
   | { command: 'query'; case: string; tool: string; arguments: string }
   | { command: 'mcp'; case: string; pseudonyms: boolean; external: boolean; strict: boolean; terms: string[]; keep: string[]; proposals?: string; log?: string }
   | { command: 'reveal'; case: string; file?: string }
@@ -103,6 +103,11 @@ export async function run(r: Request): Promise<number> {
         return await analyze(r)
       case 'report': {
         const { kase } = await openCase(r.case)
+        if (r.signKey) {
+          await writeSignedReport(kase, r, r.out, { file: r.signKey, signer: r.signer!, bodies: !!r.quoteBodies })
+          say(`written: ${r.out}`)
+          return 0
+        }
         await writeReport(kase, r, r.out.toLowerCase().endsWith('.docx') ? null : r.out, r.out.toLowerCase().endsWith('.docx') ? r.out : null)
         say(`written: ${r.out}`)
         return 0

@@ -5,12 +5,29 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
+- A report can be signed into one file that anyone can check: the reader opens it in a browser,
+  offline and without REMN, sees whether it changed since it was signed, and checks each claim
+  against the records it quotes and against their own copy of the evidence. The file says what the
+  signature proves and what it does not. Investigation, Signed report; or `remn.py report --sign`
+  ([Signed report](docs/verifiable-report.md)).
+- The command line's report left out every finding when `--min-severity` was not given; it now
+  follows the case's setting.
 - Django 6.1.4 and pypdf 7.4, which close published vulnerabilities of the versions installed so far
   (CVE-2026-132092, CVE-2026-124827, CVE-2026-150312).
+- Earlier cases, in the Investigation area: the attacker's infrastructure and methods the analyst chose
+  to remember are recognised in later cases, by a finding or by a record nothing flagged. Addresses and
+  services that strangers share never make a link, nothing of the client is kept, and a case bundle
+  carries none of it.
 - The stolen sessions of the Sessions page can be taken as the attacker's on the Mailbox exposure
   page: the analyst adds one or all, and corrects them before the exposure is worked out.
 - The pages that each examine one kind of evidence (Sessions, Mailbox exposure, Web server, Hosts)
   have a part of the sidebar of their own, and the sidebar fits the window of a laptop.
+- Missing evidence, in the Investigation area, writes a read-only PowerShell script for what the case
+  cannot answer: one for its Windows hosts, one for Microsoft 365, each asking only for the logs, the
+  time and the operations the case lacks. REMN does not run it. The package it makes imports into the
+  same case, which then says what it can answer that it could not. A log the script looked for and did
+  not find is said to be missing there, on the Coverage page and in the report, and is not asked for
+  again ([Missing evidence](docs/evidence-requests.md)).
 - The owner, organisation, domain and logon server that `systeminfo` prints, the computer a shortcut
   was made on, and the surname in an account such as `p.martin` are replaced by pseudonyms too.
 - IIS logs in the W3C extended format (`u_ex*.log`, a `W3SVC*` folder, or any log with the IIS
@@ -20,6 +37,29 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   side. Two rules look for the NemesIIS exploit (CVE-2026-142748) in them: a request to the .NET
   Framework's pages under WinSxS, or carrying the VB.NET the exploit compiles, answered 200
   (critical) or otherwise (high).
+- A new Investigation area works on one story of the case, or on the whole case. Its overview lists
+  what to do next, the most pressing first, with the story's main steps and what the evidence cannot
+  show; a cited record opens beside the part that cites it. Each part keeps its work per story, finds
+  it again when the stories are rebuilt, and the case bundle carries it
+  ([Investigation area](docs/investigation.md)).
+- The Controls part of the Investigation area replays a story with security controls switched on
+  (28 controls, and the fix of each vulnerability a finding names) and says which steps each stops, may
+  stop or does not, from what the step's record states, and which later steps fall with them. The
+  controls kept make a list of fixes, with costs that the analyst enters and that are marked as
+  estimates until they come from a quote; it can be printed in the report ([Controls](docs/controls.md)).
+- A confirmed attack gives detection rules. For the steps the rules missed, the Investigation area
+  writes a rule, runs it on altered copies of the attack, on what seven clean Windows machines logged
+  and on the case itself, and shows the results. The analyst turns it on, for every case or for this
+  one; until then it is off. Names, addresses and words that are not public are kept out of it
+  ([Rules from a confirmed attack](docs/attack-rules.md)).
+- The Investigation area states the rival explanations of a story's records (an intruder, a colleague,
+  software; how it started; what failed logons were; who used a session), tests each against the
+  records, and keeps the one left. Each sentence opens the record it rests on. When the evidence cannot
+  say, it says so, and lists the logs or the person that would settle it
+  ([Rival explanations](docs/investigator.md)).
+- A case bundle imported from the Report page is in the case selector at once, not only after the page
+  is loaded again.
+- A window narrower than the top bar no longer cuts the pages off on the right.
 - A new Web server page ties what a web server's process did on its host (programs started, files
   written, connections) to the requests in progress at that moment, says what each tie rests on and
   how sure it is, lists the scripts written to the site with who asked for them, and says what the
