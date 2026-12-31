@@ -94,7 +94,7 @@ export interface ShieldStats {
 }
 
 const vaultKey = (caseId: number) => `ai-vault-${caseId}`
-const IDENTITY_FACETS: ['events' | 'mails', string, string][] = [
+export const IDENTITY_FACETS: ['events' | 'mails', string, string][] = [
   ['events', 'computer', 'computer'],
   ['events', 'workstation', 'workstation'],
   ['events', 'targetUser', 'targetuser'],

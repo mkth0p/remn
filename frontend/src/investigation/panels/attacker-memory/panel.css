@@ -1,0 +1,50 @@
+.am-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.am-grow {
+  flex: 1;
+  min-width: 0;
+}
+.am-panel .col {
+  gap: 10px;
+}
+.am-value {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.am-warn,
+.am-note {
+  color: var(--warn);
+}
+.am-fold > summary {
+  cursor: pointer;
+  padding: 4px 0;
+  color: var(--fg-2);
+}
+.am-fold[open] > .panel {
+  margin-top: 8px;
+}
+.am-scroll {
+  overflow-x: auto;
+}
+.am-tall {
+  max-height: 460px;
+  overflow-y: auto;
+}
+.am-panel .table td {
+  vertical-align: top;
+  white-space: normal;
+}
+.am-acts {
+  text-align: right;
+}
+.am-copy {
+  margin-left: auto;
+}
+@container inv-panel (max-width: 640px) {
+  .am-copy {
+    margin-left: 0;
+  }
+}
