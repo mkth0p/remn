@@ -135,11 +135,13 @@ page has its own [documentation](coverage.md).
 
 ## Investigation
 
-Investigation works on one story at a time, chosen at the top, or on the whole case. **investigate**
-on a story of the Stories page opens it here. Its overview lists what to do next, the most pressing
-first, from the state of the case and from what each part reports; then the story's main steps; then
-what the evidence cannot show. The parts are listed on the left with where each stands, and a record
-one of them cites opens beside it. The area has its own [documentation](investigation.md).
+Investigation works on one story at a time, chosen at the top, or on the whole case.
+**investigate** on a story of the Stories page opens it here. The story's attack is drawn as a
+path across the top, a line for each place it touched. The overview lists what to do next, the
+most pressing first, from the state of the case and from what each part reports; then what the
+evidence cannot show and the story's main steps. The parts stand in a row under the path with
+where each is at; the open one marks its steps on the path, and a record it cites opens beside it.
+The area has its own [documentation](investigation.md).
 
 ## Events and Mails
 
