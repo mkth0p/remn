@@ -1,7 +1,9 @@
 .am-panel {
+  overflow: visible;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 .am-grow {
   flex: 1;
@@ -33,6 +35,9 @@
   max-height: 460px;
   overflow-y: auto;
 }
+.am-panel .table tr > :first-child {
+  padding-left: 0;
+}
 .am-panel .table td {
   vertical-align: top;
   white-space: normal;
@@ -50,4 +55,7 @@
 }
 .am-kind {
   font-family: var(--sans);
+}
+.am-panel td > .btn.link {
+  display: block;
 }

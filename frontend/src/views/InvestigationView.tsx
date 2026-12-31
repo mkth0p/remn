@@ -1,15 +1,15 @@
-import { createElement, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentType, type LazyExoticComponent } from 'react'
+import { createElement, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type LazyExoticComponent } from 'react'
 import '../investigation/investigation.css'
 import { ErrorBoundary } from '../components/ErrorBoundary'
-import { Badge, Spinner } from '../components/ui'
 import { findingsStaleness, type Staleness } from '../data/findingsState'
-import { dismissed, STORY_VERDICT_LABEL, type StoryView } from '../data/storyDecisions'
 import { getDb } from '../db/schema'
-import type { Handoff, PanelId, PanelProps, PanelState } from '../investigation/contract'
+import type { Handoff, Paint, PanelId, PanelProps, PanelState } from '../investigation/contract'
 import { nextSteps } from '../investigation/next'
 import { Overview } from '../investigation/Overview'
 import { RecordPane } from '../investigation/RecordPane'
 import { PANELS, PANEL_TEXT } from '../investigation/registry'
+import { Stage } from '../investigation/Stage'
+import { stageSteps } from '../investigation/stagePath'
 import { usePanelStatus } from '../investigation/usePanelStatus'
 import { useRecord } from '../investigation/useRecord'
 import { useSubject } from '../investigation/useSubject'
@@ -21,12 +21,11 @@ import { fmtNum } from '../util/format'
 const COMPONENTS = new Map<PanelId, LazyExoticComponent<ComponentType<PanelProps>>>(PANELS.map((p) => [p.id, lazy(p.load)]))
 const has = (id: PanelId) => COMPONENTS.has(id)
 const STATE_TEXT: Record<PanelState, string> = { none: 'not started', blocked: 'cannot start yet', busy: 'running', review: 'waiting for you', stale: 'out of date', done: 'done' }
-const VERDICT_SEV: Record<string, string> = { confirmed: 'high', reviewed: 'accent', benign: 'info', false_positive: 'info', open: 'medium' }
-const optionText = (v: StoryView) => `${v.story.title}${v.part === 'split' ? ' (second part)' : ''} · ${v.story.severity}, ${STORY_VERDICT_LABEL[v.call?.verdict ?? 'open']}`
+const NO_STEPS: never[] = []
 
 /**
  * The Investigation area (docs/investigation.md): one story of the case, the panels that each work on
- * it, and the record a panel cites beside it. Its overview says what to do next, from the case and
+ * it, the path of that story's attack above them, and the record a panel cites beside them. Its overview says what to do next, from the case and
  * from what every panel reports.
  */
 export function InvestigationView() {
@@ -40,6 +39,7 @@ export function InvestigationView() {
     return asked && has(asked) ? asked : null
   })
   const [handoff, setHandoff] = useState<Handoff | null>(null)
+  const [paint, setPaint] = useState<Paint | null>(null)
   const { record, open, close } = useRecord(kase)
   const { status, again } = usePanelStatus(ready ? subject : null, rulesVersion + imported)
   const [facts, setFacts] = useState<{ evidence: number; staleness: Staleness } | null>(null)
@@ -68,58 +68,70 @@ export function InvestigationView() {
   const goTo = useCallback((id: PanelId | null, h?: Handoff) => {
     setPanel(id)
     setHandoff(h ?? null)
+    setPaint(null)
   }, [])
   const pick = (id: string) => {
     choose(id || null)
     setHandoff(null)
+    setPaint(null)
     close()
   }
   const steps = useMemo(
     () => (facts ? nextSteps({ ...facts, built: !!res, stories: res?.stories.length ?? 0, storiesStale: stale, story: subject?.story ?? null, working: running || busy }, status) : []),
     [facts, res, stale, subject, running, busy, status],
   )
+  const told = subject?.story?.story
+  const path = useMemo(() => (told ? stageSteps(told) : NO_STEPS), [told])
+  const onPath = useMemo(() => new Set(path.map((s) => s.id)), [path])
+  // in a narrow window the parts scroll sideways: the open one stays in sight
+  const parts = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // some browsers return a promise here, which an effect must not
+    void parts.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [panel])
   if (!kase || !subject) return null
 
-  const story = subject.story
-  const id = story?.story.id ?? null
-  const active = subject.stories.filter((v) => !dismissed(v.call?.verdict))
-  const aside = subject.stories.filter((v) => dismissed(v.call?.verdict))
+  const id = told?.id ?? null
   const component = panel && COMPONENTS.get(panel)
-  const groups = [...new Set(PANELS.map((p) => PANEL_TEXT[p.id].group))]
   return (
-    <div className="view">
-      <div className="view-header inv-header">
-        <h1>Investigation</h1>
-        <div className="inv-subject">
-          <select className="select" aria-label="Story under investigation" value={id ?? ''} disabled={!ready} onChange={(e) => pick(e.target.value)}>
-            <option value="">{subject.stories.length ? 'The whole case' : `The whole case (${ready && !busy ? 'no story yet' : 'reading…'})`}</option>
-            {active.length > 0 && (
-              <optgroup label="Stories">
-                {active.map((v) => (
-                  <option key={v.story.id} value={v.story.id}>
-                    {optionText(v)}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {aside.length > 0 && (
-              <optgroup label="Set aside">
-                {aside.map((v) => (
-                  <option key={v.story.id} value={v.story.id}>
-                    {optionText(v)}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-        </div>
-        {story && <Badge sev={VERDICT_SEV[story.call?.verdict ?? 'open']}>{STORY_VERDICT_LABEL[story.call?.verdict ?? 'open']}</Badge>}
-        {(busy || running) && (
-          <span className="row small muted" role="status" style={{ gap: 6 }}>
-            <Spinner /> {running ? 'running the rules' : 'building the stories'}
-          </span>
-        )}
-      </div>
+    <div className="view inv-area">
+      <Stage
+        subject={subject}
+        steps={path}
+        paint={paint}
+        compact={!!panel}
+        ready={ready}
+        working={running ? 'running the rules' : busy ? 'building the stories' : null}
+        current={record && (record.kind === 'event' || record.kind === 'mail') ? `${record.kind}:${record.row.id}` : null}
+        onChoose={pick}
+        openRecord={open}
+      >
+        <nav ref={parts} className="inv-list" aria-label="Parts of the investigation">
+          <button className={`inv-item${panel ? '' : ' active'}`} aria-current={panel ? undefined : 'page'} onClick={() => goTo(null)}>
+            <span className="t">Overview</span>
+            <span className="l">{steps.length ? `${fmtNum(steps.length)} to do` : 'nothing waiting'}</span>
+          </button>
+          {PANELS.map((p) => {
+            const s = status[p.id]
+            const line = s ? s.line : s === null ? 'status not read' : '…'
+            return (
+              <button
+                key={p.id}
+                className={`inv-item${panel === p.id ? ' active' : ''}`}
+                aria-current={panel === p.id ? 'page' : undefined}
+                onClick={() => goTo(p.id)}
+                title={`${PANEL_TEXT[p.id].about}: ${line}`}
+              >
+                <span className="t">
+                  <span className={`inv-dot ${s?.state ?? 'none'}`} role="img" aria-label={s ? STATE_TEXT[s.state] : 'status not read'} />
+                  {PANEL_TEXT[p.id].title}
+                </span>
+                <span className="l">{line}</span>
+              </button>
+            )
+          })}
+        </nav>
+      </Stage>
       {error && (
         <div role="alert" className="inv-banner bad">
           The stories were not built: {error}
@@ -143,37 +155,8 @@ export function InvestigationView() {
       )}
       <div className="inv-frame">
         <div className={`inv${record ? ' with-record' : ''}`}>
-          <nav className="inv-list" aria-label="Parts of the investigation">
-            <button className={`inv-item${panel ? '' : ' active'}`} aria-current={panel ? undefined : 'page'} onClick={() => goTo(null)}>
-              <span className="t">Overview</span>
-              <span className="l">{steps.length ? `${fmtNum(steps.length)} to do` : 'nothing waiting'}</span>
-            </button>
-            {groups.map((g) => (
-              <div key={g} className="inv-group">
-                <div className="nav-section">{g}</div>
-                {PANELS.filter((p) => PANEL_TEXT[p.id].group === g).map((p) => {
-                  const s = status[p.id]
-                  return (
-                    <button
-                      key={p.id}
-                      className={`inv-item${panel === p.id ? ' active' : ''}`}
-                      aria-current={panel === p.id ? 'page' : undefined}
-                      onClick={() => goTo(p.id)}
-                      title={PANEL_TEXT[p.id].about}
-                    >
-                      <span className="t">
-                        <span className={`inv-dot ${s?.state ?? 'none'}`} role="img" aria-label={s ? STATE_TEXT[s.state] : 'status not read'} />
-                        {PANEL_TEXT[p.id].title}
-                      </span>
-                      <span className="l">{s ? s.line : s === null ? 'status not read' : '…'}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
-          </nav>
           <div className="inv-main">
-            <div className="inv-panel">
+            <div className="inv-panel" key={panel ?? 'overview'}>
               {component ? (
                 <>
                   <div className="inv-panel-h">
@@ -182,7 +165,9 @@ export function InvestigationView() {
                   </div>
                   {ready && (
                     <ErrorBoundary key={`${panel} ${id}`} what={`The ${PANEL_TEXT[panel].title} panel`}>
-                      <Suspense fallback={<div className="empty">loading…</div>}>{createElement(component, { ...subject, handoff, openRecord: open, goTo, has, changed: again })}</Suspense>
+                      <Suspense fallback={<div className="empty">loading…</div>}>
+                        {createElement(component, { ...subject, handoff, openRecord: open, goTo, has, changed: again, paint: setPaint, stage: onPath })}
+                      </Suspense>
                     </ErrorBoundary>
                   )}
                 </>

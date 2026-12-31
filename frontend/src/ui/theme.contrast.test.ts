@@ -10,13 +10,15 @@ import { describe, expect, it } from 'vitest'
 const CSS = readFileSync(new URL('./theme.css', import.meta.url), 'utf-8')
 
 /** The custom properties of the first block that opens with `selector`. */
-function tokens(selector: string): Record<string, string> {
-  const start = CSS.indexOf(`${selector} {`)
-  const body = CSS.slice(start, CSS.indexOf('}', start))
+function tokens(selector: string, css = CSS): Record<string, string> {
+  const start = css.indexOf(`${selector} {`)
+  const body = css.slice(start, css.indexOf('}', start))
   return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
 }
 const LIGHT = tokens(':root')
 const DARK = { ...LIGHT, ...tokens("[data-theme='dark']") }
+// the Investigation area has an accent of its own, and its path is dark in both themes
+const AREA = readFileSync(new URL('../investigation/investigation.css', import.meta.url), 'utf-8')
 
 type Rgb = [number, number, number]
 function parse(colour: string): { rgb: Rgb; alpha: number } {
@@ -71,5 +73,12 @@ describe('the theme colours', () => {
 
   it('read at 4.5:1 or more on every surface of the dark theme', () => {
     expect(failing(DARK)).toEqual([])
+  })
+
+  it('read at 4.5:1 or more in the Investigation area too, in both themes and on its path', () => {
+    const dark = { ...DARK, ...tokens('.inv-stage', AREA) }
+    expect(failing({ ...LIGHT, ...tokens('.inv-area', AREA) })).toEqual([])
+    expect(failing(dark)).toEqual([])
+    for (const t of ['fg', 'fg-1', 'fg-2', 'fg-3', 'accent', 'sev-medium', 'sev-high']) expect(contrast(parse(dark[t]).rgb, parse(dark['inv-path']).rgb)).toBeGreaterThanOrEqual(AA)
   })
 })

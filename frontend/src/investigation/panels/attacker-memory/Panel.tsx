@@ -8,7 +8,8 @@ import { KIND_LABEL, shareable } from '../../../data/attackerMemory/words'
 import { getDb } from '../../../db/schema'
 import { toast } from '../../../state/store'
 import { fmtNum } from '../../../util/format'
-import type { PanelProps } from '../../contract'
+import type { Paint, PanelProps } from '../../contract'
+import { usePaint } from '../../paint'
 import { loadPanelState, savePanelState } from '../../panelState'
 import './panel.css'
 import { subjectKey, type Kept } from './status'
@@ -22,6 +23,7 @@ const day = (ms: number | null) => (ms == null ? 'no date' : new Date(ms).toISOS
 const period = (p: { first: number | null; last: number | null }) => (p.first == null || day(p.first) === day(p.last) ? day(p.first) : `${day(p.first)} to ${day(p.last)}`)
 const plural = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)} ${n === 1 ? one : many}`
 const PROPOSED_SHOWN = 200
+const TICKED = { tone: 'mark', label: 'of these steps left a trace ticked below' } as const
 const isTechnique = (t: { kind: string }) => t.kind === 'technique'
 
 /**
@@ -30,7 +32,7 @@ const isTechnique = (t: { kind: string }) => t.kind === 'technique'
  * the text offered for a report says nothing of it.
  */
 export default function Panel(props: PanelProps) {
-  const { kase, story, stories, openRecord } = props
+  const { kase, story, stories, openRecord, paint } = props
   const caseId = kase.id!
   const [reading, setReading] = useState<Reading | null>(null)
   const [found, setFound] = useState<Comparison | null>(null)
@@ -91,6 +93,13 @@ export default function Panel(props: PanelProps) {
       alive.current = false
     }
   }, [again])
+
+  const painted = useMemo<Paint | null>(() => {
+    if (!reading || !story) return null
+    const refs = reading.traits.filter((t) => !isTechnique(t) && picked.has(traitKey(t))).flatMap((t) => t.refs)
+    return refs.length ? { legend: [TICKED], marks: new Map(refs.map((r) => [r, TICKED])) } : null
+  }, [reading, picked, story])
+  usePaint(paint, painted)
 
   const save = async () => {
     if (!reading) return

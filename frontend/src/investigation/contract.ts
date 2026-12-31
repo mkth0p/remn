@@ -48,7 +48,25 @@ export interface Handoff {
   cites?: Citation[]
 }
 
+/**
+ * What a panel shows on the path of the attack at the top of the area: a tone and a word for the
+ * steps it has something to say about. The steps it does not mark step back.
+ */
+export type Tone = 'stopped' | 'after' | 'maybe' | 'bad' | 'mark' | 'plain'
+export interface Paint {
+  /** what the marks mean, in the order the area lists them, each with how many steps carry it */
+  legend: { tone: Tone; label: string }[]
+  /** by step reference (`event:12`); any record of a step marks it */
+  marks: ReadonlyMap<string, { tone: Tone; label: string }>
+  /** the step the panel is at, when it goes through them */
+  here?: string | null
+}
+
 export interface PanelProps extends Subject {
+  /** mark the steps of the path (null: none); the area takes the marks off when the panel closes */
+  paint?: (p: Paint | null) => void
+  /** the steps on the path, by id; none when the whole case is under investigation */
+  stage?: ReadonlySet<string>
   /** show a record beside the panel: a citation, or a step's reference (`event:12`, `mail:3`) */
   openRecord: (what: Citation | string) => void
   /** open another panel; `handoff` reaches it as its `handoff` prop */

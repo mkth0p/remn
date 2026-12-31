@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Empty, Spinner } from '../../../components/ui'
 import { SOURCE } from '../../../data/coverage/registry'
 import { fmtNum, fmtTs } from '../../../util/format'
-import type { PanelProps } from '../../contract'
+import type { Paint, PanelProps } from '../../contract'
+import { stepsCited, usePaint } from '../../paint'
 import { loadPanelState, savePanelState, type Saved } from '../../panelState'
 import { investigate } from './investigate'
 import { standing, survivorOf, verdictLine, type Answers, type Check, type CheckResult, type Investigation, type Matter, type OpenQuestion, type Rival } from './model'
@@ -15,6 +16,9 @@ const WHY: Record<Exclude<OpenQuestion['reason'], 'ask'>, string> = {
   outside: 'The log is in the case and does not cover that time.',
   'not-recorded': 'The log is in the case and this was not being recorded: it cannot be collected afterwards, another source may tell.',
 }
+
+const CITED = { tone: 'mark', label: 'of these steps speak for or against an explanation below' } as const
+const TALLY: Record<CheckResult, string> = { contradicts: 'ruling it out', against: 'against', for: 'for', open: 'not checkable' }
 
 export default function Panel(props: PanelProps) {
   const [saved, setSaved] = useState<Saved<Investigation> | null>(null)
@@ -69,6 +73,16 @@ export default function Panel(props: PanelProps) {
     void run(value ? { ...rest, [id]: value } : rest)
   }
   const matter = res?.matters.find((m) => m.id === open) ?? res?.matters[0]
+  const steps = props.story?.story.steps
+  const painted = useMemo<Paint | null>(() => {
+    if (!matter || !steps) return null
+    const cited = stepsCited(
+      matter.rivals.flatMap((r) => r.checks.flatMap((c) => c.cites)),
+      steps,
+    )
+    return cited.length ? { legend: [CITED], marks: new Map(cited.map((id) => [id, CITED])) } : null
+  }, [matter, steps])
+  usePaint(props.paint, painted)
 
   return (
     <div className="ivg">
@@ -178,6 +192,21 @@ function RivalView({ rival: r, survives, ...shared }: { rival: Rival; survives: 
     <details className={r.stands ? 'ivg-rival' : 'ivg-rival fell'} open={r.stands || undefined}>
       <summary>
         <span className="claim">{r.claim}</span>
+        <span className="ivg-tally">
+          {(['for', 'against', 'contradicts', 'open'] as const).map((k) => {
+            const n = checks.filter((c) => c.result === k && c.setAside == null).length
+            return n ? (
+              <span key={k} className={k}>
+                <i aria-hidden="true">
+                  {Array.from({ length: Math.min(n, 8) }, (_, i) => (
+                    <b key={i} />
+                  ))}
+                </i>
+                {fmtNum(n)} {TALLY[k]}
+              </span>
+            ) : null
+          })}
+        </span>
         <Badge sev={survives ? 'accent' : undefined}>{survives ? 'the answer' : r.stands ? 'still stands' : 'ruled out'}</Badge>
         {!r.stands && <span className="first">{checks.find((c) => c.result === 'contradicts' && c.setAside == null)?.text}</span>}
       </summary>

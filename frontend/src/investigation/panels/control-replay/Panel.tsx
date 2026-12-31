@@ -4,13 +4,15 @@ import { readControls, type Effect, type ReadStep, type Reading, type Verdict } 
 import { bill, counted, emptyPlan, rank, replay, shortest, standingByStep, tally, type Call, type Cost, type KeptReplay, type Outcome, type Plan, type StepState } from '../../../data/controls/replay'
 import { controlName, controlWords, whyText } from '../../../data/controls/words'
 import { fmtDuration, fmtNum, fmtTs } from '../../../util/format'
-import type { PanelProps } from '../../contract'
+import type { Paint, PanelProps, Tone } from '../../contract'
+import { usePaint } from '../../paint'
 import { loadPanelState, savePanelState } from '../../panelState'
 import './panel.css'
 
 const W = controlWords('en')
 const GROUPS = ['identity', 'mail', 'exposure', 'host', 'network'] as const
 const STATES: StepState[] = ['stopped', 'unreached', 'maybe', 'goes-on']
+const TONE: Record<StepState, Tone> = { stopped: 'stopped', unreached: 'after', maybe: 'maybe', 'goes-on': 'bad' }
 /** how long the replay stays on a step */
 const PACE_MS = 700
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
@@ -21,7 +23,7 @@ const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
  * of fixes the analyst prices. The verdicts come from the records; the analyst can overrule each.
  */
 export default function ControlReplayPanel(props: PanelProps) {
-  const { kase, story, changed, openRecord } = props
+  const { kase, story, changed, openRecord, paint, stage } = props
   const [reading, setReading] = useState<Reading | null>(null)
   const [plan, setPlan] = useState<Plan>(emptyPlan)
   const [error, setError] = useState('')
@@ -102,6 +104,26 @@ export default function ControlReplayPanel(props: PanelProps) {
   }, [playing, last])
   const running = playing && (at ?? 0) < last
 
+  const painted = useMemo<Paint | null>(
+    () =>
+      attack.length
+        ? {
+            legend: STATES.map((s) => ({ tone: TONE[s], label: W.state[s] })),
+            marks: new Map(
+              attack.map((s) => {
+                const state = out.get(s.id)?.state ?? 'goes-on'
+                return [s.id, { tone: TONE[state], label: W.state[state] }]
+              }),
+            ),
+            here: at == null ? null : (attack[at]?.id ?? null),
+          }
+        : null,
+    [attack, out, at],
+  )
+  usePaint(paint, painted)
+  // the path above shows the same steps: a second row of them is for those it had no room for
+  const onPath = !!stage && attack.every((s) => stage.has(s.id))
+
   if (!story) return <Empty title="Choose a story" hint="The controls are replayed on the steps of one story: choose it above." />
   if (error)
     return (
@@ -143,24 +165,26 @@ export default function ControlReplayPanel(props: PanelProps) {
                 : 'No step is surely stopped by these controls.'}
           </p>
         </div>
-        <div className="cr-track" role="group" aria-label="Steps in time order">
-          {attack.map((s, i) => {
-            const state = out.get(s.id)?.state ?? 'goes-on'
-            return (
-              <button
-                key={s.id}
-                className={`cr-cell cr-${state}${i > shownTo ? ' later' : ''}${i === at ? ' here' : ''}`}
-                title={`${fmtTs(s.ts)} ${s.title}: ${W.state[state]}`}
-                aria-label={`${fmtTs(s.ts)} ${s.title}: ${W.state[state]}`}
-                onClick={() => {
-                  setPlaying(false)
-                  setAt(i)
-                  setOpen(s.id)
-                }}
-              />
-            )
-          })}
-        </div>
+        {!onPath && (
+          <div className="cr-track" role="group" aria-label="Steps in time order">
+            {attack.map((s, i) => {
+              const state = out.get(s.id)?.state ?? 'goes-on'
+              return (
+                <button
+                  key={s.id}
+                  className={`cr-cell cr-${state}${i > shownTo ? ' later' : ''}${i === at ? ' here' : ''}`}
+                  title={`${fmtTs(s.ts)} ${s.title}: ${W.state[state]}`}
+                  aria-label={`${fmtTs(s.ts)} ${s.title}: ${W.state[state]}`}
+                  onClick={() => {
+                    setPlaying(false)
+                    setAt(i)
+                    setOpen(s.id)
+                  }}
+                />
+              )
+            })}
+          </div>
+        )}
         <div className="cr-play">
           <button
             className="btn sm"

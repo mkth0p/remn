@@ -11,12 +11,12 @@ export function inOrder(modules: { default: Panel }[]): Panel[] {
 
 export const PANELS: Panel[] = inOrder(Object.values(found))
 
-/** What the area calls each panel, and the group of the list it stands in. */
-export const PANEL_TEXT: Record<PanelId, { title: string; about: string; group: 'Establish' | 'Prevent' | 'Hand over' }> = {
-  investigator: { title: 'Explanations', about: 'Rival explanations of the records, and what contradicts each', group: 'Establish' },
-  'evidence-requests': { title: 'Missing evidence', about: 'What the case cannot answer, and read-only scripts that collect it', group: 'Establish' },
-  'attacker-memory': { title: 'Earlier cases', about: 'Infrastructure and methods already seen in another case', group: 'Establish' },
-  'control-replay': { title: 'Controls', about: 'Which steps a control would have stopped', group: 'Prevent' },
-  'case-to-rule': { title: 'Detection rule', about: 'A rule proposed from the confirmed attack, with its test', group: 'Prevent' },
-  'verifiable-report': { title: 'Signed report', about: 'A file others can check without REMN', group: 'Hand over' },
+/** What the area calls each panel, and what it is for. */
+export const PANEL_TEXT: Record<PanelId, { title: string; about: string }> = {
+  investigator: { title: 'Explanations', about: 'Rival explanations of the records, and what contradicts each' },
+  'evidence-requests': { title: 'Missing evidence', about: 'What the case cannot answer, and read-only scripts that collect it' },
+  'attacker-memory': { title: 'Earlier cases', about: 'Infrastructure and methods already seen in another case' },
+  'control-replay': { title: 'Controls', about: 'Which steps a control would have stopped' },
+  'case-to-rule': { title: 'Detection rule', about: 'A rule proposed from the confirmed attack, with its test' },
+  'verifiable-report': { title: 'Signed report', about: 'A file others can check without REMN' },
 }

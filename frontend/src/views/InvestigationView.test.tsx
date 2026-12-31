@@ -36,7 +36,21 @@ const story = (id: string, host: string, over: Partial<Story> = {}) =>
     lineage: { sessions: [], hops: [], processes: [] },
     ...over,
   }) as Story
-const step = { id: 'event:7', refs: ['event:7'], source: 'events', ts: T, tsEnd: T, count: 1, title: 'a program ran', host: 'ws-1', findings: [{}], notes: [], accounts: [], hops: [] } as never
+const step = {
+  id: 'event:7',
+  refs: ['event:7'],
+  source: 'events',
+  ts: T,
+  tsEnd: T,
+  count: 1,
+  title: 'a program ran',
+  host: 'ws-1',
+  findings: [{}],
+  tie: { kind: 'flag' },
+  notes: [],
+  accounts: [],
+  hops: [],
+} as never
 const result = {
   version: 1,
   stories: [story('s1', 'ws-1', { steps: [step], gaps: ['No process log of ws-1.'] }), story('s2', 'ws-2')],

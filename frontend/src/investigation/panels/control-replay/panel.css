@@ -1,8 +1,7 @@
 .cr {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 14px 16px 24px;
+  gap: 28px;
 }
 .cr h3,
 .cr h4,
@@ -11,9 +10,9 @@
 }
 .cr h4 {
   font-size: 12px;
-  font-weight: 600;
-  color: var(--fg-3);
-  margin: 12px 0 4px;
+  font-weight: 500;
+  color: var(--fg-2);
+  margin: 18px 0 4px;
 }
 .cr-stopped {
   --cr: var(--ok);
@@ -35,17 +34,17 @@
 .cr-counts {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 22px;
+  gap: 10px 44px;
 }
 .cr-count {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
   color: var(--fg-2);
 }
 .cr-count b {
-  font-size: 22px;
+  font-size: 38px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--cr);
@@ -96,7 +95,7 @@
 .cr-cols {
   display: grid;
   grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  gap: 24px;
+  gap: 44px;
 }
 .cr-head {
   display: flex;
@@ -109,8 +108,20 @@
   margin-right: auto;
 }
 .cr-control {
-  border-top: 1px solid var(--line);
-  padding: 7px 0;
+  margin: 0 -12px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  transition: background 0.15s;
+}
+.cr-control:hover {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.cr-control.on {
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+.cr-control + .cr-control {
+  margin-top: 2px;
 }
 .cr-control > label {
   display: grid;
@@ -142,6 +153,9 @@
 .cr-since .input {
   width: 140px;
 }
+.cr-step:first-child {
+  border-top: 0;
+}
 .cr-steps {
   list-style: none;
   margin: 0;
@@ -155,7 +169,7 @@
   grid-template-columns: 150px minmax(0, 1fr) 92px;
   gap: 12px;
   width: 100%;
-  padding: 8px 0;
+  padding: 11px 0;
   border: 0;
   background: none;
   color: inherit;
@@ -174,6 +188,9 @@
 }
 .cr-title {
   overflow-wrap: anywhere;
+}
+.cr-title {
+  color: var(--fg-1);
 }
 .cr-stopped .cr-title,
 .cr-unreached .cr-title {

@@ -41,6 +41,14 @@ const sourceName = (id: string) => {
 }
 const aspectName = (id: string) => ASPECT.get(id)?.label.en ?? id
 const when = ([a, z]: Span) => (a == null && z == null ? 'all it holds' : `${a == null ? 'the start' : fmtUtc(a).slice(0, 16)} to ${z == null ? 'now' : fmtUtc(z).slice(0, 16)}`)
+/** The period most of a host's items share, said once for the host: null when they have none in common. */
+function sharedPeriod(list: RequestItem[]): string | null {
+  const uses = new Map<string, number>()
+  for (const i of list) uses.set(periodOf(i), (uses.get(periodOf(i)) ?? 0) + 1)
+  const [best] = [...uses].sort((a, b) => b[1] - a[1])
+  return best && best[1] > 1 ? best[0] : null
+}
+const periodOf = (i: RequestItem) => i.spans.map(when).join(', ')
 const itemKey = (i: RequestItem) => `${i.host == null ? '' : hostKey(i.host)}|${i.source}`
 const groupKey = (i: RequestItem) => (i.host == null ? '' : hostKey(i.host))
 
@@ -201,62 +209,67 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
             <>
               <div>{text.period(map.period)}</div>
               <div>
-                {groups.slice(0, shown).map(([key, list], n) => (
-                  <details className="er-group" key={key} open={n < 3}>
-                    <summary>
-                      <input
-                        type="checkbox"
-                        aria-label={`everything on ${list[0].host ?? 'Microsoft 365'}`}
-                        checked={list.every(chosen)}
-                        ref={(el) => {
-                          if (el) el.indeterminate = list.some(chosen) && !list.every(chosen)
-                        }}
-                        onChange={(e) => set(list, e.target.checked)}
-                      />
-                      <b>{list[0].host ?? 'Microsoft 365'}</b>
-                      <span className="dim">
-                        {fmtNum(list.filter(chosen).length)} of {fmtNum(list.length)} item{list.length === 1 ? '' : 's'}
-                      </span>
-                      {plan.webOnly.has(key) && <span className="dim">only web server logs in the case: tick it if the host runs Windows</span>}
-                    </summary>
-                    {list.map((i) => (
-                      <label className="er-item" key={i.source}>
-                        <input type="checkbox" checked={chosen(i)} onChange={(e) => set([i], e.target.checked)} />
-                        <span>
-                          {sourceName(i.source)} <Sev sev={i.weight} />
-                          {i.only && <span className="dim er-ask">only {i.only === 'nonInteractiveUser' ? 'the sign-ins made with a token' : i.only.replace(/,/g, ', ')}</span>}
+                {groups.slice(0, shown).map(([key, list], n) => {
+                  const common = sharedPeriod(list)
+                  return (
+                    <details className="er-group" key={key} open={n < 3}>
+                      <summary>
+                        <input
+                          type="checkbox"
+                          aria-label={`everything on ${list[0].host ?? 'Microsoft 365'}`}
+                          checked={list.every(chosen)}
+                          ref={(el) => {
+                            if (el) el.indeterminate = list.some(chosen) && !list.every(chosen)
+                          }}
+                          onChange={(e) => set(list, e.target.checked)}
+                        />
+                        <b>{list[0].host ?? 'Microsoft 365'}</b>
+                        <span className="dim">
+                          {fmtNum(list.filter(chosen).length)} of {fmtNum(list.length)} item{list.length === 1 ? '' : 's'}
                         </span>
-                        <span className="er-when">
-                          {i.spans.map((s, n) => (
-                            <span className="er-ask" key={n}>
-                              {when(s)}
-                            </span>
-                          ))}
-                        </span>
-                        <span>
-                          {i.questions.map((q) => (
-                            <span className="er-ask" key={q.id}>
-                              {q.ask}
-                            </span>
-                          ))}
-                          {i.aspects.length > 0 && (
-                            <span className="dim er-ask">
-                              {i.source === 'settings' ? 'Tells whether the absence of a record means anything: ' : 'Helps tell '}
-                              {text.list(i.aspects.map(aspectName))}
-                            </span>
-                          )}
-                        </span>
-                      </label>
-                    ))}
-                  </details>
-                ))}
+                        {common && <span className="er-common">{common}</span>}
+                        {plan.webOnly.has(key) && <span className="dim">only web server logs in the case: tick it if the host runs Windows</span>}
+                      </summary>
+                      {list.map((i) => (
+                        <label className="er-item" key={i.source}>
+                          <input type="checkbox" checked={chosen(i)} onChange={(e) => set([i], e.target.checked)} />
+                          <span>
+                            {sourceName(i.source)} <Sev sev={i.weight} />
+                            {i.only && <span className="dim er-ask">only {i.only === 'nonInteractiveUser' ? 'the sign-ins made with a token' : i.only.replace(/,/g, ', ')}</span>}
+                          </span>
+                          <span className="er-when">
+                            {periodOf(i) !== common &&
+                              i.spans.map((s, n) => (
+                                <span className="er-ask" key={n}>
+                                  {when(s)}
+                                </span>
+                              ))}
+                          </span>
+                          <span>
+                            {i.questions.map((q) => (
+                              <span className="er-ask" key={q.id}>
+                                {q.ask}
+                              </span>
+                            ))}
+                            {i.aspects.length > 0 && (
+                              <span className="dim er-ask">
+                                {i.source === 'settings' ? 'Tells whether the absence of a record means anything: ' : 'Helps tell '}
+                                {text.list(i.aspects.map(aspectName))}
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                      ))}
+                    </details>
+                  )
+                })}
               </div>
               {groups.length > shown && (
                 <button className="btn xs" style={{ alignSelf: 'flex-start' }} onClick={() => setShown(shown + GROUPS)}>
                   show {fmtNum(Math.min(GROUPS, groups.length - shown))} more of {fmtNum(groups.length)}
                 </button>
               )}
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <div className="er-act">
                 {groups.some(([k]) => k !== '') && (
                   <button className="btn primary sm" disabled={!windows.length || writing} onClick={() => void write('windows', windows)}>
                     write the script for {fmtNum(new Set(windows.map(groupKey)).size)} Windows host(s)

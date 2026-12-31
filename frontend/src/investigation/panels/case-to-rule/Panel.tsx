@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import './panel.css'
 import { confirmAction } from '../../../components/confirm'
 import { Badge, Sev, Spinner } from '../../../components/ui'
@@ -19,7 +19,8 @@ import {
 } from '../../../data/attackRules'
 import { useStore } from '../../../state/store'
 import { fmtNum } from '../../../util/format'
-import type { PanelProps } from '../../contract'
+import type { Paint, PanelProps, Tone } from '../../contract'
+import { stepsCited, usePaint } from '../../paint'
 
 const WHY: Record<Proposal['why'], string> = {
   missed: 'No rule flagged this part of the attack.',
@@ -28,11 +29,15 @@ const WHY: Record<Proposal['why'], string> = {
 }
 const plural = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)} ${n === 1 ? one : many}`
 
+const DETECTED = { tone: 'mark', label: 'already detected' } as const
+const PROPOSED = { tone: 'stopped', label: 'would be detected by a rule below' } as const
+const NO_RULE = { tone: 'maybe', label: 'no rule made' } as const
+
 type Act = (run: () => Promise<AttackRules>) => Promise<void>
 
 /** Rules written from the confirmed attack, each with its tests, for the analyst to turn on (docs/attack-rules.md). */
 export default function Panel(props: PanelProps) {
-  const { changed, openRecord, ...subject } = props
+  const { changed, openRecord, paint, stage: _stage, ...subject } = props
   const [value, setValue] = useState<AttackRules | null>(null)
   const [stale, setStale] = useState<string[]>([])
   const [ready, setReady] = useState(false)
@@ -58,6 +63,17 @@ export default function Panel(props: PanelProps) {
     // the panel is mounted afresh for each story
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storyId, subject.kase.id])
+
+  const steps = subject.story?.story.steps
+  const painted = useMemo<Paint | null>(() => {
+    if (!value || !steps) return null
+    const marks = new Map<string, { tone: Tone; label: string }>()
+    for (const d of value.setAside) marks.set(d.step, NO_RULE)
+    for (const d of value.detected) marks.set(d.step, DETECTED)
+    for (const p of value.proposals) if (p.decision?.what !== 'rejected') for (const id of stepsCited(p.cites, steps)) marks.set(id, PROPOSED)
+    return { legend: [DETECTED, PROPOSED, NO_RULE], marks }
+  }, [value, steps])
+  usePaint(paint, painted)
 
   const act: Act = useCallback(
     async (run) => {

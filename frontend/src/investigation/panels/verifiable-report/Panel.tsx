@@ -75,11 +75,65 @@ export default function VerifiableReport(props: PanelProps) {
   if (key === undefined) return <div className="empty">loading…</div>
   return (
     <div className="vr">
-      <div className="small">
-        One HTML file holding the report, each claim it makes, and the records each claim rests on, signed. The person who receives it opens it in a browser, offline, and checks each claim against
-        their own copy of the evidence. They need neither REMN nor an account.
+      <div className="vr-main">
+        {key && canSign() && (
+          <div className="panel">
+            <div className="panel-h">Signed file</div>
+            <div className="panel-b col" style={{ gap: 10 }}>
+              {!final && (
+                <div className="small">
+                  The report is still a draft, and the file will say so.{' '}
+                  <button className="btn link" onClick={() => setView('report')}>
+                    Issue it as final on the Report page
+                  </button>
+                </div>
+              )}
+              <Toggle on={bodies} onChange={setBodies} name="quote message bodies" label="Quote the bodies of the messages that a rule read" />
+              <div className="hint">
+                The file holds real names and the whole of each event it cites, for whoever receives it. Message bodies stay out unless you add them; a claim whose rule read a body then says that part
+                was not checked. The rest of the case stays out.
+              </div>
+              <div className="row">
+                <button className={`btn sm ${preview ? '' : 'primary'}`} disabled={!!progress} onClick={make}>
+                  {preview ? 'prepare again' : 'prepare the signed file'}
+                </button>
+                <span className="small dim" role="status">
+                  {progress}
+                </span>
+              </div>
+              {preview && <Ready preview={preview} onSave={save} />}
+            </div>
+          </div>
+        )}
+        {!canSign() ? (
+          <div className="panel">
+            <div className="panel-b small">
+              This page cannot sign: the browser gives cryptography only to pages opened over HTTPS or from this machine. Open REMN at an https:// or localhost address.
+            </div>
+          </div>
+        ) : (
+          <KeyPanel signingKey={key} onChange={reload} />
+        )}
+        {made && (
+          <div className="panel">
+            <div className="panel-h">Last signed file</div>
+            <div className="panel-b col small" style={{ gap: 6 }} data-testid="last-signed">
+              <span>
+                {made.value.name}, {fmtTs(made.savedAt)}, signed by {made.value.signer}
+                {made.value.status === 'draft' ? ' (draft)' : ''}
+              </span>
+              {made.stale.length > 0 && <span style={{ color: 'var(--warn)' }}>The case changed since: {made.stale.join('; ')}.</span>}
+              <span className="vr-mono">SHA-256 {made.value.sha256}</span>
+              <span className="muted">If the date will matter, have this SHA-256 time-stamped by a trusted service or recorded by a bailiff now: the signature alone does not prove when.</span>
+            </div>
+          </div>
+        )}
       </div>
-      <div className="vr-two small">
+      <aside className="vr-about">
+        <p>
+          One HTML file holding the report, each claim it makes, and the records each claim rests on, signed. The person who receives it opens it in a browser, offline, and checks each claim against
+          their own copy of the evidence. They need neither REMN nor an account.
+        </p>
         <div>
           <b>The signature proves</b>
           <ul>
@@ -95,59 +149,7 @@ export default function VerifiableReport(props: PanelProps) {
             <li>the date: it is this machine's clock</li>
           </ul>
         </div>
-      </div>
-      {!canSign() ? (
-        <div className="panel">
-          <div className="panel-b small">
-            This page cannot sign: the browser gives cryptography only to pages opened over HTTPS or from this machine. Open REMN at an https:// or localhost address.
-          </div>
-        </div>
-      ) : (
-        <KeyPanel signingKey={key} onChange={reload} />
-      )}
-      {key && canSign() && (
-        <div className="panel">
-          <div className="panel-h">signed file</div>
-          <div className="panel-b col" style={{ gap: 10 }}>
-            {!final && (
-              <div className="small">
-                The report is still a draft, and the file will say so.{' '}
-                <button className="btn link" onClick={() => setView('report')}>
-                  Issue it as final on the Report page
-                </button>
-              </div>
-            )}
-            <Toggle on={bodies} onChange={setBodies} name="quote message bodies" label="Quote the bodies of the messages that a rule read" />
-            <div className="hint">
-              The file holds real names and the whole of each event it cites, for whoever receives it. Message bodies stay out unless you add them; a claim whose rule read a body then says that part
-              was not checked. The rest of the case stays out.
-            </div>
-            <div className="row">
-              <button className={`btn sm ${preview ? '' : 'primary'}`} disabled={!!progress} onClick={make}>
-                {preview ? 'prepare again' : 'prepare the signed file'}
-              </button>
-              <span className="small dim" role="status">
-                {progress}
-              </span>
-            </div>
-            {preview && <Ready preview={preview} onSave={save} />}
-          </div>
-        </div>
-      )}
-      {made && (
-        <div className="panel">
-          <div className="panel-h">last signed file</div>
-          <div className="panel-b col small" style={{ gap: 6 }} data-testid="last-signed">
-            <span>
-              {made.value.name}, {fmtTs(made.savedAt)}, signed by {made.value.signer}
-              {made.value.status === 'draft' ? ' (draft)' : ''}
-            </span>
-            {made.stale.length > 0 && <span style={{ color: 'var(--warn)' }}>The case changed since: {made.stale.join('; ')}.</span>}
-            <span className="vr-mono">SHA-256 {made.value.sha256}</span>
-            <span className="muted">If the date will matter, have this SHA-256 time-stamped by a trusted service or recorded by a bailiff now: the signature alone does not prove when.</span>
-          </div>
-        </div>
-      )}
+      </aside>
     </div>
   )
 }
@@ -201,7 +203,7 @@ function KeyPanel({ signingKey, onChange }: { signingKey: SigningKey | null; onC
   if (!signingKey)
     return (
       <div className="panel">
-        <div className="panel-h">signing key</div>
+        <div className="panel-h">Signing key</div>
         <div className="panel-b col" style={{ gap: 10 }}>
           <div className="small">Signing needs a key of your own. It stays in this browser, where nothing can read it back, and it is never in a signed file or a case bundle.</div>
           {name}
@@ -223,7 +225,7 @@ function KeyPanel({ signingKey, onChange }: { signingKey: SigningKey | null; onC
     )
   return (
     <div className="panel">
-      <div className="panel-h">signing key</div>
+      <div className="panel-h">Signing key</div>
       <div className="panel-b col" style={{ gap: 10 }}>
         {name}
         <div className="col small" style={{ gap: 4 }}>

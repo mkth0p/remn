@@ -4,32 +4,71 @@
   gap: 14px;
 }
 .er-group {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.er-group + .er-group {
-  margin-top: 8px;
+  border-top: 1px solid var(--line);
 }
 .er-group > summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 4px 12px;
+  padding: 13px 0;
   cursor: pointer;
 }
 .er-item {
   display: grid;
-  grid-template-columns: 20px minmax(150px, 1fr) minmax(170px, 1fr) minmax(0, 2fr);
-  gap: 4px 12px;
+  grid-template-columns: 20px minmax(190px, 270px) minmax(0, 1fr) 250px;
+  gap: 2px 14px;
   align-items: start;
-  padding: 7px 12px;
-  border-top: 1px solid var(--line);
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border-radius: var(--radius);
 }
 .er-item input,
 .er-group > summary input {
   margin: 3px 0 0;
 }
+.er-item > :nth-child(2) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding-right: 18px;
+  color: var(--fg-1);
+}
+.er-item > :nth-child(2) .er-ask {
+  flex-basis: 100%;
+}
+.er-item:hover {
+  background: var(--surface-2);
+}
+.er-group[open] {
+  padding-bottom: 10px;
+}
+.er-group > summary b {
+  color: var(--fg-1);
+  font-size: 14px;
+}
+.er-common {
+  margin-left: auto;
+  color: var(--fg-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* the scripts are written from the ticks above, however long the list */
+.er-act {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 -18px;
+  padding: 14px 18px;
+  background: linear-gradient(transparent, var(--surface) 12px);
+}
 .er-when {
+  order: 1;
+  font-size: 12px;
+  text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--fg-2);
 }
@@ -43,6 +82,9 @@
   gap: 8px;
 }
 .er-run code {
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -62,5 +104,12 @@
   }
   .er-item > :nth-child(n + 3) {
     grid-column: 2;
+    text-align: left;
+  }
+  .er-when:empty {
+    display: none;
+  }
+  .er-common {
+    flex-basis: 100%;
   }
 }
