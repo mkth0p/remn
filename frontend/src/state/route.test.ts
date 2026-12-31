@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defaultSettings, RemnDB, setDb, type Case } from '../db/schema'
 import { useStore } from './store'
-import { canGoBack, caseRef, findCase, formatRoute, openRoute, parseRoute, setRouteItem, startHistorySync, useRouteItem } from './route'
+import { canGoBack, caseRef, findCase, focusRouteItem, formatRoute, openRoute, parseRoute, setRouteItem, startHistorySync, useRouteItem } from './route'
 
 // invented cases: two of this browser, and one of another browser that has the same number as the first
 const lab: Case = { id: 1, name: 'Lab', createdAt: 1_700_000_000_000, updatedAt: 1, settings: defaultSettings(), storage: 'browser' }
@@ -96,6 +96,14 @@ describe('opening an address', () => {
     expect(st.currentCase?.id).toBe(2)
     expect(st.view).toBe('findings')
     expect(st.focusFinding).toBe(id)
+  })
+
+  it('hands the panel the address names to the Investigation area, and no other word', async () => {
+    expect(await focusRouteItem(lab, { kind: 'panel', id: 'control-replay' })).toBe(true)
+    expect(useStore.getState().focusPanel).toBe('control-replay')
+    useStore.setState({ focusPanel: null })
+    expect(await focusRouteItem(lab, { kind: 'panel', id: 'nothing' })).toBe(false)
+    expect(useStore.getState().focusPanel).toBeNull()
   })
 
   it('does not hand on a finding of another case, as no click inside the case could open it', async () => {

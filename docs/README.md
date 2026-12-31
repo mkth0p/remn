@@ -18,6 +18,7 @@ Using REMN:
 - [Investigation packages](packages.md): mixed archives, triage collections, adapters, coverage and limits
 - [Detection](detection.md): bundled and community rules, Hayabusa, the measured rules, the detection level, mail risk scoring, sender baseline, the two engines
 - [Stories](stories.md): one story per person or host incident, with who is who, sessions, hops and process trees, phases, campaigns, where a story stops
+- [Investigation area](investigation.md): one story and the parts that work on it, how the next steps are ordered, how a part is added
 - [Microsoft 365 sessions](sessions.md): records put back into the sign-in session each one states, how a stolen session is told from its owner's, what each link rests on, the offline network table
 - [Attack chains](chains.md): how a phishing chain is built and scored, and how it relates to findings and stories
 - [Web servers](webservers.md): access logs tied to what the web server's process did on the host, planted scripts, and what the logs cannot show

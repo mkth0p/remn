@@ -1,0 +1,276 @@
+/* The Investigation area: list of panels, panel, and the record it cites. Its width is the window's
+   less the sidebar, which collapses, so what fits is asked of the area itself and not of the window. */
+.inv-header {
+  flex-wrap: wrap;
+}
+.inv-subject {
+  display: flex;
+  flex: 0 1 460px;
+  min-width: 0;
+}
+.inv-subject select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.inv-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sev-medium-bg);
+}
+.inv-banner.bad {
+  background: var(--sev-high-bg);
+  color: var(--danger);
+}
+.inv-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container: inv / inline-size;
+}
+.inv {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  height: 100%;
+}
+.inv.with-record {
+  grid-template-columns: 224px minmax(0, 1fr) minmax(380px, 38%);
+}
+.inv-list {
+  overflow: auto;
+  padding: 8px;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+.inv-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg-2);
+  text-align: left;
+  cursor: pointer;
+}
+.inv-item:hover {
+  background: var(--surface-3);
+}
+.inv-item.active {
+  background: var(--surface-3);
+  box-shadow: inset 2px 0 0 var(--fg-1);
+}
+.inv-item .t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-1);
+  font-weight: 500;
+}
+.inv-item .l {
+  color: var(--fg-2);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+/* the shape says it too, for whoever does not tell the colours apart: a ring has no result yet */
+.inv-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--fg-3);
+  border-radius: 50%;
+}
+.inv-dot.blocked {
+  border-style: dotted;
+}
+.inv-dot.busy {
+  border-color: var(--sev-low);
+}
+.inv-dot.review {
+  border-color: var(--warn);
+  background: var(--warn);
+}
+.inv-dot.stale {
+  border-color: var(--warn);
+}
+.inv-dot.done {
+  border-color: var(--fg-2);
+  background: var(--fg-2);
+}
+.inv-main {
+  min-width: 0;
+  overflow: auto;
+}
+/* what a panel's own style asks its width of: @container inv-panel (max-width: ...) */
+.inv-panel {
+  container: inv-panel / inline-size;
+  max-width: 1180px;
+  padding: 14px 16px 32px;
+}
+.inv-panel-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 12px;
+}
+.inv-panel-h h2,
+.inv-overview h2 {
+  margin: 0;
+}
+.inv-panel-h h2 {
+  color: var(--fg-1);
+  font-size: 15px;
+  font-weight: 600;
+}
+.inv-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.inv-overview .phase-rail {
+  border-top: 1px solid var(--line);
+}
+.inv-next,
+.inv-limits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inv-next li + li,
+.inv-limits li + li {
+  border-top: 1px solid var(--line);
+}
+.inv-next button {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 14px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.inv-next button:hover {
+  background: var(--surface-2);
+}
+.inv-next .badge {
+  justify-self: start;
+}
+.inv-next-text {
+  display: flex;
+  flex-direction: column;
+}
+.inv-next-text b {
+  color: var(--fg-1);
+  font-weight: 600;
+}
+.inv-next-at {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fg-2);
+  font-size: 12px;
+}
+.inv-limits li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+}
+.inv-limits .btn {
+  flex: none;
+}
+.inv-pad {
+  padding: 8px 14px;
+}
+.inv-scroll {
+  overflow-x: auto;
+}
+.inv-step {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-1);
+  cursor: pointer;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.inv-step:hover {
+  text-decoration: underline;
+}
+/* the record's drawer is a column of the area here, not a sheet over it */
+.inv-record {
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+.inv-record .drawer {
+  position: static;
+  width: 100%;
+  height: 100%;
+  border-left: 0;
+  box-shadow: none;
+}
+@container inv (max-width: 1080px) {
+  .inv.with-record {
+    grid-template-columns: 224px minmax(0, 1fr);
+  }
+  .inv-record {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 20;
+    width: min(620px, 100%);
+    box-shadow: var(--shadow-lg);
+  }
+}
+@container inv (max-width: 720px) {
+  .inv,
+  .inv.with-record {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .inv-list {
+    display: flex;
+    gap: 4px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .inv-group {
+    display: flex;
+    gap: 4px;
+  }
+  .inv-item {
+    width: auto;
+    white-space: nowrap;
+  }
+  .inv-list .nav-section,
+  .inv-item .l {
+    display: none;
+  }
+}
+@container inv-panel (max-width: 760px) {
+  .inv-overview .phase-rail {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    row-gap: 8px;
+  }
+}
+@container inv-panel (max-width: 520px) {
+  .inv-next button {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .inv-next-at {
+    grid-column: 2;
+  }
+}
