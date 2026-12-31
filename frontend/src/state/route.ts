@@ -5,7 +5,7 @@
  *
  *   /                                  the start decides (the home page until a case holds evidence)
  *   /home                              the home page
- *   /case/<case>/<page>[?<item>=<id>]  a page of a case: ?finding=, ?story=, ?event= or ?mail=
+ *   /case/<case>/<page>[?<item>=<id>]  a page of a case: ?finding=, ?story=, ?event=, ?mail= or ?panel=
  *
  * A case is named by its number in this browser and the time it was created, so a link from
  * another browser, where the same number is another case, is refused instead of opening that one.
@@ -14,6 +14,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { defaultSettings, getDb, type Case } from '../db/schema'
+import { PANEL_IDS } from '../investigation/contract'
 import { log, toast, useStore, type View } from './store'
 
 /** The pages of a case, as the sidebar lists them. */
@@ -21,6 +22,7 @@ export const CASE_VIEWS: readonly View[] = [
   'dashboard',
   'evidence',
   'coverage',
+  'investigation',
   'events',
   'mails',
   'timeline',
@@ -42,7 +44,7 @@ export const CASE_VIEWS: readonly View[] = [
   'settings',
 ]
 
-export type ItemKind = 'finding' | 'story' | 'event' | 'mail'
+export type ItemKind = 'finding' | 'story' | 'event' | 'mail' | 'panel'
 export interface RouteItem {
   kind: ItemKind
   id: string
@@ -56,7 +58,7 @@ export interface Route {
 }
 
 /** The item each page keeps in the address. */
-export const ITEM_OF_VIEW: Partial<Record<View, ItemKind>> = { findings: 'finding', stories: 'story', events: 'event', mails: 'mail' }
+export const ITEM_OF_VIEW: Partial<Record<View, ItemKind>> = { findings: 'finding', stories: 'story', events: 'event', mails: 'mail', investigation: 'panel' }
 
 export const NOT_HELD =
   'The link names a case this browser does not hold, so it was not opened. Cases live in the browser that created them: open the link there, or add a server case shared with you from "+ case".'
@@ -107,6 +109,11 @@ export async function focusRouteItem(kase: Case, item: RouteItem): Promise<boole
   if (item.kind === 'story') {
     st.setFocusChain(item.id)
     return true
+  }
+  if (item.kind === 'panel') {
+    const panel = PANEL_IDS.find((p) => p === item.id)
+    if (panel) st.setFocusPanel(panel)
+    return !!panel
   }
   if (!Number.isSafeInteger(n)) return false
   const db = getDb()
