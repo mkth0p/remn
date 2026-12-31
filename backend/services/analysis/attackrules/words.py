@@ -22,7 +22,7 @@ from django.conf import settings as django_settings
 
 from services.rules import packs
 
-_TOKEN = re.compile(r"[a-z0-9_$][\w$]*(?:[.\-][\w$]+)*", re.I)
+_WORD_RUN = re.compile(r"[a-z0-9_$][\w$]*(?:[.\-][\w$]+)*", re.I)
 _LETTERS = re.compile(r"[a-z]", re.I)
 # account, host and organisation words every network has: they name no one
 GENERIC = frozenset(
@@ -39,13 +39,13 @@ GENERIC = frozenset(
 _IP = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 _MAIL = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]+")
 _SID = re.compile(r"\bS-1-5-21-\d+", re.I)
-_URL = re.compile(r"\b(?:https?|ftp)://[^\s\"'<>)]+", re.I)
+_LINK = re.compile(r"\b(?:https?|ftp)://[^\s\"'<>)]+", re.I)
 
 
 def tokens(text: Any) -> set[str]:
     """The words of a value, in lower case; `net.exe` and `invoke-webrequest` are one word each, and give their parts too."""
     out: set[str] = set()
-    for m in _TOKEN.finditer(str(text or "")):
+    for m in _WORD_RUN.finditer(str(text or "")):
         w = m.group(0).lower().strip(".-")
         if len(w) >= 2 and _LETTERS.search(w):
             out.add(w)
@@ -142,7 +142,7 @@ def private_in(rule: dict[str, Any], names: Names) -> list[str]:
                 continue
             if not ip.is_loopback and not ip.is_unspecified:
                 out.append(m.group(0))
-        out += [m.group(0) for rx in (_MAIL, _SID, _URL) for m in rx.finditer(text)]
+        out += [m.group(0) for rx in (_MAIL, _SID, _LINK) for m in rx.finditer(text)]
     return sorted(set(out))
 
 
