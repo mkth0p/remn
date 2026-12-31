@@ -204,6 +204,7 @@ def test_a_failed_package_parse_streams_a_reference(tmp_path, monkeypatch):
     [
         ("/api/chains/build", "services.analysis.chains.build_chains", "the chain build"),
         ("/api/stories/build", "services.analysis.stories.build_stories", "the story build"),
+        ("/api/investigation/investigate", "services.analysis.investigator.investigate", "the investigation"),
         ("/api/enrich/mails", "services.analysis.baseline.enrich", "the enrichment"),
     ],
 )

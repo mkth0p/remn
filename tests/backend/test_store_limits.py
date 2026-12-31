@@ -131,6 +131,7 @@ def _endless_mails(st: CaseStore) -> None:
 
 BUILDS = [
     ("stories/build", {"findings": [{"ruleId": "invented", "source": "events", "refs": [5]}], "settings": {}}),
+    ("investigation/investigate", {"findings": [{"ruleId": "invented", "source": "events", "refs": [5]}]}),
     ("relationships/build", {}),
     ("enrich/mails", {"settings": {}}),
 ]

@@ -2914,17 +2914,15 @@ def _hosts_with(cur: Any, mark: tuple[str, str]) -> int:
     return int(cur.fetchone()[0] or 0)
 
 
-def stories_for_store(store: Any, settings: dict[str, Any] | None, findings: list[dict[str, Any]] | None = None, **opts: Any) -> dict[str, Any]:
-    """Select the flagged records of a server case and what surrounds them by SQL, then build its stories."""
+def select_for_store(
+    store: Any, settings: dict[str, Any], findings: list[dict[str, Any]], seed_min_risk: int = 45
+) -> tuple[dict[int, dict[str, Any]], dict[int, dict[str, Any]], dict[str, int]]:
+    """The flagged records of a server case and what surrounds them, by SQL: events and mails by id, and what a cap cut."""
     import json as _json
 
     from services.store import queries as Q
     from services.store.casestore import rows_to_dicts
 
-    from .identity import records_for_store
-
-    settings = settings or {}
-    findings = [f for f in (findings or []) if f.get("status") != "false_positive" and f.get("ruleId") != "chain"]
     ev_ids, ml_ids = flagged_refs(findings)
     cur = store.cursor()
     truncated: dict[str, int] = {}
@@ -2966,7 +2964,7 @@ def stories_for_store(store: Any, settings: dict[str, Any] | None, findings: lis
     seeds = Q.search(
         store,
         "mails",
-        {"conditions": [{"field": "risk", "op": "gte", "value": int(opts.get("seed_min_risk", 45))}]},
+        {"conditions": [{"field": "risk", "op": "gte", "value": seed_min_risk}]},
         limit=300,
         sort={"field": "risk", "dir": "desc"},
         full=True,
@@ -3031,6 +3029,17 @@ def stories_for_store(store: Any, settings: dict[str, Any] | None, findings: lis
             for i in wanted:
                 if i in found:
                     mails[i] = found[i]
+    return events, mails, truncated
+
+
+def stories_for_store(store: Any, settings: dict[str, Any] | None, findings: list[dict[str, Any]] | None = None, **opts: Any) -> dict[str, Any]:
+    """Select the flagged records of a server case and what surrounds them by SQL, then build its stories."""
+    from .identity import records_for_store
+
+    settings = settings or {}
+    findings = [f for f in (findings or []) if f.get("status") != "false_positive" and f.get("ruleId") != "chain"]
+    events, mails, truncated = select_for_store(store, settings, findings, int(opts.get("seed_min_risk", 45)))
+    cur = store.cursor()
     # who is who is read on the whole case: a bare name is judged against every account of that name,
     # and a SID in a script block's header joins its account whatever logon stated the two together
     records, pairs, istats = records_for_store(store)

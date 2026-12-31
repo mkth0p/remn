@@ -108,6 +108,7 @@ once. Both are off on a private server and on in browser-only mode; see
 | POST | `/api/chains/build` | signed-in | open |
 | POST | `/api/stories/build` | read | open |
 | POST | `/api/webserver/build` | read | open |
+| POST | `/api/investigation/investigate` | read | open |
 | POST | `/api/sessions/build` | read | open |
 | POST | `/api/controls/replay` | signed-in | open |
 | POST | `/api/infrastructure/assess` | read | open |
@@ -273,6 +274,14 @@ bounds. Response: `stories`, `incidents`, `campaigns`, `chains`, `identities`, `
 of its log: `{"storeKey", "findings"}` for a server case, whose rows the server selects, or
 `{"events", "stats", "findings"}` for rows and counts the page gathered. Response: `actions`,
 `files`, `pages`, `hosts`, `limits` and `stats`. See [Web servers](webservers.md).
+
+**`POST /api/investigation/investigate`.** The rival explanations of a case's records, or of one
+story's: `{"storeKey", "settings", "findings"}` for a server case, or `{"events", "mails",
+"sessionEvents", "coverage", "findings", "settings"}` for what the page posts; with either, `scope` (the
+ids of the story's events) and `answers` (what the analyst answered, by question id, and the checks set
+aside, by check id: `{"value": "yes"|"no"|"aside", "note"}`). Response: `matters` (each with its `rivals`,
+their `checks` and the `survivor`, null when it is not settled), `questions` and `stats`. Nothing is
+kept. See [Rival explanations](investigator.md).
 
 **`POST /api/sessions/build`.** The Microsoft 365 sessions of a case, those someone other than the
 account's owner used first: `{"storeKey", "settings"}` for a server case, or `{"events",

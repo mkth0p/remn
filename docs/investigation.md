@@ -29,7 +29,7 @@ filled mark for done, and amber for what waits for a decision or is out of date.
 
 | part | id |
 | --- | --- |
-| Explanations | `investigator` |
+| [Explanations](investigator.md) | `investigator` |
 | [Missing evidence](evidence-requests.md) | `evidence-requests` |
 | [Earlier cases](attacker-memory.md) | `attacker-memory` |
 | [Controls](controls.md) | `control-replay` |
