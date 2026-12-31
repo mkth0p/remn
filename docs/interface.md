@@ -615,6 +615,13 @@ count and a time span, at most 60 rows per chain, and table headers repeat on ev
 Every string from the case is escaped, markdown fields go through the app's renderer, and
 only PNG data URLs the app drew itself are embedded.
 
+### For someone who will check it
+
+Investigation, then Signed report, makes one signed file of the report, its claims and the records
+behind them. Its reader checks each claim against their own copy of the evidence, offline and
+without REMN ([Signed report](verifiable-report.md)). The panel holds the signing key, shows what the
+file will carry before it is saved, and says when the case has changed since the last one.
+
 ### For a client
 
 The "client report" panel of the Report page holds what an outside responder adds before the

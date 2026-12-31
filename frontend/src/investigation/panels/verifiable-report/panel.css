@@ -1,0 +1,30 @@
+.vr {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 900px;
+}
+.vr-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 28px;
+}
+.vr-two ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.vr-mono {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.vr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+}
+@container inv-panel (max-width: 620px) {
+  .vr-two {
+    grid-template-columns: 1fr;
+  }
+}

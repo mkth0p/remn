@@ -2,8 +2,11 @@
 analysis from the evidence to the report when Node and the built command line are there (CI builds
 it in the attack samples job; `npm run build:cli` in frontend/ does the same here)."""
 
+import base64
+import gzip
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -134,6 +137,51 @@ def test_evidence_in_findings_and_report_out_then_served(tmp_path, evidence, sto
     assert "supplier.example" in text
     assert "client.example" not in text and "ann.lee" not in text
     assert "ann.lee@client.example" in run("reveal", str(out), text=text).stdout
+
+
+def test_signing_is_refused_before_anything_starts_when_it_cannot_be_done(tmp_path, capsys):
+    key = tmp_path / "key.pem"
+    key.write_text("x")
+    html = str(tmp_path / "r.html")
+    for argv, why in [
+        (("--out", str(tmp_path / "r.docx"), "--sign", str(key), "--signer", "A"), "is an .html file"),
+        (("--out", html, "--sign", str(tmp_path / "none.pem"), "--signer", "A"), "does not exist"),
+        (("--out", html, "--sign", str(key), "--signer", " "), "needs --signer"),
+        (("--out", html, "--signer", "A"), "go with --sign"),
+        (("--out", html, "--quote-bodies"), "go with --sign"),
+    ]:
+        with pytest.raises(SystemExit) as e:
+            ask("report", str(tmp_path), *argv)
+        assert e.value.code == 2 and why in capsys.readouterr().err
+
+
+@built
+@pytest.mark.skipif(not shutil.which("openssl"), reason="openssl makes the key and checks the signature")
+def test_a_signed_report_is_checked_by_openssl_alone(tmp_path):
+    out, key, signed = tmp_path / "out", tmp_path / "key.pem", tmp_path / "signed.html"
+    log = ROOT / "tests" / "fixtures" / "evtx" / "lab-Defender.evtx"
+    assert run("analyze", str(log), "--out", str(out), "--quiet").returncode == 0
+    subprocess.run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", str(key)], check=True, capture_output=True)
+    done = run("report", str(out), "--out", str(signed), "--sign", str(key), "--signer", "A. Analyst")
+    assert done.returncode == 0, done.stderr
+    page = signed.read_text(encoding="utf-8")
+    assert key.read_text().splitlines()[1] not in page
+    part = {n: base64.b64decode(re.search(f'id="remn-{n}">([A-Za-z0-9+/=]+)<', page).group(1)) for n in ("payload", "signature", "key")}
+    (tmp_path / "payload").write_bytes(gzip.decompress(part["payload"]))
+    (tmp_path / "sig").write_bytes(part["signature"])
+    (tmp_path / "pub.der").write_bytes(part["key"])
+    subprocess.run(["openssl", "pkey", "-pubin", "-inform", "DER", "-in", str(tmp_path / "pub.der"), "-out", str(tmp_path / "pub.pem")], check=True)
+    checked = subprocess.run(
+        ["openssl", "dgst", "-sha256", "-verify", str(tmp_path / "pub.pem"), "-signature", str(tmp_path / "sig"), str(tmp_path / "payload")],
+        capture_output=True,
+        text=True,
+    )
+    assert checked.stdout.strip() == "Verified OK"
+    payload = json.loads((tmp_path / "payload").read_text(encoding="utf-8"))
+    assert payload["signer"]["name"] == "A. Analyst"
+    # no --min-severity given: the findings are there, not cut at a severity nobody named
+    assert [c for c in payload["claims"] if c["kind"] == "finding"]
+    assert "null severity" not in payload["report"]["html"]
 
 
 @built

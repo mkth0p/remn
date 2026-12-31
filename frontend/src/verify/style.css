@@ -1,0 +1,253 @@
+:root {
+  --ink: #1b1f24;
+  --ink-2: #4c545e;
+  --ink-3: #6b7480;
+  --line: #d5d9de;
+  --ground: #f4f5f6;
+  --sheet: #fff;
+  --ok: #1f5f8b;
+  --warn: #8a5a00;
+  --bad: #a3221c;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    15px/1.5 system-ui,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    sans-serif;
+}
+#checker {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+h1 {
+  font-size: 22px;
+  margin: 0;
+}
+h2 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+h3 {
+  font-size: 14px;
+  margin: 14px 0 4px;
+}
+p {
+  margin: 0 0 8px;
+  max-width: 78ch;
+}
+ul {
+  margin: 0;
+  padding-left: 20px;
+  max-width: 78ch;
+}
+code,
+pre,
+.mono {
+  font-family: ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace;
+  font-size: 13px;
+}
+pre {
+  background: var(--ground);
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  overflow: auto;
+  margin: 8px 0;
+}
+section {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 18px 20px;
+  margin-top: 16px;
+}
+.hint {
+  color: var(--ink-2);
+}
+.dim {
+  color: var(--ink-3);
+}
+.seal {
+  border-left: 5px solid var(--ok);
+}
+.seal.bad {
+  border-left-color: var(--bad);
+}
+.seal.bad h1 {
+  color: var(--bad);
+}
+dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 18px;
+  margin: 14px 0 0;
+}
+dt {
+  color: var(--ink-2);
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 32px;
+}
+button,
+.pick {
+  font: inherit;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid #aab1ba;
+  border-radius: 4px;
+  padding: 5px 12px;
+  cursor: pointer;
+  display: inline-block;
+}
+button[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.pick input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+}
+button:focus-visible,
+.pick:focus-within,
+input:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+}
+input[type='text'] {
+  font:
+    13px ui-monospace,
+    Consolas,
+    monospace;
+  width: 100%;
+  max-width: 640px;
+  padding: 7px 9px;
+  border: 1px solid #aab1ba;
+  border-radius: 4px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.scroll {
+  overflow-x: auto;
+}
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 12px 6px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+th {
+  font-weight: 600;
+  color: var(--ink-2);
+  border-top: 0;
+  white-space: nowrap;
+}
+td.size {
+  white-space: nowrap;
+}
+td.sha {
+  min-width: 260px;
+}
+.fields td:first-child {
+  width: 190px;
+  color: var(--ink-2);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.claim {
+  border-top: 1px solid var(--line);
+}
+.claim > summary {
+  cursor: pointer;
+  padding: 10px 0;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 260px;
+  gap: 12px;
+  list-style: none;
+}
+.claim > summary::-webkit-details-marker {
+  display: none;
+}
+.claim > div {
+  padding: 0 0 16px 46px;
+}
+.said {
+  white-space: pre-wrap;
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+  margin: 6px 0;
+  max-width: 78ch;
+}
+.mark {
+  display: block;
+  color: var(--ink-2);
+}
+.mark.ok {
+  color: var(--ok);
+}
+.mark.warn {
+  color: var(--warn);
+}
+.mark.bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+details.record {
+  margin: 6px 0;
+}
+details.record > summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+iframe {
+  width: 100%;
+  height: 85vh;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+@media (max-width: 720px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .claim > summary {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+  .claim > summary > :last-child {
+    grid-column: 2;
+  }
+  .claim > div {
+    padding-left: 0;
+  }
+  dl {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  dd {
+    margin-bottom: 8px;
+  }
+}
