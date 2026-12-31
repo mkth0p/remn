@@ -19,7 +19,7 @@ from typing import Any
 from forensic.build import VERSION
 from services.analysis import hayabusa
 from services.analysis.attachments.magic import DANGEROUS_EXT, extension_of
-from services.ingest import staging
+from services.ingest import answers, staging
 from services.ingest.blocks import Block, Decoder
 from services.ingest.pipeline import (
     REST_OF_ARCHIVE,
@@ -45,6 +45,10 @@ MAX_FILES = 20_000
 # where they are read: an uncapped list is both unbounded memory and the driver of the
 # reconciliation cost, and a summary CSV naming them is attacker-controlled.
 MAX_EXPECTATIONS = 10_000
+# a manifest that lists every file of a collection with its digest: some 200 bytes a file
+MAX_MANIFEST_BYTES = 4 * 1024**2
+# the hosts of a fleet, one collection script's package each, zipped together
+MAX_ANSWERS = 2_000
 # Registry hives and prefetch files are decoded by a worker process bounded to 512 MiB, 64 MiB of
 # output and 30 seconds. Nothing bounded HOW MANY, so a package of twenty thousand hives was twenty
 # thousand subprocesses on one request. What the first version of that cap got wrong was the size
@@ -196,6 +200,8 @@ class PackageSource:
         self.bytes_read = 0
         self.inventory_complete = True
         self.manifest_count = 0
+        # what the collection scripts this package comes from say of each item asked (answers.py)
+        self.answers: list[dict[str, Any]] = []
         self.budget = budget if budget is not None else {"bytes": 0, "files": 0, "decodes": 0, "decodeSeconds": 0.0}
         self.budget.setdefault("decodes", 0)
         self.budget.setdefault("decodeSeconds", 0.0)
@@ -265,6 +271,7 @@ class PackageSource:
             "inventoryComplete": self.inventory_complete,
             "context": self.context,
             "reconciliation": reconcile(self.files, self.expectations) + self.nested_reconciliation,
+            **({"requests": self.answers[:MAX_ANSWERS]} if self.answers else {}),
         }
 
     def _release(self, tmp_path: str) -> None:
@@ -828,21 +835,24 @@ class PackageSource:
             found_layout = found_layout or triage.is_triage_layout([member.name])
             if not reason and member.name == "collection-manifest.json":
                 self.manifest_count += 1
-                if member.size > 65536:
+                if member.size > MAX_MANIFEST_BYTES:
                     continue
                 try:
                     with member.open() as fh:
-                        value = json.loads(fh.read(65537))
+                        value = json.loads(fh.read(MAX_MANIFEST_BYTES + 1).decode("utf-8-sig"))
                     if isinstance(value, dict):
                         self.context = {k: v for k in ("host", "collectedAt", "collector") if isinstance(v := value.get(k), str) and len(v) <= 500}
                         self.expectations = (
                             [v for v in value.get("expectedFiles", []) if isinstance(v, dict)][:10000] if isinstance(value.get("expectedFiles"), list) else []
                         )
+                        answer = answers.read(value, self.context)
+                        self.answers = [answer] if answer else []
                 except (ValueError, OSError, RuntimeError):
                     pass  # The inventory pass reports the malformed member.
         if self.manifest_count != 1:
             self.context = {}
             self.expectations = []
+            self.answers = []
         self.context = {**self.inherited_context, **self.context}
         # A Defender for Endpoint package has no manifest and its exports do not name the computer:
         # systeminfo's output does. Two names in one archive are two hosts, and none is the default.
@@ -958,6 +968,7 @@ class PackageSource:
                         self.files.extend(nested.files)
                         self.findings.extend(nested.findings)
                         self.engine_summaries.extend(nested.engine_summaries)
+                        self.answers.extend(nested.answers)
                         for k, v in nested.counts.items():
                             self.counts[k] += v
                         for k, v in nested.ranges.items():
@@ -978,8 +989,8 @@ class PackageSource:
                         raise ValueError("collection-manifest.json must be at the package root")
                     if self.manifest_count != 1:
                         raise ValueError("multiple collection manifests; collection context was not applied")
-                    if size > 65536:
-                        raise ValueError("manifest exceeds 64 KiB limit")
+                    if size > MAX_MANIFEST_BYTES:
+                        raise ValueError(f"manifest exceeds {size_text(MAX_MANIFEST_BYTES)} limit")
                     with open(tmp_path, encoding="utf-8-sig") as fh:
                         if not isinstance(json.load(fh), dict):
                             raise ValueError("manifest must be an object")

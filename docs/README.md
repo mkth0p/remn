@@ -26,6 +26,7 @@ Using REMN:
 - [Hosts](fleet.md): one row per host against one vulnerability, what each status means, the report, writing a check
 - [Interface](interface.md): the pages, the review workflow, the report, the tests that cover them
 - [Evidence coverage](coverage.md): what was recorded for each host and account, the limits it sets, what to collect next, adding a source
+- [Missing evidence](evidence-requests.md): read-only scripts for what a case cannot answer, what they do and do not do, what coming back changes
 - [Investigative questions](questions.md): the case as DFIQ's investigative questions and REMN's own, what answers each, whether the case holds the evidence, the analyst's answers in the report
 - [Command line and MCP server](cli.md): evidence to findings, stories and a report without the web interface; a case served to an outside agent, read-only and with pseudonyms
 - [Mailbox exposure](exposure.md): which messages an attacker read, sent, synchronised or had forwarded, by which records, what the records cannot tell, and the personal data counted for an article 33 notification

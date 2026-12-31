@@ -25,6 +25,11 @@ takes part: every line follows from what the rows of the case are.
 - **Microsoft 365**, the same for the tenant (sign-ins, sign-ins by token, messages opened and
   sent, mailbox changes, files, directory changes) and for each account.
 
+Missing evidence, in the Investigation area, writes a script for what can be collected that way
+([Missing evidence](evidence-requests.md)). Once a script has looked for a log and found that it does
+not exist there, is turned off, or has nothing of the period, the page says so with the date and no
+longer lists it. Where the script read the audit settings, a missing record is given with them.
+
 ## What it reads as a limit
 
 | Statement | What it rests on |
@@ -49,8 +54,8 @@ its own source, which answers in part, and never as the Security or Sysmon log.
 
 - Whether a log is complete between two records. Holes in a log's numbering and exports cut at a
   service limit are read by the [checks of each file](interface.md#report) and printed beside these.
-- The audit policy itself. It is read from what the log holds: "or none happened" is said where a
-  quiet machine could explain the absence, as for scheduled tasks.
+- The audit policy itself, unless a collection script read it. It is read from what the log holds:
+  "or none happened" is said where a quiet machine could explain the absence, as for scheduled tasks.
 - The licence of a tenant. The time limits are those of the common plans: 30 days for Entra
   sign-ins with P1 or P2 (7 without), 180 for the Unified Audit Log (a year for Entra, Exchange
   and SharePoint with Audit Premium), 90 for the message trace.

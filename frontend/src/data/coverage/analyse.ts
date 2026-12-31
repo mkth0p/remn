@@ -8,6 +8,7 @@
  * says the log was cleared, a silence while the same machine wrote to its other logs.
  */
 import type { FileSequenceStats } from '../evidenceGaps'
+import { covers, latestSettings, settledBy, type Answer, type Outcome, type Span } from '../requests/answers'
 import { ASPECTS, SOURCE, SOURCES, sourceOf, type AspectDef, type Need, type Role, type Scope, type Words } from './registry'
 import type { CoverageMark, CoverageScan, CoveredEvent, Run } from './scan'
 
@@ -32,6 +33,8 @@ export interface CoverageInput {
   tenantAudit: { id: number; ts: number; operation: string; target: string | null; by: string | null; off: boolean }[]
   period: Period | null
   now: number
+  /** what the hosts and the tenant answered to the collection scripts, latest first (data/requests) */
+  answers?: Answer[]
 }
 
 /** A kind of evidence a host or the tenant holds. */
@@ -54,6 +57,10 @@ export interface Missing {
   operations?: string[]
   /** these are written all the time on a running machine: none at all means that they were not recorded */
   certain?: boolean
+  /** a collection script looked for it there, and this is why the case does not have it */
+  asked?: { outcome: Outcome; at: number | null }
+  /** whether its auditing was on when a collection script read the settings */
+  audited?: { on: boolean; at: number | null }
 }
 
 export interface AspectState {
@@ -97,9 +104,12 @@ export interface Names {
   total: number
 }
 
+/** why a log starts where it does; gone: the host was asked for older records and has none */
+export type StartWhy = 'cleared' | 'overwritten' | 'gone'
+
 export type LimitSay =
   | { kind: 'aspect'; aspect: string; level: 'none' | 'part'; where: Names | null; by: string[]; missing: Missing[] }
-  | { kind: 'late'; aspects: string[]; from: number; items: { name: string | null; start: number; why?: 'cleared' | 'overwritten' }[]; total: number }
+  | { kind: 'late'; aspects: string[]; from: number; items: { name: string | null; start: number; why?: StartWhy }[]; total: number }
   | { kind: 'early'; aspects: string[]; to: number; items: { name: string | null; end: number }[]; total: number }
   | { kind: 'cleared'; host: string; items: { log: string; ts: number; by: string | null }[]; total: number }
   | { kind: 'silent'; source: string; items: { name: string | null; from: number; to: number; more: number }[]; total: number }
@@ -112,7 +122,7 @@ export type LimitSay =
   | { kind: 'audit-lost'; host: string; ts: number; full: boolean; count: number }
   | { kind: 'tenant-audit-off'; operation: string; target: string | null; ts: number; by: string | null; until: number | null }
   | { kind: 'quiet-accounts'; aspect: string; where: Names }
-  | { kind: 'reach'; items: { name: string | null; first: number; last: number; why?: 'cleared' | 'overwritten' }[]; total: number }
+  | { kind: 'reach'; items: { name: string | null; first: number; last: number; why?: StartWhy }[]; total: number }
   | { kind: 'no-host'; rows: number }
   | { kind: 'cut' }
 
@@ -212,13 +222,13 @@ function collectHeld(
   return { held: SOURCES.filter((s) => held.has(s.id)).map((s) => held.get(s.id)!), other }
 }
 
-interface Answer {
+interface Reach {
   first: number | null
   last: number | null
   /** its auditing was turned off then */
   stopped?: boolean
 }
-type Met = { ok: Answer } | { missing: Missing }
+type Met = { ok: Reach } | { missing: Missing }
 
 /** Whether a host meets a need, and over which period; or what is missing. */
 function hostNeed(need: Need, held: Map<string, Held>, events: Map<number, CoveredEvent>, off: AuditOff[]): Met {
@@ -416,20 +426,102 @@ function hostGaps(hosts: HostCoverage[], marks: Map<string, CoverageMark[]>, per
 const longest = (gaps: [number, number][]) => gaps.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a))
 
 /** Why a host's Security, System or other log starts where it does, from its clear records and its record numbering. */
-function startReason(input: CoverageInput, host: string, source: string, first: number): 'cleared' | 'overwritten' | undefined {
+function startReason(input: CoverageInput, host: string, source: string, first: number): StartWhy | undefined {
   const channels = (SOURCE.get(source)?.channels ?? []).map((c) => c.toLowerCase())
   const near = (ts: number) => Math.abs(ts - first) <= 5 * 60_000
   if (input.scan.marks.some((m) => m.host === host && near(m.ts) && ((m.eventId === 1102 && source === 'security') || (m.eventId === 104 && channels.includes((m.cleared ?? '').toLowerCase())))))
     return 'cleared'
   const seq = input.sequences.filter((s) => s.channel && channels.includes(s.channel.toLowerCase()) && s.computer && hostKey(s.computer) === host && s.firstTs != null)
   const oldest = seq.reduce<FileSequenceStats | null>((a, s) => (!a || s.firstTs! < a.firstTs! ? s : a), null)
-  return oldest && near(oldest.firstTs!) && (oldest.first ?? 1) > 1 ? 'overwritten' : undefined
+  if (oldest && near(oldest.firstTs!) && (oldest.first ?? 1) > 1) return 'overwritten'
+  const from = input.period?.from
+  const gone =
+    from != null && from < first && (input.answers ?? []).some((a) => a.host === host && a.items.some((i) => i.source === source && i.outcome === 'empty' && covers(i.spans, [[from, first]])))
+  return gone ? 'gone' : undefined
 }
 
-const signature = (s: AspectState) => `${s.aspect}|${s.level}|${s.by.join(',')}|${s.missing.map((m) => `${m.source}:${m.why}`).join(',')}`
+const day = (at: number | null) => (at == null ? '' : new Date(at).toISOString().slice(0, 10))
+const signature = (s: AspectState) =>
+  `${s.aspect}|${s.level}|${s.by.join(',')}|${s.missing.map((m) => `${m.source}:${m.why}:${m.asked ? m.asked.outcome + day(m.asked.at) : ''}:${m.audited ? m.audited.on + day(m.audited.at) : ''}`).join(',')}`
+
+/** A kind of evidence that would answer a question the case leaves open, or auditing to turn on. */
+export interface Want {
+  kind: CollectItem['kind']
+  source: string
+  need?: Need
+  aspect: AspectDef
+}
+/** What to collect or turn on for one question of a host or the tenant. `all`: its other questions. */
+export function wantsOf(s: AspectState, held: (source: string) => boolean, all: AspectState[]): Want[] {
+  const def = ASPECTS.find((a) => a.id === s.aspect)!
+  const out: Want[] = []
+  if (s.level === 'na') return out
+  if (def.after && all.find((x) => x.aspect === def.after)?.level === 'none') return out
+  if (s.level !== 'full') {
+    for (const id of def.collect) if (!held(id)) out.push({ kind: 'collect', source: id, aspect: def })
+    for (const m of s.missing) {
+      const need = def.full.find((n) => n.source === m.source && n.enable)
+      if (need && m.why !== 'absent' && m.why !== 'outside') out.push({ kind: 'enable', source: m.source, need, aspect: def })
+      // the source is there without these records: the export left them out, or they are to be asked for
+      if (def.scope === 'tenant' && (m.why === 'not-recorded' || m.why === 'interactive-only'))
+        out.push({ kind: 'collect', source: m.source, need: def.full.find((n) => n.source === m.source), aspect: def })
+    }
+    for (const m of s.missing) if (m.why === 'outside') out.push({ kind: 'extend', source: m.source, aspect: def })
+  } else if (s.late) out.push({ kind: 'extend', source: s.by[0], aspect: def })
+  return out
+}
+/** What a request narrows a source to: these operations, or the sign-ins made with a token. */
+export const onlyOf = (w: Want): string | undefined => (w.kind !== 'collect' || !w.need ? undefined : w.need.when === 'token' ? 'nonInteractiveUser' : w.need.operations?.join(','))
+
+/** The parts of the period a source does not reach: all of it when the case does not hold it (null: no period, everything). */
+export function spansOf(kind: Want['kind'], period: { from: number; to: number } | null, held: { first: number | null; last: number | null } | undefined): Span[] {
+  if (!period) return [[null, null]]
+  if (kind !== 'extend' || held?.first == null || held.last == null) return [[period.from, period.to]]
+  const out: Span[] = []
+  if (held.first > period.from + EDGE_MS) out.push([period.from, Math.min(held.first, period.to)])
+  if (held.last < period.to - EDGE_MS) out.push([Math.max(held.last, period.from), period.to])
+  return out
+}
+
+/** Whether the settings a script read say that what a need asks is recorded now. */
+function auditedNow(need: Need, settings: ReturnType<typeof latestSettings>): { on: boolean; at: number | null } | undefined {
+  if (!settings || !need.events) return undefined
+  const said = (on: boolean | undefined) => (on == null ? undefined : { on, at: settings.at })
+  if (need.when === 'verbose') return said(settings.scriptBlocks)
+  if (need.source !== 'security') return undefined
+  const guids = Object.keys(SUBCATEGORIES).filter((g) => SUBCATEGORIES[g].events.some((id) => need.events!.includes(id)))
+  const audit = settings.audit
+  // 1: success, 3: success and failure. A policy file leaves out what is not set.
+  const on = audit && guids.length ? guids.some((g) => ((audit[g] ?? 0) & 1) === 1) : undefined
+  return said(need.when === 'commands' ? (on == null || settings.commandLine == null ? undefined : on && settings.commandLine) : on)
+}
+
+/** What the answers of a host or the tenant add to each reason: looked for and not there, audited or not. */
+function explain(states: AspectState[], answers: Answer[], host: string | null, period: Period | null, held: Map<string, Held>): void {
+  if (!answers.length) return
+  const settings = latestSettings(answers, host)
+  for (const s of states) {
+    const def = ASPECTS.find((a) => a.id === s.aspect)!
+    for (const m of s.missing) {
+      const need = def.full.find((n) => n.source === m.source)
+      const only = m.why === 'interactive-only' ? 'nonInteractiveUser' : m.why === 'not-recorded' ? m.operations?.join(',') : undefined
+      const kind = m.why === 'outside' ? 'extend' : 'collect'
+      // a log the case holds without some of its records is not one the host lacks
+      if (def.scope === 'tenant' || m.why === 'absent' || m.why === 'outside') {
+        const a = settledBy(answers, host, m.source, spansOf(kind, period, held.get(m.source)), only)
+        if (a && a.outcome !== 'collected') m.asked = { outcome: a.outcome, at: a.at }
+      }
+      if (need && def.scope === 'host' && m.why !== 'absent' && m.why !== 'outside') {
+        const now = auditedNow(need, settings)
+        if (now) m.audited = now
+      }
+    }
+  }
+}
 
 export function analyseCoverage(input: CoverageInput): CoverageMap {
   const { scan, period, now } = input
+  const answers = input.answers ?? []
   const limits: CoverageLimit[] = []
   const collect: CollectItem[] = []
   const add = (weight: CoverageLimit['weight'], say: LimitSay) => limits.push({ weight, say })
@@ -473,7 +565,8 @@ export function analyseCoverage(input: CoverageInput): CoverageMap {
       const h = byId.get(source)
       const usual = h ? RHYTHM * spacing(h) : 0
       const alone = h?.first != null && runs.length > 0 && runs[0][0] < h.first - EDGE_MS
-      const cut = h?.first != null && !!startReason(input, host, source, h.first)
+      const why = h?.first == null ? undefined : startReason(input, host, source, h.first)
+      const cut = !!why && why !== 'gone'
       // too few records to have a period: said of the log itself, once (hostGaps)
       if (h && h.count < THIN_ROWS && !cut) return { start: Infinity, end: Infinity }
       return { start: cut ? EDGE_MS : Math.max(alone ? EDGE_MS : DAY, usual), end: Math.max(END_EDGE_MS, usual) }
@@ -486,6 +579,7 @@ export function analyseCoverage(input: CoverageInput): CoverageMap {
         ? { aspect: a.id, level: 'na', by: [], first: null, last: null, missing: [] }
         : state(a, (n) => hostNeed(n, byId, events.get(n.source) ?? new Map(), off), period, slack),
     )
+    explain(aspects, answers, host, period, byId)
     return { host, name, roles: [...roles], held, other, rows: logs.reduce((n, l) => n + l.count, 0), runs, aspects }
   })
   const marksOf = new Map<string, CoverageMark[]>()
@@ -528,6 +622,7 @@ export function analyseCoverage(input: CoverageInput): CoverageMap {
     return { start: usual, end: usual }
   }
   const tenantAspects = hasTenant ? ASPECTS.filter((a) => a.scope === 'tenant').map((a) => state(a, tenantNeed, period, tenantSlack)) : []
+  explain(tenantAspects, answers, null, period, tenantHeld)
 
   // ---- what cannot be told, hosts with the same reasons together
   const judge = (states: { name: string | null; state: AspectState; all: AspectState[] }[]) => {
@@ -665,23 +760,16 @@ export function analyseCoverage(input: CoverageInput): CoverageMap {
     if (!it.aspects.includes(def.id)) it.aspects.push(def.id)
     if (WEIGHT[def.weight] < WEIGHT[it.weight]) it.weight = def.weight
   }
-  const plan = (s: AspectState, held: (id: string) => boolean, name: string | null, all: AspectState[]) => {
-    const def = ASPECTS.find((a) => a.id === s.aspect)!
-    if (s.level === 'na') return
-    if (def.after && all.find((x) => x.aspect === def.after)?.level === 'none') return
-    if (s.level !== 'full') {
-      for (const id of def.collect) if (!held(id)) want('collect', id, def, name)
-      for (const m of s.missing) {
-        const need = def.full.find((n) => n.source === m.source && n.enable)
-        if (need && m.why !== 'absent' && m.why !== 'outside') want('enable', m.source, def, name, need)
-        // the source is there without these records: the export left them out, or they are to be asked for
-        if (def.scope === 'tenant' && (m.why === 'not-recorded' || m.why === 'interactive-only')) want('collect', m.source, def, name)
-      }
-      for (const m of s.missing) if (m.why === 'outside') want('extend', m.source, def, name)
-    } else if (s.late) want('extend', s.by[0], def, name)
+  const plan = (s: AspectState, held: Map<string, Held>, host: { key: string; name: string } | null, all: AspectState[]) => {
+    for (const w of wantsOf(s, (id) => held.has(id), all)) {
+      // asked already, and there is no more of it there; or turned on since
+      if (w.kind === 'enable' ? s.missing.some((m) => m.source === w.source && m.audited?.on) : settledBy(answers, host?.key ?? null, w.source, spansOf(w.kind, period, held.get(w.source)), onlyOf(w)))
+        continue
+      want(w.kind, w.source, w.aspect, host?.name ?? null, w.kind === 'enable' ? w.need : undefined)
+    }
   }
-  for (const h of hosts) for (const s of h.aspects) plan(s, (id) => h.held.some((x) => x.source === id), h.name, h.aspects)
-  for (const s of tenantAspects) plan(s, (id) => tenantHeld.has(id), null, tenantAspects)
+  for (const h of hosts) for (const s of h.aspects) plan(s, new Map(h.held.map((x) => [x.source, x])), { key: h.host, name: h.name }, h.aspects)
+  for (const s of tenantAspects) plan(s, tenantHeld, null, tenantAspects)
   for (const { all, ...it } of items.values()) {
     const keeps = SOURCE.get(it.source)?.keepsDays
     if (it.kind !== 'enable' && keeps) {

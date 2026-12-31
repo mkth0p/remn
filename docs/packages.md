@@ -272,6 +272,9 @@ defaults where rows do not identify a host or collection time:
 }
 ```
 
+A manifest written by a [collection script](evidence-requests.md) also has a `request`: what was asked
+and the answer for each item, which the evidence keeps.
+
 Omit the default host for multi-machine packages unless every row identifies its
 own host. Duplicate or misplaced manifests are errors. Folder imports do not share
 a manifest between individually uploaded files.
@@ -380,7 +383,7 @@ which in a solid archive include the members before them; one that passes the al
 is reported as an error with its members listed as not read. Every member these limits
 leave out is listed as skipped with the reason, and the inventory is marked incomplete where the
 walk stopped. Delimited and JSON exports are read to the member ceiling, one JSON record to
-64 MiB, other text exports to 64 MiB, manifests to 64 KiB. Members stream to
+64 MiB, other text exports to 64 MiB, manifests to 4 MiB. Members stream to
 temporary files; archive paths are never used as extraction destinations. Links,
 encrypted members and traversal paths are skipped. Temporary files are cleaned up.
 An inventory cut short is marked incomplete.

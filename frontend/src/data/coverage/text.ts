@@ -4,6 +4,7 @@
  */
 import { fmtNum } from '../../util/format'
 import { reportText, type ReportLanguage } from '../reportText'
+import type { Outcome } from '../requests/answers'
 import type { AspectState, CollectItem, CoverageMap, LimitSay, Missing, Names, Period } from './analyse'
 import { ASPECT, SOURCE, type Words } from './registry'
 
@@ -99,9 +100,40 @@ function build(lang: 'en' | 'fr'): Language {
         return bare
     }
   }
+  /** what a collection script found where it looked: why the case does not have it, and will not */
+  const askedWord = (o: Outcome): string =>
+    o === 'absent'
+      ? fr
+        ? "n'existe pas sur place"
+        : 'does not exist there'
+      : o === 'off'
+        ? fr
+          ? 'désactivé sur place'
+          : 'turned off there'
+        : fr
+          ? 'ne contient rien de la période sur place'
+          : 'holds nothing of the period there'
+  const on = (at: number | null) => (at == null ? '' : fr ? ` le ${day(at)}` : ` on ${day(at)}`)
+  const audited = (m: Missing): string =>
+    !m.audited
+      ? ''
+      : fr
+        ? ` (réglages lus sur la machine${on(m.audited.at)} : enregistrement ${m.audited.on ? 'activé' : 'désactivé'})`
+        : ` (settings read on the host${on(m.audited.at)}: recording is ${m.audited.on ? 'on' : 'off'})`
   const missing = (xs: Missing[]): string => {
-    const absent = [...new Set(xs.filter((m) => m.why === 'absent').map((m) => source(m.source)))]
-    const said = xs.filter((m) => m.why !== 'absent').map(why)
+    const absent = [...new Set(xs.filter((m) => m.why === 'absent' && !m.asked).map((m) => source(m.source)))]
+    const said = xs
+      .filter((m) => m.why !== 'absent')
+      .map((m) => why(m) + audited(m) + (m.asked ? (fr ? ` (demandé${on(m.asked.at)} : ${askedWord(m.asked.outcome)})` : ` (asked${on(m.asked.at)}: ${askedWord(m.asked.outcome)})`) : ''))
+    // the ones asked for and not there, together when the answer is the same
+    const settled = new Map<string, string[]>()
+    for (const m of xs) {
+      if (m.why !== 'absent' || !m.asked) continue
+      const key = `${askedWord(m.asked.outcome)} (${fr ? 'demandé' : 'asked'}${on(m.asked.at)})`
+      const names = settled.get(key) ?? []
+      if (!names.includes(source(m.source))) settled.set(key, [...names, source(m.source)])
+    }
+    for (const [key, names] of settled) said.push(`${key}${fr ? ' :' : ':'} ${list(names)}`)
     if (absent.length) said.push(fr ? `absent${s(absent.length)} du dossier : ${list(absent)}` : `not in the case: ${list(absent)}`)
     return said.join(' ; ').replace(/ ; /g, fr ? ' ; ' : '; ')
   }
@@ -118,7 +150,11 @@ function build(lang: 'en' | 'fr'): Language {
         ? fr
           ? ', les enregistrements plus anciens ayant été écrasés'
           : ', older records having been overwritten'
-        : ''
+        : w === 'gone'
+          ? fr
+            ? ', la machine interrogée ne conservant rien de plus ancien'
+            : ', the host having been asked and holding nothing older'
+          : ''
 
   const limit = (l: LimitSay): string => {
     switch (l.kind) {
