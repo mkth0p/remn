@@ -20,6 +20,12 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
   side. Two rules look for the NemesIIS exploit (CVE-2026-142748) in them: a request to the .NET
   Framework's pages under WinSxS, or carrying the VB.NET the exploit compiles, answered 200
   (critical) or otherwise (high).
+- A new Investigation area works on one story of the case, or on the whole case. Its overview lists
+  what to do next, the most pressing first, with the story's main steps and what the evidence cannot
+  show; a cited record opens beside the part that cites it. Each part keeps its work per story, finds
+  it again when the stories are rebuilt, and the case bundle carries it
+  ([Investigation area](docs/investigation.md)).
+- A window narrower than the top bar no longer cuts the pages off on the right.
 - A new Web server page ties what a web server's process did on its host (programs started, files
   written, connections) to the requests in progress at that moment, says what each tie rests on and
   how sure it is, lists the scripts written to the site with who asked for them, and says what the
