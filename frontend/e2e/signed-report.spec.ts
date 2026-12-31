@@ -15,7 +15,7 @@ test('a report signed in the app is checked from the disk, offline, against the 
   await page.getByText('Report', { exact: true }).first().click()
   await expect(page.getByText(/^preflight/)).toBeVisible({ timeout: 30_000 })
   await page.getByText('Investigation', { exact: true }).first().click()
-  await page.getByRole('button', { name: /^Signed report/ }).click()
+  await page.locator('.inv-item', { hasText: 'Signed report' }).click()
   await page.getByPlaceholder('name, organisation').fill('E2E signer')
   await page.getByRole('button', { name: 'create a key' }).click()
   const fingerprint = await page.getByTestId('fingerprint').innerText()

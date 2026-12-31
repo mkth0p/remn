@@ -41,7 +41,7 @@ export async function createSigningKey(signer: string): Promise<SigningKey> {
 
 /** A P-256 private key in PEM (PKCS #8), as `openssl genpkey` writes it. */
 export async function readPrivateKey(pem: string): Promise<Pick<SigningKey, 'privateKey' | 'publicKey'>> {
-  if (/BEGIN ENCRYPTED PRIVATE KEY|Proc-Type:.*ENCRYPTED/.test(pem))
+  if (/BEGIN ENCRYPTED PRIVATE KEY|Proc-Type: 4,ENCRYPTED/.test(pem))
     throw new Error('the key is protected by a passphrase: remove it first (openssl pkey -in key.pem -out plain.pem), and delete that copy afterwards')
   if (/BEGIN EC PRIVATE KEY/.test(pem)) throw new Error('the key is in the older EC form: convert it first (openssl pkcs8 -topk8 -nocrypt -in key.pem -out key8.pem)')
   const body = /-----BEGIN PRIVATE KEY-----([A-Za-z0-9+/=\s]+)-----END PRIVATE KEY-----/.exec(pem)?.[1]

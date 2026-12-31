@@ -201,11 +201,12 @@ export class NotAReport extends Error {}
 
 /** The signed parts of a file, read as text: nothing in it runs. */
 export async function readFile(html: string): Promise<Envelope> {
+  const parts = [...html.matchAll(/<script type="application\/octet-stream" id="remn-([a-z]+)">([A-Za-z0-9+/=]+)<\/script>/g)]
   const part = (name: string) => {
-    const found = [...html.matchAll(new RegExp(`<script type="${DATA_TYPE}" id="remn-${name}">([A-Za-z0-9+/=]+)</script>`, 'g'))]
+    const found = parts.filter((m) => m[1] === name)
     // two payloads in one file: a reader could be shown one while the other is the one signed
     if (found.length !== 1) throw new NotAReport(found.length ? `the file holds ${found.length} parts named ${name}` : 'not a signed report')
-    return fromBase64(found[0][1])
+    return fromBase64(found[0][2])
   }
   const [packed, signature, publicKey] = PARTS.map(part)
   return { payload: await gunzip(packed), signature, publicKey }

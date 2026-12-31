@@ -204,7 +204,7 @@ export function segments(text: string): string[] {
 }
 
 /** Fields of an event that only repeat others in words, or number it. */
-const WORDING = new Set(['data', 'ts', 'tsIso', 'recordKey', 'level', 'levelName', 'provider', 'channel', 'category', 'description', 'summary', 'message', 'artifactType'])
+const WORDING = new Set(['data', 'ts', 'tsIso', 'recordKey', 'recordId', 'level', 'levelName', 'provider', 'channel', 'category', 'description', 'summary', 'message', 'artifactType'])
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
 /** The times a record states, read as UTC when it names no zone. */
@@ -239,7 +239,9 @@ export function readText(text: string, wanted: Wanted[]): Map<number, RecordChec
     // no identity of its own: the records that hold its longest value, which is the rarest
     if (!id) for (const [, v] of [...values].sort((a, b) => b[1].length - a[1].length).slice(0, 12)) if ((candidates = all.filter((s) => s.includes(v.toLowerCase()))).length) break
     const ts = typeof rec.fields.ts === 'number' ? rec.fields.ts : null
-    const uncompared = Object.keys(rec.fields).filter((k) => !MAIN.includes(k) && !WORDING.has(k) && !values.some(([, v]) => v.toLowerCase() === String(rec.fields[k]).toLowerCase()))
+    const uncompared = Object.keys(rec.fields).filter(
+      (k) => rec.fields[k] != null && !MAIN.includes(k) && !WORDING.has(k) && !values.some(([, v]) => v.toLowerCase() === String(rec.fields[k]).toLowerCase()),
+    )
     let best: { check: RecordCheck; score: number } | null = null
     for (const s of candidates.slice(0, 5000)) {
       const absent = values.filter(([, v]) => !s.includes(v.toLowerCase())).map(([k]) => k)
@@ -304,7 +306,7 @@ export function compareMessage(quoted: Row, h: Map<string, string>): RecordCheck
   if (quoted.fromAddr && !flat(h.get('from')).includes(flat(quoted.fromAddr))) differ('fromAddr', 'from')
   if (quoted.fromName && !flat(h.get('from')).includes(flat(quoted.fromName))) differ('fromName', 'from')
   if (quoted.messageId && flat(quoted.messageId).replace(/[<>]/g, '') !== flat(h.get('message-id')).replace(/[<>]/g, '')) differ('messageId', 'message-id')
-  const date = Date.parse((h.get('date') ?? '').replace(/\([^)]*\)/g, ''))
+  const date = Date.parse((h.get('date') ?? '').replace(/\([^()]*\)/g, ''))
   if (typeof quoted.date === 'number' && Number.isFinite(date) && Math.abs(date - quoted.date) > 1000) differ('date', 'date')
   for (const k of ['to', 'cc'] as const) if (Array.isArray(quoted[k]) && (quoted[k] as { addr?: string }[]).some((a) => a.addr && !flat(h.get(k)).includes(a.addr.toLowerCase()))) differ(k, k)
   const uncompared = Object.keys(quoted).filter((k) => !['subject', 'fromAddr', 'fromName', 'messageId', 'date', 'dateIso', 'to', 'cc', 'folder'].includes(k))

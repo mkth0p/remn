@@ -74,7 +74,9 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("case", help="output folder of analyze, or a case bundle")
     r.add_argument("--out", required=True, metavar="FILE", help="a new .html or .docx file")
     report_options(r)
-    r.add_argument("--sign", dest="sign_key", metavar="KEY", help="write a signed file anyone can check, with this P-256 private key (PEM); see docs/verifiable-report.md")
+    r.add_argument(
+        "--sign", dest="sign_key", metavar="KEY", help="write a signed file anyone can check, with this P-256 private key (PEM); see docs/verifiable-report.md"
+    )
     r.add_argument("--signer", metavar="NAME", help="with --sign: who signs, as the reader will see it")
     r.add_argument("--quote-bodies", action="store_true", help="with --sign: quote the bodies of the messages that a rule read")
 
