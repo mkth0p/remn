@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import { uuid4 } from '../util/uuid'
 import { anchorStoredFindings } from '../data/findingAnchors'
+import { PANEL_IDS } from '../investigation/contract'
 
 export type Severity = 'info' | 'low' | 'medium' | 'high' | 'critical'
 export type EvidenceKind = 'evtx' | 'mail' | 'package' | 'disk'
@@ -692,6 +693,9 @@ export const CASE_KV_KEYS = (caseId: number) =>
     'exposure-result',
     // the host check last opened and the traces the analyst set aside (data/fleet/decisions.ts)
     'fleet',
+    // the Investigation area: the story it is on, and what each of its panels keeps (investigation/panelState.ts)
+    'investigation',
+    ...PANEL_IDS.map((p) => `investigation-${p}`),
   ].map((p) => `${p}-${caseId}`)
 
 /** kv keys of one case that carry an extra suffix after the case id (one record per hypothesis). */

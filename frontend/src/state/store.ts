@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { Case, CaseSettings } from '../db/schema'
 import type { Health, Meta } from '../api/client'
 import type { Filter } from '../rules/filter'
+import type { PanelId } from '../investigation/contract'
 
 export interface EntityRef {
   kind: 'user' | 'host' | 'ip' | 'address' | 'domain'
@@ -14,6 +15,7 @@ export type View =
   | 'dashboard'
   | 'evidence'
   | 'coverage'
+  | 'investigation'
   | 'events'
   | 'mails'
   | 'findings'
@@ -104,6 +106,9 @@ interface State {
   /** the investigative question the analyst is working on (Questions page): rows opened from its search are cited for it */
   activeQuestion: string | null
   setActiveQuestion: (id: string | null) => void
+  /** the panel the Investigation area opens when it mounts (null: its overview); the story to open goes in focusChain */
+  focusPanel: PanelId | null
+  setFocusPanel: (id: PanelId | null) => void
   aiPrompt: string | null
   setAiPrompt: (p: string | null) => void
   counts: { events: number; mails: number; findings: number; iocs: number; evidence: number }
@@ -192,6 +197,8 @@ export const useStore = create<State>((set) => ({
   setFocusFinding: (focusFinding) => set({ focusFinding }),
   activeQuestion: null,
   setActiveQuestion: (activeQuestion) => set({ activeQuestion }),
+  focusPanel: null,
+  setFocusPanel: (focusPanel) => set({ focusPanel }),
   aiPrompt: null,
   setAiPrompt: (aiPrompt) => set({ aiPrompt }),
   counts: { events: 0, mails: 0, findings: 0, iocs: 0, evidence: 0 },

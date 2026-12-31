@@ -1,6 +1,7 @@
 # Interface
 
 The pages follow the order of an investigation. Evidence goes in on the Evidence page;
+Investigation takes one story of the case from what happened to what to hand over;
 Events and Mails are the two tables with their search bar, and the Timeline draws both;
 Findings, Stories, Graph, Rules and Indicators are what the detection produced; Sessions, Mailbox
 exposure, Web server and Hosts each examine one kind of evidence, and say so when the case holds
@@ -131,6 +132,14 @@ what to collect or turn on next, and what they rest on, for each host, the Micro
 and its accounts, over the period the analyst sets or the findings span. The report prints the
 limits first under "Where it stops" and has a section of its own with the table and the list. The
 page has its own [documentation](coverage.md).
+
+## Investigation
+
+Investigation works on one story at a time, chosen at the top, or on the whole case. **investigate**
+on a story of the Stories page opens it here. Its overview lists what to do next, the most pressing
+first, from the state of the case and from what each part reports; then the story's main steps; then
+what the evidence cannot show. The parts are listed on the left with where each stands, and a record
+one of them cites opens beside it. The area has its own [documentation](investigation.md).
 
 ## Events and Mails
 
