@@ -360,7 +360,7 @@ def started(ev: Evidence, matter: Matter) -> Matter:
         text = f"The first sign on {name} was started from {how}, by the user logged on there."
         for r in (web, desk, before):
             r.check(CONTRADICTS, text, crefs)
-        found = _mail_with(ev, images, chain, t)
+        found = _mail_with(ev, row, images, chain, t)
         if mailed:
             mail.check(FOR, f"The first sign on {name} was opened from Outlook.", crefs)
             text = f"The file came by mail: it was opened from Outlook on {name}."
@@ -431,9 +431,11 @@ def _way_in(ev: Evidence, ref: int, chain: list[dict[str, Any]]) -> tuple[dict[s
     return None, None
 
 
-def _mail_with(ev: Evidence, images: list[str], chain: list[dict[str, Any]], t: int) -> str | None:
+def _mail_with(ev: Evidence, row: dict[str, Any], images: list[str], chain: list[dict[str, Any]], t: int) -> str | None:
     """The mail of the week before whose attachment has the name of a file that led to the sign."""
-    text = " ".join([*images, *(str(p.get("commandLine") or "") for p in chain)]).lower()
+    # a first sign that is a file being written names it itself: no program has run it yet
+    written = str(row.get("targetFilename") or data_of(row).get("TargetFilename") or "")
+    text = " ".join([written, *images, *(str(p.get("commandLine") or "") for p in chain)]).lower()
     for m in ev.mails:
         if not 0 <= t - num(m.get("date")) <= 7 * DAY:
             continue
