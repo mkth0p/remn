@@ -1,7 +1,7 @@
 .er {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .er-group {
   border-top: 1px solid var(--line);
@@ -10,67 +10,46 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  padding: 13px 0;
-  cursor: pointer;
+  gap: 0 12px;
+  padding: 5px 0;
 }
 .er-item {
   display: grid;
-  grid-template-columns: 20px minmax(190px, 270px) minmax(0, 1fr) 250px;
-  gap: 2px 14px;
+  grid-template-columns: 14px minmax(150px, 1fr) minmax(0, 1.9fr);
+  gap: 0 12px;
   align-items: start;
-  margin: 0 -10px;
-  padding: 7px 10px;
-  border-radius: var(--radius);
+  padding: 5px 0 5px 26px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
 }
-.er-item input,
-.er-group > summary input {
-  margin: 3px 0 0;
+.er-item input {
+  margin-top: 2px;
+}
+.er-item:hover {
+  background: var(--surface-3);
 }
 .er-item > :nth-child(2) {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 12px;
-  padding-right: 18px;
-  color: var(--fg-1);
 }
 .er-item > :nth-child(2) .er-ask {
   flex-basis: 100%;
 }
-.er-item:hover {
-  background: var(--surface-2);
-}
-.er-group[open] {
-  padding-bottom: 10px;
-}
-.er-group > summary b {
-  color: var(--fg-1);
-  font-size: 14px;
+.er-item > :nth-child(n + 3) {
+  grid-column: 3;
 }
 .er-common {
   margin-left: auto;
   color: var(--fg-2);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-/* the scripts are written from the ticks above, however long the list */
-.er-act {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 -18px;
-  padding: 14px 18px;
-  background: linear-gradient(transparent, var(--surface) 12px);
 }
 .er-when {
   order: 1;
-  font-size: 12px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
   color: var(--fg-2);
+}
+.er-when:empty {
+  display: none;
 }
 .er-ask {
   display: block;
@@ -82,34 +61,32 @@
   gap: 8px;
 }
 .er-run code {
-  padding: 9px 12px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
   flex: 1;
   min-width: 0;
+  padding: 7px 10px;
+  background: #23282f;
+  color: var(--fg);
   overflow-wrap: anywhere;
   user-select: all;
 }
 .er-said {
   display: grid;
-  grid-template-columns: minmax(90px, auto) minmax(110px, auto) minmax(0, 1fr);
-  gap: 3px 14px;
+  grid-template-columns: minmax(80px, auto) minmax(110px, auto) minmax(0, 1fr);
+  gap: 2px 14px;
 }
 .er-said > * {
   overflow-wrap: anywhere;
 }
-@container inv-panel (max-width: 720px) {
+@container inv-panel (max-width: 560px) {
   .er-item {
-    grid-template-columns: 20px minmax(0, 1fr);
+    grid-template-columns: 14px minmax(0, 1fr);
+    padding-left: 0;
   }
   .er-item > :nth-child(n + 3) {
     grid-column: 2;
-    text-align: left;
-  }
-  .er-when:empty {
-    display: none;
   }
   .er-common {
     flex-basis: 100%;
+    margin-left: 26px;
   }
 }

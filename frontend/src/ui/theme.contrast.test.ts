@@ -17,7 +17,7 @@ function tokens(selector: string, css = CSS): Record<string, string> {
 }
 const LIGHT = tokens(':root')
 const DARK = { ...LIGHT, ...tokens("[data-theme='dark']") }
-// the Investigation area has an accent of its own, and its path is dark in both themes
+// the Investigation area is dark in both themes, its guide is light, and a row chosen in it is lighter than its surfaces
 const AREA = readFileSync(new URL('../investigation/investigation.css', import.meta.url), 'utf-8')
 
 type Rgb = [number, number, number]
@@ -75,10 +75,13 @@ describe('the theme colours', () => {
     expect(failing(DARK)).toEqual([])
   })
 
-  it('read at 4.5:1 or more in the Investigation area too, in both themes and on its path', () => {
-    const dark = { ...DARK, ...tokens('.inv-stage', AREA) }
-    expect(failing({ ...LIGHT, ...tokens('.inv-area', AREA) })).toEqual([])
-    expect(failing(dark)).toEqual([])
-    for (const t of ['fg', 'fg-1', 'fg-2', 'fg-3', 'accent', 'sev-medium', 'sev-high']) expect(contrast(parse(dark[t]).rgb, parse(dark['inv-path']).rgb)).toBeGreaterThanOrEqual(AA)
+  it('read at 4.5:1 or more in the Investigation area too, in its guide and on a chosen row', () => {
+    const area = { ...DARK, ...tokens('.inv-area', AREA) }
+    expect(failing(area)).toEqual([])
+    const row = tokens('.inv-area .ivg-list button.active', AREA)
+    const on = { ...area, ...row, surface: row.bg, 'surface-2': row.bg, 'surface-3': row.bg }
+    expect(failing(on).filter((x) => / on --bg/.test(x) && /--(fg|accent|warn|danger)/.test(x))).toEqual([])
+    const guide = { ...area, ...tokens('.inv-bar .btn', AREA) }
+    expect(failing(guide).filter((x) => /^--(fg|accent|warn|danger)/.test(x))).toEqual([])
   })
 })

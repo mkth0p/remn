@@ -2,12 +2,12 @@ import type { Staleness } from '../data/findingsState'
 import type { StoryView } from '../data/storyDecisions'
 import type { View } from '../state/store'
 import { fmtNum } from '../util/format'
-import { PANEL_IDS, type NextStep, type PanelId, type PanelStatus } from './contract'
+import { PANEL_IDS, type NextStep, type PanelId, type PanelStatus, type StepId } from './contract'
 
-/** One line of the overview's list: what to do, and where it is done. */
+/** One thing to do: what to do, and where it is done. */
 export interface Step extends NextStep {
   /** what doing it opens or starts */
-  at: { panel: PanelId } | { view: View } | { run: 'rules' | 'stories' }
+  at: { panel: StepId } | { view: View } | { run: 'rules' | 'stories' }
 }
 
 export interface CaseFacts {
@@ -37,7 +37,7 @@ export function caseSteps(f: CaseFacts): Step[] {
   else if (f.storiesStale.length && !out.length) out.push({ rank: 1, text: 'Build the stories again', why: `Since the last build: ${f.storiesStale.join('; ')}.`, at: { run: 'stories' } })
   const verdict = f.story?.call?.verdict ?? 'open'
   if (f.story && (verdict === 'open' || verdict === 'reviewed'))
-    out.push({ rank: 2, text: 'Decide whether this story is an incident', why: 'A detection rule and the report rest on a confirmed story.', at: { view: 'stories' } })
+    out.push({ rank: 2, text: 'Decide whether this story is an incident', why: 'A detection rule and the report rest on a confirmed story.', at: { panel: 'events' } })
   return out
 }
 

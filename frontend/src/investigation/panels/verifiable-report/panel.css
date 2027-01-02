@@ -1,49 +1,65 @@
 .vr {
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: 20px 44px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 .vr-main {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
 }
 .vr-about {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
   color: var(--fg-2);
 }
 .vr-about p {
-  margin: 0;
+  grid-column: 1 / -1;
 }
 .vr-about b {
-  color: var(--fg-1);
+  color: var(--fg);
 }
 .vr-about ul {
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   padding: 0;
   list-style: none;
 }
 .vr-about li {
-  padding: 7px 0;
+  padding: 3px 0;
 }
 .vr-about li + li {
   border-top: 1px solid var(--line);
 }
+.vr-nokey {
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
 .vr-mono {
-  font-family: var(--mono);
   overflow-wrap: anywhere;
 }
 .vr-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-width: 420px;
 }
-@container inv-panel (max-width: 760px) {
-  .vr {
+.inv-guide .vr-field {
+  margin-top: 8px;
+}
+.inv-guide .vr-field .input {
+  margin-top: 2px;
+}
+.vr-claims > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 0 14px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+@container inv-panel (max-width: 560px) {
+  .vr-about {
     grid-template-columns: minmax(0, 1fr);
   }
 }

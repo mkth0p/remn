@@ -34,6 +34,7 @@ describe('what the case asks for next', () => {
       'control-replay': null,
     })
     expect(steps.map((s) => s.text)).toEqual(['connect a model', 'Decide whether this story is an incident', 'accept the rule', 'sign'])
+    expect(steps[1].at).toEqual({ panel: 'events' })
     expect(steps[2].at).toEqual({ panel: 'case-to-rule' })
   })
 })

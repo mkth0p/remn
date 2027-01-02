@@ -15,6 +15,7 @@ import { toast, useImportsFinished, useStore } from '../../../state/store'
 import { downloadBlob, sha256Hex } from '../../../util/export'
 import { fmtNum, fmtUtc } from '../../../util/format'
 import type { Handoff, PanelProps } from '../../contract'
+import { Guide } from '../../Guide'
 
 const text = coverageText('en')
 const GROUPS = 25
@@ -49,6 +50,7 @@ function sharedPeriod(list: RequestItem[]): string | null {
   return best && best[1] > 1 ? best[0] : null
 }
 const periodOf = (i: RequestItem) => i.spans.map(when).join(', ')
+const sameAsk = (a: RequestItem, b: RequestItem) => a.questions.map((q) => q.id).join() === b.questions.map((q) => q.id).join()
 const itemKey = (i: RequestItem) => `${i.host == null ? '' : hostKey(i.host)}|${i.source}`
 const groupKey = (i: RequestItem) => (i.host == null ? '' : hostKey(i.host))
 
@@ -79,7 +81,7 @@ function asked(h: Handoff | null, hosts: string[], kept: OpenQuestion[]): OpenQu
 }
 
 /** Missing evidence: what the case cannot answer, the scripts that collect it, and what coming back changed. */
-export default function EvidenceRequestsPanel({ kase, story, handoff, changed }: PanelProps) {
+export default function EvidenceRequestsPanel({ kase, story, handoff, changed, goOn, did }: PanelProps) {
   const imported = useImportsFinished()
   const rulesVersion = useStore((s) => s.rulesVersion)
   const setView = useStore((s) => s.setView)
@@ -155,6 +157,10 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
   const windows = picked.filter((i) => i.host != null)
   const tenant = picked.filter((i) => i.host == null)
   const hidden = plan.items.length - items.length
+  const waiting = requests.reduce((n, r) => {
+    const back = new Set(read.answers.filter((a) => a.id === r.id).map((a) => a.host))
+    return n + [...new Set(r.items.map((i) => (i.host == null ? null : hostKey(i.host))))].filter((h) => !back.has(h)).length
+  }, 0)
 
   const write = async (kind: ScriptKind, list: RequestItem[]) => {
     setWriting(true)
@@ -165,6 +171,7 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
       toast('ok', `${scriptName(kind, made.request.id)} written`)
       await reload()
       changed()
+      did?.('Script written', () => forgetRequest(kase, made.request.id))
     } catch (e) {
       toast('err', `the script was not written: ${(e as Error).message}`, 0)
     } finally {
@@ -193,7 +200,7 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
         </div>
       )}
       {requests.map((r) => (
-        <Request key={r.id} r={r} read={read} forget={() => void forget(r)} toEvidence={() => setView('evidence')} />
+        <Request key={r.id} r={r} read={read} forget={() => void forget(r)} />
       ))}
       <div className="panel">
         <div className="panel-h">
@@ -230,7 +237,7 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
                         {common && <span className="er-common">{common}</span>}
                         {plan.webOnly.has(key) && <span className="dim">only web server logs in the case: tick it if the host runs Windows</span>}
                       </summary>
-                      {list.map((i) => (
+                      {list.map((i, n) => (
                         <label className="er-item" key={i.source}>
                           <input type="checkbox" checked={chosen(i)} onChange={(e) => set([i], e.target.checked)} />
                           <span>
@@ -246,11 +253,15 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
                               ))}
                           </span>
                           <span>
-                            {i.questions.map((q) => (
-                              <span className="er-ask" key={q.id}>
-                                {q.ask}
-                              </span>
-                            ))}
+                            {n > 0 && i.questions.length > 0 && sameAsk(i, list[n - 1]) ? (
+                              <span className="dim er-ask">The same question.</span>
+                            ) : (
+                              i.questions.map((q) => (
+                                <span className="er-ask" key={q.id}>
+                                  {q.ask}
+                                </span>
+                              ))
+                            )}
                             {i.aspects.length > 0 && (
                               <span className="dim er-ask">
                                 {i.source === 'settings' ? 'Tells whether the absence of a record means anything: ' : 'Helps tell '}
@@ -269,22 +280,6 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
                   show {fmtNum(Math.min(GROUPS, groups.length - shown))} more of {fmtNum(groups.length)}
                 </button>
               )}
-              <div className="er-act">
-                {groups.some(([k]) => k !== '') && (
-                  <button className="btn primary sm" disabled={!windows.length || writing} onClick={() => void write('windows', windows)}>
-                    write the script for {fmtNum(new Set(windows.map(groupKey)).size)} Windows host(s)
-                  </button>
-                )}
-                {groups.some(([k]) => k === '') && (
-                  <button className="btn primary sm" disabled={!tenant.length || writing} onClick={() => void write('m365', tenant)}>
-                    write the script for Microsoft 365
-                  </button>
-                )}
-              </div>
-              <div className="hint">
-                REMN writes the script and runs nothing. One script serves every Windows host: each takes the lines under its own name. It changes no setting, installs nothing, and never reads the
-                SAM, SECURITY or NTDS files. What it copies can hold passwords typed in a command line.
-              </div>
             </>
           ) : (
             <div>
@@ -295,6 +290,39 @@ export default function EvidenceRequestsPanel({ kase, story, handoff, changed }:
         </div>
       </div>
       {byHand.length > 0 && <Hand list={byHand} />}
+      <Guide
+        tag={waiting ? 'Waiting for files' : 'Next'}
+        head={waiting ? `Run the script, then import what comes back` : groups.length ? 'Write the script that collects it' : 'Nothing more to collect'}
+        why={
+          waiting
+            ? `${fmtNum(waiting)} package${waiting === 1 ? ' is' : 's are'} still to come. The line to run is with the request; the files that come back are added on the Evidence page, and the questions they answer close by themselves.`
+            : groups.length
+              ? 'Ticked below: what the case needs and does not hold. Untick what you do not want to ask for.'
+              : 'No script would bring more than the case holds.'
+        }
+        acts={[
+          ...(waiting ? [{ name: 'Import what came back', main: true, run: () => setView('evidence') }] : []),
+          ...(groups.some(([k]) => k !== '')
+            ? [
+                {
+                  name: `Write the script for ${fmtNum(new Set(windows.map(groupKey)).size)} Windows host(s)`,
+                  main: !waiting,
+                  disabled: !windows.length || writing,
+                  run: () => void write('windows', windows),
+                },
+              ]
+            : []),
+          ...(groups.some(([k]) => k === '')
+            ? [{ name: 'Write the script for Microsoft 365', main: !waiting && !windows.length, disabled: !tenant.length || writing, run: () => void write('m365', tenant) }]
+            : []),
+          ...(goOn ? [{ ...goOn, main: !waiting && !groups.length }] : []),
+        ]}
+        did={[
+          groups.length > 0 && `${fmtNum(items.length)} missing items found on ${fmtNum(groups.length)} ${groups.length === 1 ? 'place' : 'places'}, each with what it would answer`,
+          'It writes the script and runs nothing. The script changes no setting, installs nothing, and never reads the SAM, SECURITY or NTDS files',
+          'What it copies can hold passwords typed in a command line',
+        ]}
+      />
     </div>
   )
 }
@@ -323,7 +351,7 @@ function Hand({ list }: { list: ByHand[] }) {
   )
 }
 
-function Request({ r, read, forget, toEvidence }: { r: EvidenceRequest; read: Read; forget: () => void; toEvidence: () => void }) {
+function Request({ r, read, forget }: { r: EvidenceRequest; read: Read; forget: () => void }) {
   const p = useMemo(() => progressOf(r, read.answers, read.map, read.findings, read.questions), [r, read])
   const waiting = p.asked.filter((h) => !p.answered.includes(h))
   const again = async () => {
@@ -359,12 +387,7 @@ function Request({ r, read, forget, toEvidence }: { r: EvidenceRequest; read: Re
             <div className="small dim" style={{ overflowWrap: 'anywhere' }}>
               Request {r.id} · SHA-256 of the script {r.sha256}
             </div>
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn sm" onClick={toEvidence}>
-                import what came back
-              </button>
-              <span className="hint">One ZIP file {r.kind === 'windows' ? 'for each host: add them one by one, or all in one ZIP.' : 'comes back.'}</span>
-            </div>
+            <span className="hint">One ZIP file {r.kind === 'windows' ? 'for each host: add them one by one, or all in one ZIP.' : 'comes back.'}</span>
           </>
         )}
         {p.answered.length > 0 && <Changes list={p.changes} findings={p.findings} />}

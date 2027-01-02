@@ -5,6 +5,7 @@ import { bill, counted, emptyPlan, rank, replay, shortest, standingByStep, tally
 import { controlName, controlWords, whyText } from '../../../data/controls/words'
 import { fmtDuration, fmtNum, fmtTs } from '../../../util/format'
 import type { Paint, PanelProps, Tone } from '../../contract'
+import { Guide } from '../../Guide'
 import { usePaint } from '../../paint'
 import { loadPanelState, savePanelState } from '../../panelState'
 import './panel.css'
@@ -23,7 +24,7 @@ const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
  * of fixes the analyst prices. The verdicts come from the records; the analyst can overrule each.
  */
 export default function ControlReplayPanel(props: PanelProps) {
-  const { kase, story, changed, openRecord, paint, stage } = props
+  const { kase, story, changed, openRecord, paint, goOn, did } = props
   const [reading, setReading] = useState<Reading | null>(null)
   const [plan, setPlan] = useState<Plan>(emptyPlan)
   const [error, setError] = useState('')
@@ -90,6 +91,17 @@ export default function ControlReplayPanel(props: PanelProps) {
     keep(p, reading)
   }
 
+  /** a choice whose undo the area offers: what is kept goes back to the plan of before */
+  const decide = (text: string, next: Partial<Plan>) => {
+    if (!reading) return
+    const was: KeptReplay = { plan, reading, title: story!.story.title, readAt: Date.now() }
+    change(next)
+    did?.(text, async () => {
+      await saving.current
+      await savePanelState('control-replay', subject.current, was)
+    })
+  }
+
   const verdicts = useMemo(() => (reading ? standingByStep(reading, plan) : new Map<string, (Verdict & { call?: Call })[]>()), [reading, plan])
   const out = useMemo(() => (reading ? replay(reading, plan, plan.on, verdicts) : new Map<string, Outcome>()), [reading, plan, verdicts])
   const attack = useMemo(() => (reading ? counted(reading) : []), [reading])
@@ -121,8 +133,6 @@ export default function ControlReplayPanel(props: PanelProps) {
     [attack, out, at],
   )
   usePaint(paint, painted)
-  // the path above shows the same steps: a second row of them is for those it had no room for
-  const onPath = !!stage && attack.every((s) => stage.has(s.id))
 
   if (!story) return <Empty title="Choose a story" hint="The controls are replayed on the steps of one story: choose it above." />
   if (error)
@@ -145,7 +155,9 @@ export default function ControlReplayPanel(props: PanelProps) {
   const count: Record<StepState, number> = { stopped: t.stopped, unreached: t.unreached, maybe: t.maybe, 'goes-on': t.goesOn }
   const shownTo = at ?? last
   const toggle = (id: string) => change({ on: plan.on.includes(id) ? plan.on.filter((x) => x !== id) : [...plan.on, id] })
-  const best = () => change({ on: shortest(reading, plan) })
+  const best = shortest(reading, plan)
+  const ended = t.stopped + t.unreached
+  const isBest = best.length === plan.on.length && best.every((id) => plan.on.includes(id))
 
   return (
     <div className="cr">
@@ -157,34 +169,7 @@ export default function ControlReplayPanel(props: PanelProps) {
               <span>{W.state[s]}</span>
             </div>
           ))}
-          <p className="cr-lead">
-            {!plan.on.length
-              ? `${fmtNum(t.attack)} steps of the attack, as recorded. Switch on a control to see which it would have ended.`
-              : t.first
-                ? `First stopped ${t.first.ts > attack[0].ts ? `${fmtDuration(t.first.ts - attack[0].ts)} after the first step` : 'at the first step'}: ${t.first.title}`
-                : 'No step is surely stopped by these controls.'}
-          </p>
         </div>
-        {!onPath && (
-          <div className="cr-track" role="group" aria-label="Steps in time order">
-            {attack.map((s, i) => {
-              const state = out.get(s.id)?.state ?? 'goes-on'
-              return (
-                <button
-                  key={s.id}
-                  className={`cr-cell cr-${state}${i > shownTo ? ' later' : ''}${i === at ? ' here' : ''}`}
-                  title={`${fmtTs(s.ts)} ${s.title}: ${W.state[state]}`}
-                  aria-label={`${fmtTs(s.ts)} ${s.title}: ${W.state[state]}`}
-                  onClick={() => {
-                    setPlaying(false)
-                    setAt(i)
-                    setOpen(s.id)
-                  }}
-                />
-              )
-            })}
-          </div>
-        )}
         <div className="cr-play">
           <button
             className="btn sm"
@@ -228,10 +213,7 @@ export default function ControlReplayPanel(props: PanelProps) {
         <section aria-label="Controls">
           <div className="cr-head">
             <h3>Controls</h3>
-            <button className="btn sm" onClick={best} title="The fewest controls found that end every step a control surely ends">
-              Shortest list
-            </button>
-            <button className="btn sm ghost" disabled={!plan.on.length} onClick={() => change({ on: [] })}>
+            <button className="btn link" disabled={!plan.on.length} onClick={() => decide('Every control switched off', { on: [] })}>
               All off
             </button>
           </div>
@@ -329,6 +311,36 @@ export default function ControlReplayPanel(props: PanelProps) {
           </ol>
         </section>
       </div>
+
+      <Guide
+        tag={plan.printed && plan.on.length ? 'In the report' : 'Next'}
+        head={!plan.on.length ? 'Find what would have stopped it' : `${fmtNum(ended)} of ${fmtNum(t.attack)} steps would have ended`}
+        why={
+          !plan.on.length
+            ? `${fmtNum(t.attack)} steps of the attack, as recorded. Switch on a control to see which it would have ended, or let REMN look for the fewest that end the most.`
+            : t.first
+              ? `First stopped ${t.first.ts > attack[0].ts ? `${fmtDuration(t.first.ts - attack[0].ts)} after the first step` : 'at the first step'}: ${t.first.title}`
+              : 'No step is surely stopped by these controls.'
+        }
+        acts={[
+          ...(plan.on.length && !plan.printed ? [{ name: 'Put the fixes in the report', main: true, run: () => decide('The fixes go in the report', { printed: true }) }] : []),
+          ...(best.length && !isBest
+            ? [
+                {
+                  name: 'Shortest list',
+                  main: !plan.on.length,
+                  title: 'The fewest controls found that end every step a control surely ends',
+                  run: () => decide(`${fmtNum(best.length)} controls switched on`, { on: best }),
+                },
+              ]
+            : []),
+          ...(goOn ? [{ ...goOn, main: plan.on.length ? plan.printed : !best.length }] : []),
+        ]}
+        did={[
+          `${fmtNum(reading.controls.length)} controls tried on ${fmtNum(t.attack)} steps, each verdict from the records`,
+          reading.stats.failed > 0 && `${fmtNum(reading.stats.failed)} refused at the time and not counted`,
+        ]}
+      />
 
       <Fixes reading={reading} plan={plan} change={change} />
       {saveError && (

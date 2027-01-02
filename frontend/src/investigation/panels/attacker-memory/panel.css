@@ -1,16 +1,16 @@
 .am-panel {
-  overflow: visible;
-  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  padding: 0;
+  overflow: visible;
 }
 .am-grow {
   flex: 1;
   min-width: 0;
 }
 .am-panel .col {
-  gap: 10px;
+  gap: 8px;
 }
 .am-value {
   overflow-wrap: anywhere;
@@ -21,7 +21,6 @@
   color: var(--warn);
 }
 .am-fold > summary {
-  cursor: pointer;
   padding: 4px 0;
   color: var(--fg-2);
 }
@@ -35,27 +34,44 @@
   max-height: 460px;
   overflow-y: auto;
 }
-.am-panel .table tr > :first-child {
-  padding-left: 0;
-}
 .am-panel .table td {
-  vertical-align: top;
   white-space: normal;
 }
 .am-acts {
   text-align: right;
 }
+.am-acts .btn + .btn {
+  margin-left: 14px;
+}
 .am-copy {
   margin-left: auto;
+}
+.am-panel td > .btn.link {
+  display: block;
 }
 @container inv-panel (max-width: 640px) {
   .am-copy {
     margin-left: 0;
   }
-}
-.am-kind {
-  font-family: var(--sans);
-}
-.am-panel td > .btn.link {
-  display: block;
+  .am-panel table,
+  .am-panel tbody,
+  .am-panel td {
+    display: block;
+  }
+  .am-panel thead {
+    display: none;
+  }
+  .am-panel tr {
+    display: block;
+    border-top: 1px solid var(--line);
+    padding: 5px 0;
+  }
+  .am-panel .table td {
+    padding: 0;
+    border: 0;
+  }
+  .am-panel td:first-child > input {
+    float: left;
+    margin: 3px 12px 0 0;
+  }
 }

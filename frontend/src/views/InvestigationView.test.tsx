@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Story, StoryResult } from '../data/stories'
+import { loadStoryDecisions } from '../data/storyDecisions'
 import { defaultSettings, RemnDB, setDb, type Case } from '../db/schema'
 import type { PanelProps, PanelStatus, Subject } from '../investigation/contract'
 import { SUBJECT_KEY } from '../investigation/useSubject'
@@ -91,6 +92,8 @@ import { InvestigationView } from './InvestigationView'
 
 let db: RemnDB
 beforeEach(async () => {
+  // as Chromium has it: an effect that returned the promise would take the page down
+  Element.prototype.scrollTo = (() => Promise.resolve()) as never
   db = new RemnDB(`investigation-${Math.random()}`)
   setDb(db)
   await db.evidence.add({ caseId: 1, name: 'a.evtx', status: 'done', count: 1, addedAt: 1 } as never)
@@ -108,31 +111,66 @@ const part = (name: string) => within(screen.getByRole('navigation')).getByText(
 const picker = () => screen.getByLabelText<HTMLSelectElement>('Story under investigation')
 
 describe('the Investigation area', () => {
-  it('opens on the first story, with what to do next from the case and the panels', async () => {
+  it('opens on the stories, with what waits in the other steps', async () => {
     render(<InvestigationView />)
     expect(await screen.findByText('2 for ws-1')).toBeTruthy()
-    await waitFor(() => expect([...document.querySelectorAll('.inv-next b')].map((b) => b.textContent)).toEqual(['Run the script on ws-1', 'Decide whether this story is an incident']))
+    const waiting = await screen.findByLabelText('Also waiting')
+    expect(
+      within(waiting)
+        .getAllByRole('button')
+        .map((b) => b.firstElementChild!.textContent),
+    ).toEqual(['Run the script on ws-1', 'Decide whether this story is an incident'])
     // a panel that cannot say where it stands says so, and the others still do
     expect(screen.getByText('status not read')).toBeTruthy()
-    fireEvent.click(screen.getByText('Run the script on ws-1'))
+    fireEvent.click(within(waiting).getByText('Run the script on ws-1'))
     expect(await screen.findByText('on ws-1')).toBeTruthy()
+  })
+
+  it('takes a decision in the guide, goes on from it, and takes it back', async () => {
+    render(<InvestigationView />)
+    await screen.findByText('2 for ws-1')
+    fireEvent.click(part('Events'))
+    fireEvent.change(screen.getByLabelText('Reason for the decision'), { target: { value: 'the user confirmed it' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm incident' }))
+    expect(await screen.findByText('Story marked confirmed incident')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Go to Explanations' })).toBeTruthy()
+    expect(JSON.stringify(await loadStoryDecisions(1))).toContain('the user confirmed it')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('heading', { name: 'Is this an incident?' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('finds records by what they say, in the list and on the grid', async () => {
+    render(<InvestigationView />)
+    await screen.findByText('2 for ws-1')
+    fireEvent.click(part('Events'))
+    const find = screen.getByLabelText('Find in this story')
+    fireEvent.change(find, { target: { value: 'cmd.exe' } })
+    expect(await screen.findByText('1 of 1')).toBeTruthy()
+    fireEvent.change(find, { target: { value: 'nothing like it' } })
+    expect(screen.getByText('0 of 1')).toBeTruthy()
+    expect(screen.getByText('No record of this story matches the search.')).toBeTruthy()
   })
 
   it('sends a gap to the panel that requests evidence, and forgets it once the analyst leaves', async () => {
     render(<InvestigationView />)
+    await screen.findByText('2 for ws-1')
+    fireEvent.click(part('Events'))
     expect(await screen.findByText('No process log of ws-1.')).toBeTruthy()
     fireEvent.click(screen.getAllByText('Request it')[0])
     expect(await screen.findByText('asked: No process log of ws-1.')).toBeTruthy()
-    fireEvent.click(part('Overview'))
+    fireEvent.click(part('Story'))
     fireEvent.click(part('Missing evidence'))
     expect(await screen.findByText('asked: nothing')).toBeTruthy()
   })
 
-  it('shows a cited record beside the panel, and says when it is gone', async () => {
+  it('shows a cited record beside the work, from the list or the grid, and says when it is gone', async () => {
     render(<InvestigationView />)
-    fireEvent.click(await screen.findByText('a program ran'))
+    await screen.findByText('2 for ws-1')
+    fireEvent.click(part('Events'))
+    fireEvent.click(await screen.findByRole('button', { name: /a program ran, WS-1/ }))
     const pane = await screen.findByLabelText('Cited record')
-    expect(pane.textContent).toContain('cmd.exe started')
+    await waitFor(() => expect(pane.textContent).toContain('cmd.exe started'))
     fireEvent.click(part('Missing evidence'))
     fireEvent.click(await screen.findByText('open a record'))
     expect(await screen.findByText(/no longer in the case/)).toBeTruthy()

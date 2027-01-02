@@ -1,8 +1,8 @@
 /**
  * What a panel of the Investigation area is given and what it gives back (docs/investigation.md).
  *
- * The area (views/InvestigationView.tsx) owns the page, the story under investigation, the list of
- * panels and the record beside them. A panel owns its own work and its own state. It lives in
+ * The area (views/InvestigationView.tsx) owns the page, the story under investigation, the steps, the
+ * grid of records and the record shown. A panel says what to do next with `Guide` (Guide.tsx). A panel owns its own work and its own state. It lives in
  * `investigation/panels/<id>/index.ts`, whose default export is `definePanel({ ... })`; the area
  * finds it there, so adding a panel changes no shared file.
  */
@@ -10,10 +10,14 @@ import type { ComponentType } from 'react'
 import type { Case, QuestionCitation } from '../db/schema'
 import type { Identity, StoryResult } from '../data/stories'
 import type { StoryView } from '../data/storyDecisions'
+import type { Act } from './Guide'
 
 /** The panels, in the order an investigation reaches them; also the names in the address (`?panel=`). */
 export const PANEL_IDS = ['investigator', 'evidence-requests', 'attacker-memory', 'control-replay', 'case-to-rule', 'verifiable-report'] as const
 export type PanelId = (typeof PANEL_IDS)[number]
+/** Every step of the area: the two it has of its own, then the panels. */
+export const STEP_IDS = ['story', 'events', ...PANEL_IDS] as const
+export type StepId = (typeof STEP_IDS)[number]
 
 /**
  * A record or finding a panel cites. It is the citation the Questions page keeps: `rowCitation` and
@@ -36,7 +40,7 @@ export interface Subject {
 
 /** What one panel hands to another when it sends the analyst there. */
 export interface Handoff {
-  from: PanelId | 'overview'
+  from: StepId
   /** what is asked, in a sentence the receiving panel can show as it is */
   text: string
   hosts?: string[]
@@ -49,7 +53,7 @@ export interface Handoff {
 }
 
 /**
- * What a panel shows on the path of the attack at the top of the area: a tone and a word for the
+ * What a panel shows on the grid of records at the top of the area: a tone and a word for the
  * steps it has something to say about. The steps it does not mark step back.
  */
 export type Tone = 'stopped' | 'after' | 'maybe' | 'bad' | 'mark' | 'plain'
@@ -63,14 +67,19 @@ export interface Paint {
 }
 
 export interface PanelProps extends Subject {
-  /** mark the steps of the path (null: none); the area takes the marks off when the panel closes */
+  /** mark the steps of the grid (null: none); the area takes the marks off when the panel closes */
   paint?: (p: Paint | null) => void
-  /** the steps on the path, by id; none when the whole case is under investigation */
-  stage?: ReadonlySet<string>
+  /**
+   * Say what was just decided, and how to take it back: the area offers it beside the next action.
+   * `undo` works from what is stored, since the panel may be closed by then; it is mounted afresh after.
+   */
+  did?: (text: string, undo: () => Promise<unknown>) => void
   /** show a record beside the panel: a citation, or a step's reference (`event:12`, `mail:3`) */
   openRecord: (what: Citation | string) => void
   /** open another panel; `handoff` reaches it as its `handoff` prop */
-  goTo: (panel: PanelId, handoff?: Handoff) => void
+  goTo: (step: StepId, handoff?: Handoff) => void
+  /** the action that leaves for the next step: what a panel offers once it is done */
+  goOn?: Act
   /** whether that panel is in this build: hide a button that would lead nowhere */
   has: (panel: PanelId) => boolean
   /** what another panel sent, until the analyst leaves this one */

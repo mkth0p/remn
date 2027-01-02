@@ -18,7 +18,7 @@ Using REMN:
 - [Investigation packages](packages.md): mixed archives, triage collections, adapters, coverage and limits
 - [Detection](detection.md): bundled and community rules, Hayabusa, the measured rules, the detection level, mail risk scoring, sender baseline, the two engines
 - [Stories](stories.md): one story per person or host incident, with who is who, sessions, hops and process trees, phases, campaigns, where a story stops
-- [Investigation area](investigation.md): one story and the parts that work on it, how the next steps are ordered, how a part is added
+- [Investigation area](investigation.md): one story taken through eight steps, the grid of its records, the guide, how a step is added
 - [Controls](controls.md): what each security control would have stopped in a story, what a verdict rests on, the list of fixes and its costs, limits
 - [Attacker memory](attacker-memory.md): infrastructure and methods of earlier cases, how a match is weighed, what never leaves
 - [Rival explanations](investigator.md): what could explain the records, what rules an explanation out, what would settle the rest, how often it is wrong

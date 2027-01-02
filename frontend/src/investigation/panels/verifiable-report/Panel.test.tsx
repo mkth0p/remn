@@ -48,15 +48,15 @@ it('makes a key, shows what is about to leave, saves a file whose signature hold
   } as never)
   expect(await panelStatus(props)).toMatchObject({ state: 'none' })
   render(<VerifiableReport {...props} />)
-  const create = (await screen.findByText('create a key', {}, WAIT)) as HTMLButtonElement
+  const create = (await screen.findByText('Create a key', {}, WAIT)) as HTMLButtonElement
   expect(create.disabled).toBe(true)
   fireEvent.change(screen.getByPlaceholderText('name, organisation'), { target: { value: 'A. Analyst' } })
   fireEvent.click(create)
   await screen.findByTestId('fingerprint', {}, WAIT)
-  fireEvent.click(screen.getByText('prepare the signed file'))
+  fireEvent.click(screen.getByRole('button', { name: 'Prepare the signed file' }))
   expect((await screen.findByTestId('signed-ready', {}, WAIT)).textContent).toMatch(/1 findings.*1 quoted records/)
   expect(downloadBlob).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByText('save the signed file'))
+  fireEvent.click(screen.getByRole('button', { name: 'Save the signed file' }))
   await screen.findByTestId('last-signed', {}, WAIT)
   const [name, blob] = vi.mocked(downloadBlob).mock.calls[0]
   expect(name).toBe('Lab-signed-report.html')

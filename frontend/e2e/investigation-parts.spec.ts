@@ -10,6 +10,8 @@ const PARTS = ['Explanations', 'Missing evidence', 'Earlier cases', 'Controls', 
 const nav = (page: Page, name: string) => page.locator('.nav-item', { hasText: name }).first().click()
 const part = (page: Page, name: string) => page.locator('.inv-item', { hasText: name })
 const panel = (page: Page) => page.locator('.inv-panel')
+/** what the open step asks for next, beside its work */
+const guide = (page: Page) => page.getByRole('region', { name: 'Next', exact: true })
 const shot = async (page: Page, name: string) => {
   if (process.env.REMN_SHOTS) await page.screenshot({ path: path.join(process.env.REMN_SHOTS, `${name}.png`) })
 }
@@ -30,19 +32,26 @@ test('one confirmed attack goes through every part of the Investigation area, an
   await expect(page.locator('tr').filter({ hasText: 'verified' })).toHaveCount(FILES.length, { timeout: 200_000 })
   await expect(page.getByText(/finding\(s\) from \d+ rule\(s\)/).first()).toBeVisible({ timeout: 120_000 })
 
-  // a rule is written from a confirmed story only
-  await nav(page, 'Stories')
-  await page.getByRole('button', { name: 'Story benoit.durand@northstar.example', exact: true }).click({ timeout: 120_000 })
-  const decision = page.getByRole('group', { name: 'Story decision' })
-  await decision.getByRole('button', { name: /^confirmed/i }).click()
-  await decision.getByLabel('Reason for the story decision').fill('the attached program ran and the mailbox was forwarded')
-  await decision.getByRole('button', { name: 'Save decision' }).click()
-  await expect(decision.getByRole('status')).toBeVisible()
-
   await nav(page, 'Investigation')
   for (const name of PARTS) await expect(part(page, name)).toBeVisible({ timeout: 60_000 })
   await page.getByLabel('Story under investigation').selectOption({ label: (await page.getByLabel('Story under investigation').locator('option', { hasText: 'benoit.durand' }).innerText()).trim() })
-  await shot(page, 'overview')
+  await shot(page, 'story')
+
+  // a rule is written from a confirmed story only; the decision can be taken back
+  await guide(page).getByRole('button', { name: 'Go to Events' }).click()
+  await guide(page).getByLabel('Reason for the decision').fill('the attached program ran and the mailbox was forwarded')
+  await guide(page).getByRole('button', { name: 'Confirm incident' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(guide(page).getByRole('heading')).toHaveText('Is this an incident?')
+  await guide(page).getByRole('button', { name: 'Confirm incident' }).click()
+  await expect(part(page, 'Events')).toContainText('confirmed incident')
+  // the search leaves the records it found, and a cell of the grid opens its record
+  await page.getByLabel('Find in this story').fill('inbox')
+  await expect(page.locator('.inv-find')).toContainText(/[1-9]\d* of \d+/)
+  await page.getByLabel('Find in this story').fill('')
+  await page.locator('.inv-hits button').first().click()
+  await expect(page.locator('.inv-record')).toBeVisible()
+  await shot(page, 'events')
 
   await part(page, 'Explanations').click()
   const run = panel(page).getByRole('button', { name: /^Test/ }).first()
@@ -66,23 +75,23 @@ test('one confirmed attack goes through every part of the Investigation area, an
   for (const item of await asked.all()) await expect(item.getByText(ask)).toHaveCount(1)
   await shot(page, 'missing-evidence')
   const script = page.waitForEvent('download')
-  await page.getByRole('button', { name: /^write the script for \d+ Windows host/ }).click()
+  await page.getByRole('button', { name: /^Write the script for \d+ Windows host/ }).click()
   expect(readFileSync((await (await script).path())!, 'utf-8')).toMatch(/Host = 'FS-001'/i)
 
   await part(page, 'Controls').click()
-  await panel(page).getByRole('button', { name: 'Shortest list' }).click({ timeout: 30_000 })
+  await guide(page).getByRole('button', { name: 'Shortest list' }).click({ timeout: 30_000 })
   await expect(panel(page).getByRole('checkbox', { checked: true }).first()).toBeVisible()
   await shot(page, 'controls')
 
   await part(page, 'Earlier cases').click()
-  await panel(page)
+  await guide(page)
     .getByRole('button', { name: /^Remember \d+ trace/ })
     .click({ timeout: 30_000 })
-  await expect(panel(page).getByRole('button', { name: /^Update: keep/ })).toBeVisible()
+  await expect(guide(page).getByRole('heading')).toHaveText('This attacker will be recognised')
   await shot(page, 'earlier-cases')
 
   await part(page, 'Detection rule').click()
-  await panel(page).getByRole('button', { name: 'Look for rules' }).click()
+  await guide(page).getByRole('button', { name: 'Look for rules' }).click()
   await expect(panel(page).getByRole('button', { name: 'Search again' })).toBeEnabled({ timeout: 90_000 })
   await shot(page, 'detection-rule')
 
@@ -103,12 +112,12 @@ test('one confirmed attack goes through every part of the Investigation area, an
   await expect(reader.locator('.claim[data-claim^=F][data-verdict=holds]').first()).toBeAttached()
   await offline.close()
 
-  // no part is wider than a small window
+  // no step is wider than a small window
   await page.setViewportSize({ width: 820, height: 950 })
-  for (const name of PARTS) {
+  for (const name of ['Story', 'Events', ...PARTS]) {
     await part(page, name).click()
     await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText(name)
-    expect(await page.locator('.inv-main').evaluate((e) => e.scrollWidth - e.clientWidth), name).toBeLessThanOrEqual(1)
+    expect(await page.locator('.inv-scroll').evaluate((e) => e.scrollWidth - e.clientWidth), name).toBeLessThanOrEqual(1)
   }
   await page.setViewportSize({ width: 1440, height: 950 })
 

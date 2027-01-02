@@ -14,7 +14,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { defaultSettings, getDb, type Case } from '../db/schema'
-import { PANEL_IDS } from '../investigation/contract'
+import { STEP_IDS } from '../investigation/contract'
 import { log, toast, useStore, type View } from './store'
 
 /** The pages of a case, as the sidebar lists them. */
@@ -111,7 +111,7 @@ export async function focusRouteItem(kase: Case, item: RouteItem): Promise<boole
     return true
   }
   if (item.kind === 'panel') {
-    const panel = PANEL_IDS.find((p) => p === item.id)
+    const panel = STEP_IDS.find((p) => p === item.id)
     if (panel) st.setFocusPanel(panel)
     return !!panel
   }

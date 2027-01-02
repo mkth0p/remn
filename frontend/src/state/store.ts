@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { Case, CaseSettings } from '../db/schema'
 import type { Health, Meta } from '../api/client'
 import type { Filter } from '../rules/filter'
-import type { PanelId } from '../investigation/contract'
+import type { StepId } from '../investigation/contract'
 
 export interface EntityRef {
   kind: 'user' | 'host' | 'ip' | 'address' | 'domain'
@@ -107,8 +107,8 @@ interface State {
   activeQuestion: string | null
   setActiveQuestion: (id: string | null) => void
   /** the panel the Investigation area opens when it mounts (null: its overview); the story to open goes in focusChain */
-  focusPanel: PanelId | null
-  setFocusPanel: (id: PanelId | null) => void
+  focusPanel: StepId | null
+  setFocusPanel: (id: StepId | null) => void
   aiPrompt: string | null
   setAiPrompt: (p: string | null) => void
   counts: { events: number; mails: number; findings: number; iocs: number; evidence: number }

@@ -60,7 +60,7 @@ for (const storage of ['browser', 'server'] as const)
     // the sender is not ticked for the analyst: here it names the client, and is not offered at all
     await expect(page.getByRole('checkbox', { name: /partner/ })).toHaveCount(0)
     await page.getByRole('button', { name: /^Remember \d+ trace/ }).click()
-    await expect(page.getByRole('button', { name: /^Update: keep/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'This attacker will be recognised' })).toBeVisible()
 
     await phishedCase(page, 'Borealis', storage, 'borealis', 'Martin', 'https://portal.collector-kit.example/b')
     const match = page.getByRole('region', { name: 'Match with Acme Corp' })
@@ -68,7 +68,7 @@ for (const storage of ['browser', 'server'] as const)
     await expect(match).toContainText('collector-kit.example')
     await page.setViewportSize({ width: 1440, height: 1100 })
     await page.screenshot({ path: testInfo.outputPath('match.png') })
-    await match.getByRole('button', { name: 'Same attacker' }).click()
+    await page.getByRole('button', { name: 'Same attacker' }).click()
     await expect(match.getByRole('button', { name: 'Same attacker' })).toHaveAttribute('aria-pressed', 'true')
     // nothing of the first client is in what the browser keeps of its attacker
     const kept = await page.evaluate(

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { loadMemory, remember } from '../../../data/attackerMemory/store'
+import { loadMemory, remember, setLink } from '../../../data/attackerMemory/store'
 import { defaultSettings, RemnDB, setDb, type Case } from '../../../db/schema'
 import type { PanelProps } from '../../contract'
 import Panel from './Panel'
@@ -15,7 +15,8 @@ const T0 = Date.UTC(2026, 9, 5)
 let db: RemnDB
 let kase: Case
 const openRecord = vi.fn()
-const props = (): PanelProps => ({ kase, story: null, stories: [], result: null, identities: [], openRecord, goTo: vi.fn(), has: () => false, handoff: null, changed: vi.fn() })
+const did = vi.fn<NonNullable<PanelProps['did']>>()
+const props = (): PanelProps => ({ kase, story: null, stories: [], result: null, identities: [], openRecord, goTo: vi.fn(), has: () => false, handoff: null, changed: vi.fn(), did })
 
 beforeEach(async () => {
   apiPost.mockImplementation(async (_: string, b: { values: { kind: string; value: string }[] }) => ({
@@ -68,15 +69,23 @@ it('shows the earlier case, takes the decision on it and remembers this one', as
   fireEvent.click(within(match).getAllByRole('button', { name: 'open the record' })[0])
   expect(openRecord).toHaveBeenCalledWith(expect.stringMatching(/^event:\d+$/))
 
-  fireEvent.click(within(match).getByRole('button', { name: 'Same attacker' }))
+  // the decision on the first link nobody judged is asked beside the work, and can be taken back
+  fireEvent.click(screen.getByRole('button', { name: 'Same attacker' }))
   await waitFor(async () => expect(await status(props())).toMatchObject({ state: 'done', line: '1 earlier case(s) linked' }))
+  await waitFor(() => expect(did).toHaveBeenCalledWith('Marked the same attacker', expect.any(Function)))
+  await did.mock.calls[0][1]()
+  expect((await loadMemory())[0].links).toEqual({})
+  await setLink((await loadMemory())[0].id, kase.id!, 'same')
 
   fireEvent.click(screen.getByRole('checkbox', { name: 'remember service name winhlpsvc' }))
   fireEvent.click(screen.getByRole('button', { name: 'Remember 1 trace' }))
-  expect(await screen.findByRole('button', { name: 'Update: keep 1 trace' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'This attacker will be recognised' })).toBeTruthy()
   const mine = (await loadMemory()).find((r) => r.caseId === kase.id)!
   expect(mine.traits.map((t) => t.value)).toEqual(['kit.example', 'T1543.003'])
   expect(mine.keep).toBe(false)
+  // one trace more is offered as an update
+  fireEvent.click(screen.getByRole('checkbox', { name: 'remember service name winhlpsvc' }))
+  expect(screen.getByRole('button', { name: 'Update: keep 2 traces' })).toBeTruthy()
 })
 
 it('says a trace strangers share no longer counts, and sets another attacker apart', async () => {

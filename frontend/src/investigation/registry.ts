@@ -1,4 +1,4 @@
-import { PANEL_IDS, type Panel, type PanelId } from './contract'
+import { PANEL_IDS, type Panel, type StepId } from './contract'
 
 const found = import.meta.glob<{ default: Panel }>('./panels/*/index.ts', { eager: true })
 
@@ -11,8 +11,10 @@ export function inOrder(modules: { default: Panel }[]): Panel[] {
 
 export const PANELS: Panel[] = inOrder(Object.values(found))
 
-/** What the area calls each panel, and what it is for. */
-export const PANEL_TEXT: Record<PanelId, { title: string; about: string }> = {
+/** What the area calls each step, and what it is for. */
+export const PANEL_TEXT: Record<StepId, { title: string; about: string }> = {
+  story: { title: 'Story', about: 'The attacks found in this case, compared' },
+  events: { title: 'Events', about: 'What happened, in order' },
   investigator: { title: 'Explanations', about: 'Rival explanations of the records, and what contradicts each' },
   'evidence-requests': { title: 'Missing evidence', about: 'What the case cannot answer, and read-only scripts that collect it' },
   'attacker-memory': { title: 'Earlier cases', about: 'Infrastructure and methods already seen in another case' },

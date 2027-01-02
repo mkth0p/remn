@@ -40,7 +40,7 @@ test('a script asks for what the case lacks, and its package changes what the ca
   await expect(hosts.first()).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.er-group').first()).toContainText('Sysmon log')
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: /^write the script for \d+ Windows host/ }).click()
+  await page.getByRole('button', { name: /^Write the script for \d+ Windows host/ }).click()
   const script = readFileSync((await (await download).path())!, 'utf-8')
   const [, request] = /\$Request = '(r\d{8}-[0-9a-f]{6})'/.exec(script)!
   const [, host] = /Host = '([^']+)'; Source = 'sysmon'/.exec(script)!

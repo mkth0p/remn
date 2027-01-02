@@ -19,7 +19,8 @@ import {
 } from '../../../data/attackRules'
 import { useStore } from '../../../state/store'
 import { fmtNum } from '../../../util/format'
-import type { Paint, PanelProps, Tone } from '../../contract'
+import type { Paint, PanelProps, Subject, Tone } from '../../contract'
+import { Guide } from '../../Guide'
 import { stepsCited, usePaint } from '../../paint'
 
 const WHY: Record<Proposal['why'], string> = {
@@ -33,17 +34,16 @@ const DETECTED = { tone: 'mark', label: 'already detected' } as const
 const PROPOSED = { tone: 'stopped', label: 'would be detected by a rule below' } as const
 const NO_RULE = { tone: 'maybe', label: 'no rule made' } as const
 
-type Act = (run: () => Promise<AttackRules>) => Promise<void>
+type Act = (run: () => Promise<AttackRules>) => Promise<AttackRules | null>
 
 /** Rules written from the confirmed attack, each with its tests, for the analyst to turn on (docs/attack-rules.md). */
 export default function Panel(props: PanelProps) {
-  const { changed, openRecord, paint, stage: _stage, ...subject } = props
+  const { changed, openRecord, paint, goOn, did, goTo, ...subject } = props
   const [value, setValue] = useState<AttackRules | null>(null)
   const [stale, setStale] = useState<string[]>([])
   const [ready, setReady] = useState(false)
   const [stage, setStage] = useState('')
   const [error, setError] = useState('')
-  const setView = useStore((s) => s.setView)
   const confirmed = confirmedStories(subject).length
   const storyId = subject.story?.story.id ?? null
 
@@ -79,10 +79,13 @@ export default function Panel(props: PanelProps) {
     async (run) => {
       setError('')
       try {
-        setValue(await run())
+        const v = await run()
+        setValue(v)
         changed()
+        return v
       } catch (e) {
         setError((e as Error).message)
+        return null
       }
     },
     [changed],
@@ -100,19 +103,25 @@ export default function Panel(props: PanelProps) {
   if (!ready) return <p className="muted">Reading…</p>
   if (!confirmed)
     return (
-      <section className="panel">
-        <div className="panel-b col" style={{ gap: 10, alignItems: 'flex-start' }}>
-          <span>
-            Rules are written only from an attack you confirmed. {subject.story ? 'This story is not marked as a confirmed incident.' : 'No story of the case is marked as a confirmed incident.'}
-          </span>
-          <button className="btn sm" onClick={() => setView('stories')}>
-            Open in Stories
-          </button>
-        </div>
-      </section>
+      <>
+        <p className="inv-quiet">Rules are written only from an attack you confirmed.</p>
+        <Guide
+          head="Confirm the story first"
+          why={subject.story ? 'This story is not marked as a confirmed incident.' : 'No story of the case is marked as a confirmed incident.'}
+          acts={[{ name: 'Go to Events', main: true, run: () => goTo('events') }, ...(goOn ? [{ ...goOn, main: false }] : [])]}
+        />
+      </>
     )
   const open = value?.proposals.filter((p) => !p.decision) ?? []
   const decided = value?.proposals.filter((p) => p.decision) ?? []
+  const on = decided.filter((p) => p.decision?.what === 'approved').length
+  const facts = value
+    ? [
+        `${plural(value.detected.length, 'step')} found already detected`,
+        `${plural(value.proposals.length, 'rule')} written for the rest, without a name, host or address of the case`,
+        'Each one run on altered copies of the attack, on clean machines and on this case',
+      ]
+    : []
   return (
     <div className="ctr">
       <div className="ctr-top">
@@ -120,9 +129,11 @@ export default function Panel(props: PanelProps) {
           A rule is written for each part of the attack the rules missed, then run on altered copies of the attack, on clean Windows machines and on this case. No name, host or address of the case
           goes into it. It is off until you turn it on.
         </p>
-        <button className={`btn sm ${value ? '' : 'primary'}`} disabled={!!stage} onClick={() => void search()}>
-          {value ? 'Search again' : 'Look for rules'}
-        </button>
+        {value && (
+          <button className="btn link" disabled={!!stage} onClick={() => void search()}>
+            Search again
+          </button>
+        )}
       </div>
       {stage && (
         <div className="row small muted" role="status" style={{ gap: 8 }}>
@@ -140,14 +151,14 @@ export default function Panel(props: PanelProps) {
           <div className="panel-b">No rule came out of this attack. Below is what was already detected, and why nothing was written from the rest.</div>
         </section>
       )}
-      {open.map((p) => (
-        <Card key={p.id} p={p} subject={subject} act={act} openRecord={openRecord} />
+      {open.map((p, i) => (
+        <Card key={p.id} p={p} subject={subject} act={act} openRecord={openRecord} did={did} lead={i === 0 ? { goOn, others: open.length - 1, facts } : undefined} />
       ))}
       {decided.length > 0 && (
         <>
           <h3 className="ctr-h">Decided</h3>
           {decided.map((p) => (
-            <Card key={p.id} p={p} subject={subject} act={act} openRecord={openRecord} />
+            <Card key={p.id} p={p} subject={subject} act={act} openRecord={openRecord} did={did} />
           ))}
         </>
       )}
@@ -182,11 +193,44 @@ export default function Panel(props: PanelProps) {
         </details>
       )}
       {value?.cut && <p className="small muted">The attack has more records than one search reads: some of its later steps were not tried.</p>}
+      {!value ? (
+        <Guide
+          tag={stage ? 'Searching' : 'Next'}
+          head="Write a rule for what was missed"
+          why="What no rule flagged here would be missed in the next case too. REMN writes a rule for each such part and tries it before you see it."
+          acts={[{ name: 'Look for rules', main: true, disabled: !!stage, run: () => void search() }, ...(goOn ? [{ ...goOn, main: false }] : [])]}
+        />
+      ) : (
+        !open.length && (
+          <Guide
+            tag={on ? 'Turned on' : 'Next'}
+            head={on ? `${plural(on, 'rule')} on` : value.proposals.length ? 'Every rule was set aside' : 'No rule to add'}
+            why={on ? 'It runs from the next time the rules run.' : undefined}
+            acts={goOn ? [goOn] : []}
+            did={facts}
+          />
+        )
+      )}
     </div>
   )
 }
 
-function Card({ p, subject, act, openRecord }: { p: Proposal; subject: Omit<PanelProps, 'changed' | 'openRecord'>; act: Act; openRecord: PanelProps['openRecord'] }) {
+function Card({
+  p,
+  subject,
+  act,
+  openRecord,
+  did,
+  lead,
+}: {
+  p: Proposal
+  subject: Subject
+  act: Act
+  openRecord: PanelProps['openRecord']
+  did: PanelProps['did']
+  /** the one the guide asks about: its decision is taken there */
+  lead?: { goOn: PanelProps['goOn']; others: number; facts: string[] }
+}) {
   const [edit, setEdit] = useState<string | null>(null)
   const [reason, setReason] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -204,8 +248,9 @@ function Card({ p, subject, act, openRecord }: { p: Proposal; subject: Omit<Pane
   }, [p, what, caseId, rulesVersion])
   const run = async (f: () => Promise<AttackRules>) => {
     setBusy(true)
-    await act(f)
+    const v = await act(f)
     setBusy(false)
+    return v
   }
   const bar = approvalBar(p)
   const approve = async (scope: 'every' | 'case') => {
@@ -214,8 +259,16 @@ function Card({ p, subject, act, openRecord }: { p: Proposal; subject: Omit<Pane
       ...(p.onCase?.dismissed ? [`it fires on ${plural(p.onCase.dismissed, 'record')} you marked a false positive`] : []),
     ]
     if (doubts.length && !(await confirmAction(`This rule did not pass every test: ${doubts.join('; ')}.`, { title: 'Turn it on anyway?', action: 'Turn on' }))) return
-    await run(() => approveProposal(subject, p, scope))
+    decided(await run(() => approveProposal(subject, p, scope)), scope === 'case' ? 'Rule turned on for this case' : 'Rule turned on in every case')
   }
+  const decided = (v: AttackRules | null, text: string) => {
+    const now = v?.proposals.find((x) => x.id === p.id)
+    if (now) did?.(text, () => reopenProposal(subject, now))
+  }
+  const turnOn = [
+    { name: 'Turn on in every case', main: true, disabled: busy || !!bar.every, title: bar.every || undefined, run: () => void approve('every') },
+    { name: 'This case only', disabled: busy || !!bar.here, title: bar.here || undefined, run: () => void approve('case') },
+  ]
   return (
     <article className="panel ctr-card" aria-label={p.title}>
       <header className="ctr-card-h">
@@ -279,6 +332,15 @@ function Card({ p, subject, act, openRecord }: { p: Proposal; subject: Omit<Pane
           </label>
         )}
       </div>
+      {lead && (
+        <Guide
+          tag="To decide"
+          head={p.title}
+          why={[WHY[p.why], tried(p), lead.others > 0 && `${plural(lead.others, 'other rule')} after it.`].filter(Boolean).join(' ')}
+          acts={[...turnOn, ...(lead.goOn ? [{ ...lead.goOn, main: false, name: 'Later' }] : [])]}
+          did={lead.facts}
+        />
+      )}
       <footer className="ctr-card-f">
         {busy && <Spinner />}
         {edit !== null ? (
@@ -302,7 +364,16 @@ function Card({ p, subject, act, openRecord }: { p: Proposal; subject: Omit<Pane
           </>
         ) : reason !== null ? (
           <>
-            <button className="btn sm" disabled={busy} onClick={() => void run(() => rejectProposal(subject, p, reason)).then(() => setReason(null))}>
+            <button
+              className="btn sm"
+              disabled={busy}
+              onClick={() =>
+                void run(() => rejectProposal(subject, p, reason)).then((v) => {
+                  setReason(null)
+                  decided(v, 'Rule set aside')
+                })
+              }
+            >
               Set aside
             </button>
             <button className="btn sm ghost" disabled={busy} onClick={() => setReason(null)}>
@@ -318,12 +389,12 @@ function Card({ p, subject, act, openRecord }: { p: Proposal; subject: Omit<Pane
           </>
         ) : (
           <>
-            <button className="btn sm primary" disabled={busy || !!bar.every} title={bar.every || undefined} onClick={() => void approve('every')}>
-              Turn on in every case
-            </button>
-            <button className="btn sm" disabled={busy || !!bar.here} title={bar.here || undefined} onClick={() => void approve('case')}>
-              This case only
-            </button>
+            {!lead &&
+              turnOn.map((a) => (
+                <button key={a.name} className="btn sm" disabled={a.disabled} title={a.title} onClick={a.run}>
+                  {a.name}
+                </button>
+              ))}
             <button className="btn sm ghost" disabled={busy} onClick={() => setEdit(p.yaml)}>
               Edit
             </button>
@@ -335,6 +406,19 @@ function Card({ p, subject, act, openRecord }: { p: Proposal; subject: Omit<Pane
       </footer>
     </article>
   )
+}
+
+/** What its tests say, in a line: the card has the detail. */
+function tried({ tests, onCase }: Proposal): string {
+  const again = tests.variations.filter((v) => v.group !== 'original')
+  const c = tests.clean
+  return [
+    `Done again, the attack is seen in ${again.filter((v) => v.seen).length} of ${again.length} ways.`,
+    c.tested ? (c.machines ? `It fires on ${c.machines} of ${c.of} clean machines.` : 'It never fires on clean machines.') : 'It could not be tried on clean machines.',
+    onCase && !onCase.error && onCase.outside > 0 && `In this case it makes ${plural(onCase.outside, 'finding')} besides the attack.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 const GROUP: Record<string, string> = { elsewhere: 'On another machine', written: 'Typed otherwise', hidden: 'Hidden on purpose' }

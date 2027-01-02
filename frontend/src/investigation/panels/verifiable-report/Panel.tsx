@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { confirmAction } from '../../../components/confirm'
-import { IconDownload } from '../../../components/Icons'
 import { CopyButton, Toggle } from '../../../components/ui'
 import { buildSignedReport, type SignedFile } from '../../../data/verifiable/build'
 import { loadChecker } from '../../../data/verifiable/checker'
@@ -12,13 +11,14 @@ import { downloadBlob, sha256Hex } from '../../../util/export'
 import { fmtBytes, fmtNum, fmtTs } from '../../../util/format'
 import { drawReportGraphs } from '../../../views/report/useReportContents'
 import type { PanelProps } from '../../contract'
+import { Guide, type Act } from '../../Guide'
 import type { Saved } from '../../panelState'
 import { loadMade, saveMade, type Made } from './status'
 import './panel.css'
 
 /** The report as one signed file that checks itself, and the key it is signed with. */
 export default function VerifiableReport(props: PanelProps) {
-  const { kase, changed } = props
+  const { kase, changed, goOn } = props
   const setView = useStore((s) => s.setView)
   const [key, setKey] = useState<SigningKey | null | undefined>(undefined)
   const [made, setMade] = useState<Saved<Made> | null>(null)
@@ -72,6 +72,7 @@ export default function VerifiableReport(props: PanelProps) {
     changed()
   }
 
+  const signed = !!made && !made.stale.length
   if (key === undefined) return <div className="empty">loading…</div>
   return (
     <div className="vr">
@@ -93,15 +94,12 @@ export default function VerifiableReport(props: PanelProps) {
                 The file holds real names and the whole of each event it cites, for whoever receives it. Message bodies stay out unless you add them; a claim whose rule read a body then says that part
                 was not checked. The rest of the case stays out.
               </div>
-              <div className="row">
-                <button className={`btn sm ${preview ? '' : 'primary'}`} disabled={!!progress} onClick={make}>
-                  {preview ? 'prepare again' : 'prepare the signed file'}
-                </button>
-                <span className="small dim" role="status">
+              {progress && (
+                <span className="dim" role="status">
                   {progress}
                 </span>
-              </div>
-              {preview && <Ready preview={preview} onSave={save} />}
+              )}
+              {preview && <Ready preview={preview} />}
             </div>
           </div>
         )}
@@ -112,7 +110,7 @@ export default function VerifiableReport(props: PanelProps) {
             </div>
           </div>
         ) : (
-          <KeyPanel signingKey={key} onChange={reload} />
+          <KeyPanel signingKey={key} onChange={reload} goOn={goOn} />
         )}
         {made && (
           <div className="panel">
@@ -129,6 +127,33 @@ export default function VerifiableReport(props: PanelProps) {
           </div>
         )}
       </div>
+      {key && canSign() && (
+        <Guide
+          tag={preview ? 'Ready' : signed ? 'Signed' : 'Next'}
+          head={preview ? 'Save the signed file' : signed ? 'The report is signed' : made ? 'Sign the report again' : 'Prepare the signed file'}
+          why={
+            preview
+              ? 'Read below what it states before it leaves. Nothing was sent.'
+              : signed
+                ? 'The case did not change since. Give the reader the fingerprint of your key by another way than the file.'
+                : 'One file holding the report, every statement in it and the records each one rests on. The reader checks it offline, without REMN.'
+          }
+          acts={[
+            ...(preview ? [{ name: 'Save the signed file', main: true, run: () => void save() }] : []),
+            { name: preview ? 'Prepare again' : 'Prepare the signed file', main: !preview && !signed, disabled: !!progress, run: () => void make() },
+            ...(goOn ? [{ ...goOn, main: !preview && signed }] : []),
+          ]}
+          did={
+            preview
+              ? [
+                  `${fmtNum(preview.file.payload.claims.length)} statements tied to ${fmtNum(preview.file.payload.records.length)} records`,
+                  `Signed with the key of ${key.signer}`,
+                  `${fmtBytes(preview.size)}, opens in any browser`,
+                ]
+              : []
+          }
+        />
+      )}
       <aside className="vr-about">
         <p>
           One HTML file holding the report, each claim it makes, and the records each claim rests on, signed. The person who receives it opens it in a browser, offline, and checks each claim against
@@ -154,8 +179,10 @@ export default function VerifiableReport(props: PanelProps) {
   )
 }
 
+const CLAIMS = 20
+
 /** What is about to leave, before it does. */
-function Ready({ preview: { file, size }, onSave }: { preview: { file: SignedFile; size: number }; onSave: () => void }) {
+function Ready({ preview: { file, size } }: { preview: { file: SignedFile; size: number } }) {
   const { claims, records, evidence } = file.payload
   const count = (k: string) => claims.filter((c) => c.kind === k).length
   const unhashed = evidence.filter((e) => !e.sha256).length
@@ -168,16 +195,20 @@ function Ready({ preview: { file, size }, onSave }: { preview: { file: SignedFil
       </span>
       {unhashed > 0 && <span style={{ color: 'var(--warn)' }}>{fmtNum(unhashed)} evidence files have no SHA-256: the reader cannot match their copy to them.</span>}
       {lost > 0 && <span style={{ color: 'var(--warn)' }}>{fmtNum(lost)} claims cite a record that is no longer in the case, and will show as not borne out.</span>}
-      <div className="row">
-        <button className="btn sm primary" onClick={onSave}>
-          <IconDownload /> save the signed file
-        </button>
+      <div className="vr-claims" role="list" aria-label="What the report states">
+        {claims.slice(0, CLAIMS).map((c, i) => (
+          <div key={i} role="listitem">
+            <span>{c.kind === 'text' ? c.text.slice(0, 160) : c.title}</span>
+            <span className="dim">{c.refs.length ? `rests on ${fmtNum(c.refs.length)} record${c.refs.length === 1 ? '' : 's'}` : 'your judgement'}</span>
+          </div>
+        ))}
+        {claims.length > CLAIMS && <span className="dim">and {fmtNum(claims.length - CLAIMS)} more, all in the file</span>}
       </div>
     </div>
   )
 }
 
-function KeyPanel({ signingKey, onChange }: { signingKey: SigningKey | null; onChange: () => Promise<void> }) {
+function KeyPanel({ signingKey, onChange, goOn }: { signingKey: SigningKey | null; onChange: () => Promise<void>; goOn?: Act }) {
   const [signer, setSigner] = useState(signingKey?.signer ?? '')
   const file = useRef<HTMLInputElement>(null)
   const run = (what: () => Promise<unknown>) =>
@@ -202,26 +233,24 @@ function KeyPanel({ signingKey, onChange }: { signingKey: SigningKey | null; onC
   )
   if (!signingKey)
     return (
-      <div className="panel">
-        <div className="panel-h">Signing key</div>
-        <div className="panel-b col" style={{ gap: 10 }}>
-          <div className="small">Signing needs a key of your own. It stays in this browser, where nothing can read it back, and it is never in a signed file or a case bundle.</div>
+      <>
+        <p className="vr-nokey">
+          A key created here cannot be copied to another machine or restored if this browser's data is erased. To sign from several machines, make one with openssl and import it in each: openssl
+          genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem
+        </p>
+        <input ref={file} type="file" accept=".pem,.key" hidden aria-label="private key file" onChange={(e) => void read(e.target.files?.[0])} />
+        <Guide
+          head="Create your signing key"
+          why="Signing needs a key of your own. It stays in this browser, where nothing can read it back, and it is never in a signed file or a case bundle."
+          acts={[
+            { name: 'Create a key', main: true, disabled: !signer.trim(), run: () => void run(() => createSigningKey(signer.trim())) },
+            { name: 'Import a key (PEM)', disabled: !signer.trim(), run: () => file.current?.click() },
+            ...(goOn ? [{ ...goOn, main: false }] : []),
+          ]}
+        >
           {name}
-          <div className="row">
-            <button className="btn sm primary" disabled={!signer.trim()} onClick={() => void run(() => createSigningKey(signer.trim()))}>
-              create a key
-            </button>
-            <button className="btn sm" disabled={!signer.trim()} onClick={() => file.current?.click()}>
-              import a key (PEM)
-            </button>
-            <input ref={file} type="file" accept=".pem,.key" hidden aria-label="private key file" onChange={(e) => void read(e.target.files?.[0])} />
-          </div>
-          <div className="hint">
-            A key created here cannot be copied to another machine or restored if this browser's data is erased. To sign from several machines, make one with openssl and import it in each: openssl
-            genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem
-          </div>
-        </div>
-      </div>
+        </Guide>
+      </>
     )
   return (
     <div className="panel">

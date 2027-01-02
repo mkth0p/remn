@@ -117,6 +117,7 @@ trimmed. The files are unchanged unless that README says otherwise.
 | IBM Plex Sans (home page) | `@fontsource/ibm-plex-sans` | SIL Open Font License 1.1 |
 | IBM Plex Mono (home page) | `@fontsource/ibm-plex-mono` | SIL Open Font License 1.1 |
 | JetBrains Mono Variable | `@fontsource-variable/jetbrains-mono` | SIL Open Font License 1.1 |
+| Martian Mono Variable (Investigation area) | `@fontsource-variable/martian-mono` | SIL Open Font License 1.1 |
 
 ## Data the operator downloads (not in the repository)
 
@@ -301,6 +302,7 @@ test libraries are not part of the built application and are not listed.
 | --- | --- | --- |
 | `@fontsource-variable/inter` | OFL-1.1 | REMN |
 | `@fontsource-variable/jetbrains-mono` | OFL-1.1 | REMN |
+| `@fontsource-variable/martian-mono` | OFL-1.1 | REMN |
 | `@fontsource/ibm-plex-mono` | OFL-1.1 | REMN |
 | `@fontsource/ibm-plex-sans` | OFL-1.1 | REMN |
 | `@tanstack/react-virtual` | MIT | REMN |
@@ -984,6 +986,7 @@ THE SOFTWARE.
 
 - npm `@fontsource-variable/inter`: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 - npm `@fontsource-variable/jetbrains-mono`: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) JetBrainsMono-Italic[wght].ttf: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+- npm `@fontsource-variable/martian-mono`: Copyright 2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono)
 - npm `@fontsource/ibm-plex-mono`: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ThinItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ExtraLight.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-ExtraLightItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Light.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-LightItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Regular.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Italic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Medium.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-MediumItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-SemiBold.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-SemiBoldItalic.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-Bold.ttf: Copyright 2017 IBM Corp. All rights reserved. IBMPlexMono-BoldItalic.ttf: Copyright 2017 IBM Corp. All rights reserved.
 - npm `@fontsource/ibm-plex-sans`: Copyright 2019 IBM Corp. All rights reserved. IBMPlexSans-Italic[wdth,wght].ttf: Copyright 2019 IBM Corp. All rights reserved.
 

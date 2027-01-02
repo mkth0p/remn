@@ -5,10 +5,12 @@ and a `vX.Y.Z` tag on `main` makes a GitHub release with a built archive.
 
 ## Unreleased
 
-- The Investigation area has a new design. The attack is drawn as a path across the top, one line for
-  each place it touched, and each step opens its record. The open part marks its steps there: what a
-  control stops, what a rule detects, what an explanation rests on. The parts moved from a second
-  list on the left to a row under the path ([Investigation area](docs/investigation.md)).
+- The Investigation area has a new design, in eight steps from choosing the story to the signed report.
+  The story's records are a grid, a line for each log and a column for each minute, and each step
+  colours it: what a rule flagged, what an explanation rests on, what a control stops, which logs are
+  missing. A guide beside the work says what to do next and why, and takes the last decision back. The
+  stories are compared side by side, the story is confirmed or dismissed without leaving the area, and
+  its records can be searched ([Investigation area](docs/investigation.md)).
 - A report can be signed into one file that anyone can check: the reader opens it in a browser,
   offline and without REMN, sees whether it changed since it was signed, and checks each claim
   against the records it quotes and against their own copy of the evidence. The file says what the

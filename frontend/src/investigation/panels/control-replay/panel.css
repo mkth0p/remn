@@ -1,148 +1,135 @@
 .cr {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-}
-.cr h3,
-.cr h4,
-.cr p {
-  margin: 0;
+  gap: 18px;
 }
 .cr h4 {
-  font-size: 12px;
-  font-weight: 500;
+  margin: 8px 0 0;
   color: var(--fg-2);
-  margin: 18px 0 4px;
-}
-.cr-stopped {
-  --cr: var(--ok);
-}
-.cr-unreached {
-  --cr: color-mix(in srgb, var(--ok) 55%, var(--fg-3));
-}
-.cr-maybe {
-  --cr: var(--sev-medium);
-}
-.cr-goes-on {
-  --cr: var(--sev-high);
+  font-weight: 400;
 }
 .cr-result {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .cr-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 44px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
 }
 .cr-count {
   display: flex;
-  flex-direction: column;
-  color: var(--fg-2);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--surface-2);
 }
-.cr-count b {
-  font-size: 38px;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--cr);
+/* not told by the colour alone: what falls with another step is an outline, what is uncertain is dithered */
+.cr-count::before,
+.cr-state::before {
+  content: '';
+  flex: none;
+  width: 11px;
+  height: 11px;
 }
-.cr .cr-lead {
-  flex-basis: 100%;
-  color: var(--fg-2);
+.cr-stopped::before,
+.cr-stopped .cr-state::before {
+  background: #8db9e6;
 }
-.cr-track {
-  display: flex;
-  gap: 2px;
+.cr-unreached::before,
+.cr-unreached .cr-state::before {
+  border: 2px solid #8db9e6;
 }
-.cr-cell {
-  flex: 1 1 0;
-  min-width: 3px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 2px;
-  background: var(--cr);
-  cursor: pointer;
+.cr-maybe::before,
+.cr-maybe .cr-state::before {
+  background: conic-gradient(#d9a24a 25%, #343a43 0 50%, #d9a24a 0 75%, #343a43 0) 0 0/4px 4px;
 }
-/* not told by the colour alone: what falls with another step is an outline, what is uncertain is hatched */
-.cr-cell.cr-unreached {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--cr);
+.cr-goes-on::before,
+.cr-goes-on .cr-state::before {
+  background: #ff6a4d;
 }
-.cr-cell.cr-maybe {
-  background: repeating-linear-gradient(135deg, var(--cr) 0 3px, transparent 3px 6px);
-}
-.cr-cell.later {
-  opacity: 0.18;
-}
-.cr-cell.here {
-  outline: 2px solid var(--fg-1);
-  outline-offset: 1px;
+.cr-step::before {
+  content: none;
 }
 .cr-play {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .cr-play input {
   flex: 1;
   min-width: 80px;
   max-width: 420px;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(var(--line-2), var(--line-2)) center / 100% 2px no-repeat;
+  cursor: pointer;
+}
+.cr-play input::-webkit-slider-thumb {
+  width: 11px;
+  height: 18px;
+  appearance: none;
+  background: #e6e4dc;
+}
+.cr-play input::-moz-range-thumb {
+  width: 11px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  background: #e6e4dc;
 }
 .cr-cols {
   display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  gap: 44px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 24px;
 }
 .cr-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
+  gap: 4px 16px;
+  margin-bottom: 4px;
 }
 .cr-head h3 {
   margin-right: auto;
 }
 .cr-control {
-  margin: 0 -12px;
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  transition: background 0.15s;
+  padding: 5px 6px;
+  border-top: 1px solid var(--line);
 }
 .cr-control:hover {
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  background: var(--surface-3);
 }
 .cr-control.on {
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
-}
-.cr-control + .cr-control {
-  margin-top: 2px;
+  background: var(--surface-2);
 }
 .cr-control > label {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  gap: 6px;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 10px;
   cursor: pointer;
+}
+.cr-control > label > input {
+  margin-top: 2px;
 }
 .cr-control > label > span {
   display: flex;
   flex-direction: column;
 }
 .cr-control.on .cr-name {
-  color: var(--fg-1);
-  font-weight: 600;
+  font-weight: 700;
 }
 .cr-more {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 6px 0 2px 24px;
+  padding: 4px 0 2px 24px;
   color: var(--fg-2);
+}
+.cr-more a {
+  color: var(--accent);
 }
 .cr-since {
   display: flex;
@@ -151,125 +138,119 @@
   gap: 6px;
 }
 .cr-since .input {
-  width: 140px;
-}
-.cr-step:first-child {
-  border-top: 0;
+  width: 150px;
+  color-scheme: dark;
 }
 .cr-steps {
-  list-style: none;
   margin: 0;
   padding: 0;
+  list-style: none;
 }
 .cr-step {
   border-top: 1px solid var(--line);
 }
 .cr-step-head {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) 92px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
   width: 100%;
-  padding: 11px 0;
+  padding: 5px 0;
   border: 0;
   background: none;
   color: inherit;
-  font: inherit;
+  font-size: inherit;
+  line-height: inherit;
   text-align: left;
   cursor: pointer;
 }
-.cr-step-head:hover .cr-title {
-  color: var(--fg-1);
+.cr-step-head:hover {
+  background: var(--surface-3);
 }
-.cr-time,
+.cr-time {
+  color: var(--fg-2);
+}
+.cr-time > span {
+  margin-left: 10px;
+}
 .cr-what {
   display: flex;
   flex-direction: column;
+  grid-row: 2;
+  grid-column: 1 / -1;
   min-width: 0;
 }
 .cr-title {
   overflow-wrap: anywhere;
 }
-.cr-title {
-  color: var(--fg-1);
-}
-.cr-stopped .cr-title,
-.cr-unreached .cr-title {
-  color: var(--fg-3);
-}
 .cr-state {
-  color: var(--cr);
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 .cr-detail {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  padding: 4px 0 14px 162px;
+  padding: 4px 0 12px 12px;
 }
 .cr-verdict {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) auto;
-  gap: 10px;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 4px 10px;
   align-items: start;
   width: 100%;
 }
-.cr-fixes td {
-  vertical-align: middle;
+.cr-verdict > .select {
+  grid-column: 2;
+  justify-self: start;
 }
 .cr-limits ul {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   padding-left: 18px;
+}
+/* a fix takes two lines: what it adds, then its cost */
+.cr-fixes thead {
+  display: none;
+}
+.cr-fixes tr {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  padding: 4px 0;
+}
+.inv-area .cr-fixes td {
+  border: 0;
+  padding: 2px 8px 2px 0;
+}
+.inv-area .cr-fixes .cr-fix {
+  grid-column: 1 / 3;
+  white-space: normal;
+}
+.inv-area .cr-fixes td:nth-child(2) {
+  grid-column: 3;
+  justify-self: end;
+  padding-right: 0;
+}
+.cr-fixes td:nth-child(2)::before {
+  content: 'steps it adds: ';
+  color: var(--fg-2);
 }
 .cr-fixes td .input {
   max-width: 100%;
 }
-@container inv-panel (max-width: 860px) {
-  /* a row takes two lines: the fix with what it adds, then its cost */
-  .cr-fixes thead {
-    display: none;
-  }
-  .cr-fixes tr {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    border-bottom: 1px solid var(--line);
-  }
-  .cr-fixes td {
-    border: 0;
-  }
-  .cr-fixes td:nth-child(2) {
-    grid-column: 2 / -1;
-    justify-self: end;
-  }
-  .cr-fixes td:nth-child(2)::before {
-    content: 'steps it adds: ';
-    font-family: var(--sans, inherit);
-  }
-  .cr-fixes .cr-fix {
-    white-space: normal;
-  }
+@container inv-panel (max-width: 620px) {
   .cr-cols {
     grid-template-columns: minmax(0, 1fr);
   }
-  .cr-detail {
-    padding-left: 0;
+  .cr-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-@container inv-panel (max-width: 560px) {
-  .cr-step-head {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .cr-time {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    gap: 8px;
-  }
-  .cr-verdict,
   .cr-fixes tr {
     grid-template-columns: minmax(0, 1fr);
   }
-  .cr-fixes td:nth-child(2) {
-    grid-column: auto;
+  .inv-area .cr-fixes :is(.cr-fix, td:nth-child(2)) {
+    grid-column: 1;
     justify-self: start;
   }
 }

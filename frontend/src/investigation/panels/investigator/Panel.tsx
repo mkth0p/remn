@@ -3,6 +3,7 @@ import { Badge, Empty, Spinner } from '../../../components/ui'
 import { SOURCE } from '../../../data/coverage/registry'
 import { fmtNum, fmtTs } from '../../../util/format'
 import type { Paint, PanelProps } from '../../contract'
+import { Guide } from '../../Guide'
 import { stepsCited, usePaint } from '../../paint'
 import { loadPanelState, savePanelState, type Saved } from '../../panelState'
 import { investigate } from './investigate'
@@ -17,7 +18,7 @@ const WHY: Record<Exclude<OpenQuestion['reason'], 'ask'>, string> = {
   'not-recorded': 'The log is in the case and this was not being recorded: it cannot be collected afterwards, another source may tell.',
 }
 
-const CITED = { tone: 'mark', label: 'of these steps speak for or against an explanation below' } as const
+const CITED = { tone: 'mark', label: 'cited by an explanation below' } as const
 const TALLY: Record<CheckResult, string> = { contradicts: 'ruling it out', against: 'against', for: 'for', open: 'not checkable' }
 
 export default function Panel(props: PanelProps) {
@@ -40,8 +41,10 @@ export default function Panel(props: PanelProps) {
       await savePanelState('investigator', now.current, value)
       if (alive.current) setSaved({ value, savedAt: Date.now(), stale: [] })
       now.current.changed()
+      return true
     } catch (e) {
       if (alive.current) setError((e as Error).message)
+      return false
     } finally {
       if (alive.current) setBusy(false)
     }
@@ -68,11 +71,15 @@ export default function Panel(props: PanelProps) {
 
   const res = saved?.value
   const answers = res?.answers ?? {}
-  const say = (id: string, value: Answers[string] | null) => {
+  const say = (id: string, value: Answers[string] | null, text: string) => {
     const { [id]: _was, ...rest } = answers
-    void run(value ? { ...rest, [id]: value } : rest)
+    void run(value ? { ...rest, [id]: value } : rest).then((ok) => {
+      if (ok) props.did?.(text, async () => savePanelState('investigator', now.current, await investigate(now.current, answers)))
+    })
   }
-  const matter = res?.matters.find((m) => m.id === open) ?? res?.matters[0]
+  const asks = res?.questions.filter((q) => q.reason === 'ask' && !answers[q.id]) ?? []
+  // what only the analyst can answer is opened first
+  const matter = res?.matters.find((m) => m.id === open) ?? res?.matters.find((m) => asks.some((q) => q.matter === m.id)) ?? res?.matters[0]
   const steps = props.story?.story.steps
   const painted = useMemo<Paint | null>(() => {
     if (!matter || !steps) return null
@@ -83,11 +90,18 @@ export default function Panel(props: PanelProps) {
     return cited.length ? { legend: [CITED], marks: new Map(cited.map((id) => [id, CITED])) } : null
   }, [matter, steps])
   usePaint(props.paint, painted)
+  const ask = matter && asks.find((q) => q.matter === matter.id)
+  const lead = matter && res?.questions.find((q) => q.matter === matter.id && q.reason !== 'ask')
+  const nextUp = res?.matters.find((m) => m !== matter && m.outcome === 'unsettled' && m.start >= (matter?.start ?? 0))
+  const did = res && [
+    `${fmtNum(res.matters.reduce((n, m) => n + m.rivals.length, 0))} explanations tested on ${fmtNum(res.stats.records)} records`,
+    `${fmtNum(res.matters.reduce((n, m) => n + m.rivals.length - standing(m).length, 0))} of them ruled out by a record`,
+  ]
 
   return (
     <div className="ivg">
       <div className="ivg-bar">
-        <span role="status">
+        <span role="status" className="dim">
           {busy ? (
             <>
               <Spinner /> Testing each explanation against the records…
@@ -100,7 +114,7 @@ export default function Panel(props: PanelProps) {
         </span>
         <span className="spacer" />
         {!busy && (
-          <button className="btn sm" onClick={() => void run(answers)}>
+          <button className="btn link" onClick={() => void run(answers)}>
             Test again
           </button>
         )}
@@ -129,16 +143,37 @@ export default function Panel(props: PanelProps) {
           {res.matters.length > 1 && (
             <nav className="ivg-list" aria-label="Matters">
               {res.matters.map((m) => (
-                <button key={m.id} className={m === matter ? 'active' : ''} aria-current={m === matter ? 'true' : undefined} onClick={() => setOpen(m.id)}>
+                <button
+                  key={m.id}
+                  className={[m === matter && 'active', !m.survivor && 'unsettled'].filter(Boolean).join(' ')}
+                  aria-current={m === matter ? 'true' : undefined}
+                  onClick={() => setOpen(m.id)}
+                >
                   <span className="t">{m.ask}</span>
-                  <span className={m.survivor ? 'v' : 'v unsettled'}>{verdictLine(m)}</span>
-                  <span className="when">{fmtTs(m.start)}</span>
+                  <span className="v">{verdictLine(m)}</span>
                 </button>
               ))}
             </nav>
           )}
-          <MatterView key={matter.id} matter={matter} questions={res.questions.filter((q) => q.matter === matter.id)} answers={answers} busy={busy} say={say} props={props} />
+          <MatterView key={matter.id} matter={matter} questions={res.questions.filter((q) => q.matter === matter.id && q !== ask)} answers={answers} busy={busy} say={say} props={props} />
         </div>
+      )}
+      {ask ? (
+        <AskGuide key={ask.id} q={ask} busy={busy} say={say} props={props} />
+      ) : res ? (
+        <Guide
+          tag={busy ? 'Testing' : 'Next'}
+          head={lead ? lead.ask : res.stats.unsettled ? `${fmtNum(res.stats.unsettled)} not settled by these records` : 'Every question is settled'}
+          why={lead ? `${WHY[lead.reason as keyof typeof WHY]} If it is found: ${lead.ifFound}` : res.matters.length ? 'Nothing more can be asked of you or collected for them.' : undefined}
+          acts={[
+            ...(lead && props.has('evidence-requests') ? [{ name: 'Collect it', main: true, run: () => request(props, lead) }] : []),
+            ...(nextUp ? [{ name: 'Next question', run: () => setOpen(nextUp.id) }] : []),
+            ...(props.goOn ? [{ ...props.goOn, main: !lead || !props.has('evidence-requests') }] : []),
+          ]}
+          did={did}
+        />
+      ) : (
+        busy && <Guide tag="Testing" head="Each explanation against the records" why="Every question gets its rival explanations, and only a record can rule one out." acts={[]} />
       )}
     </div>
   )
@@ -147,7 +182,8 @@ export default function Panel(props: PanelProps) {
 interface Shared {
   answers: Answers
   busy: boolean
-  say: (id: string, value: Answers[string] | null) => void
+  /** what was decided, in the words its undo is offered with */
+  say: (id: string, value: Answers[string] | null, text: string) => void
   props: PanelProps
 }
 
@@ -157,7 +193,9 @@ function MatterView({ matter: m, questions, ...shared }: { matter: Matter; quest
   const rivals = [...m.rivals].sort((a, b) => Number(b === survivor) - Number(a === survivor) || Number(b.stands) - Number(a.stands))
   return (
     <article className="ivg-matter" aria-labelledby={`ivg-${m.id}`}>
-      <h2 id={`ivg-${m.id}`}>{m.ask}</h2>
+      <h3 id={`ivg-${m.id}`} className="sr-only">
+        {m.ask}
+      </h3>
       <div className="small muted">
         {fmtTs(m.start)}
         {m.end !== m.start && ` to ${fmtTs(m.end)}`} · {fmtNum(m.records)} record{m.records === 1 ? '' : 's'}
@@ -257,13 +295,13 @@ function CheckView({ check: c, answers, busy, say, props }: { check: Check } & S
         {aside && (
           <div className="small">
             Set aside{c.setAside ? `: ${c.setAside}` : ''}.{' '}
-            <button className="btn ghost xs" disabled={busy} onClick={() => say(c.id, null)}>
+            <button className="btn ghost xs" disabled={busy} onClick={() => say(c.id, null, 'The check counts again')}>
               Count it again
             </button>
           </div>
         )}
         {answered && (
-          <button className="btn ghost xs" disabled={busy} onClick={() => say(answered, null)}>
+          <button className="btn ghost xs" disabled={busy} onClick={() => say(answered, null, 'Your answer was taken back')}>
             Take the answer back
           </button>
         )}
@@ -277,7 +315,7 @@ function CheckView({ check: c, answers, busy, say, props }: { check: Check } & S
             className="ivg-ask"
             onSubmit={(e) => {
               e.preventDefault()
-              say(c.id, { value: 'aside', note: note.trim() })
+              say(c.id, { value: 'aside', note: note.trim() }, 'A check was set aside')
             }}
           >
             <input className="input" autoFocus aria-label="Why it does not count" placeholder="Why it does not count" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -294,19 +332,39 @@ function CheckView({ check: c, answers, busy, say, props }: { check: Check } & S
   )
 }
 
-function QuestionView({ q, matter, busy, say, props }: { q: OpenQuestion; matter: Matter } & Shared) {
+const request = (props: PanelProps, q: OpenQuestion) =>
+  props.goTo('evidence-requests', {
+    from: 'investigator',
+    text: q.ask,
+    hosts: q.host ? [q.host] : [],
+    accounts: q.account ? [q.account] : [],
+    sources: q.sources,
+    period: { from: q.from, to: q.to },
+    cites: q.cites,
+  })
+
+/** What no record can settle: the analyst knows, or can ask. */
+function AskGuide({ q, busy, say, props }: { q: OpenQuestion } & Omit<Shared, 'answers'>) {
   const [note, setNote] = useState('')
-  const answer = (value: 'yes' | 'no') => say(q.id, { value, ...(note.trim() ? { note: note.trim() } : {}) })
-  const request = () =>
-    props.goTo('evidence-requests', {
-      from: 'investigator',
-      text: q.ask,
-      hosts: q.host ? [q.host] : [],
-      accounts: q.account ? [q.account] : [],
-      sources: q.sources,
-      period: { from: q.from, to: q.to },
-      cites: q.cites,
-    })
+  const answer = (value: 'yes' | 'no') => say(q.id, { value, ...(note.trim() ? { note: note.trim() } : {}) }, `Answered ${value}: ${q.ask}`)
+  return (
+    <Guide
+      tag="Only you can answer"
+      head={q.ask}
+      why={`If yes: ${q.ifFound} If no: ${q.ifNot}`}
+      acts={[
+        { name: 'Yes', disabled: busy, run: () => answer('yes') },
+        { name: 'No', disabled: busy, run: () => answer('no') },
+        ...(q.cites.length ? [{ name: 'See the record', run: () => props.openRecord(q.cites[0]) }] : []),
+        ...(props.goOn ? [{ ...props.goOn, main: false, name: 'Later' }] : []),
+      ]}
+    >
+      <input className="input" aria-label="Who said so, or how you know" placeholder="Who said so, or how you know" value={note} onChange={(e) => setNote(e.target.value)} />
+    </Guide>
+  )
+}
+
+function QuestionView({ q, matter, props }: { q: OpenQuestion; matter: Matter } & Shared) {
   return (
     <div className="ivg-question">
       {q.cites.length ? (
@@ -322,23 +380,13 @@ function QuestionView({ q, matter, busy, say, props }: { q: OpenQuestion; matter
         <dt>{q.reason === 'ask' ? 'if no' : 'if it is not'}</dt>
         <dd>{q.ifNot}</dd>
       </dl>
-      {q.reason === 'ask' ? (
+      {q.reason !== 'ask' && (
         <div className="ivg-ask">
-          <input className="input" aria-label="Who said so, or how you know" placeholder="Who said so, or how you know" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="btn sm" disabled={busy} onClick={() => answer('yes')}>
-            Yes
-          </button>
-          <button className="btn sm" disabled={busy} onClick={() => answer('no')}>
-            No
-          </button>
-        </div>
-      ) : (
-        <div className="ivg-ask">
-          <span className="small muted">
+          <span className="dim">
             {WHY[q.reason]} Collect from {matter.host && q.scope === 'host' ? q.host : 'the tenant'}, {fmtTs(q.from)} to {fmtTs(q.to)}: {q.sources.map((s) => SOURCE.get(s)?.label.en ?? s).join(', ')}.
           </span>
           {props.has('evidence-requests') && (
-            <button className="btn sm" onClick={request}>
+            <button className="btn link" onClick={() => request(props, q)}>
               Request it
             </button>
           )}

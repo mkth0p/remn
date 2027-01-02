@@ -56,7 +56,7 @@ describe('Missing evidence', () => {
     await db.events.bulkAdd([...rows('WS01'), ...rows('WS02')])
     const view = render(<Panel {...props()} />)
     fireEvent.click(await screen.findByLabelText('everything on WS02'))
-    fireEvent.click(screen.getByText('write the script for 1 Windows host(s)'))
+    fireEvent.click(screen.getByText('Write the script for 1 Windows host(s)'))
     await waitFor(() => expect(written).toHaveLength(1))
     const script = await written[0].blob.text()
     expect(written[0].name).toMatch(/^remn-collect-windows-r\d{8}-[0-9a-f]{6}\.ps1$/)

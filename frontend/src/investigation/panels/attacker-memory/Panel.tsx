@@ -9,6 +9,7 @@ import { getDb } from '../../../db/schema'
 import { toast } from '../../../state/store'
 import { fmtNum } from '../../../util/format'
 import type { Paint, PanelProps } from '../../contract'
+import { Guide } from '../../Guide'
 import { usePaint } from '../../paint'
 import { loadPanelState, savePanelState } from '../../panelState'
 import './panel.css'
@@ -23,7 +24,7 @@ const day = (ms: number | null) => (ms == null ? 'no date' : new Date(ms).toISOS
 const period = (p: { first: number | null; last: number | null }) => (p.first == null || day(p.first) === day(p.last) ? day(p.first) : `${day(p.first)} to ${day(p.last)}`)
 const plural = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)} ${n === 1 ? one : many}`
 const PROPOSED_SHOWN = 200
-const TICKED = { tone: 'mark', label: 'of these steps left a trace ticked below' } as const
+const TICKED = { tone: 'mark', label: 'left a trace ticked below' } as const
 const isTechnique = (t: { kind: string }) => t.kind === 'technique'
 
 /**
@@ -32,7 +33,7 @@ const isTechnique = (t: { kind: string }) => t.kind === 'technique'
  * the text offered for a report says nothing of it.
  */
 export default function Panel(props: PanelProps) {
-  const { kase, story, stories, openRecord, paint } = props
+  const { kase, story, stories, openRecord, paint, goOn, did } = props
   const caseId = kase.id!
   const [reading, setReading] = useState<Reading | null>(null)
   const [found, setFound] = useState<Comparison | null>(null)
@@ -105,8 +106,16 @@ export default function Panel(props: PanelProps) {
     if (!reading) return
     const chosen = reading.traits.filter((t) => picked.has(traitKey(t)))
     const traces = chosen.filter((t) => !isTechnique(t)).length
-    const record = await remember(caseId, chosen, keep, mine?.id)
+    const was = mine
+    const record = await remember(caseId, chosen, keep, was?.id)
     await savePanelState<Kept>('attacker-memory', subject.current, { record: record.id })
+    did?.(`${plural(traces, 'trace')} remembered`, async () => {
+      if (was) await remember(caseId, was.traits, was.keep, was.id)
+      else {
+        await forget(record.id)
+        await savePanelState('attacker-memory', subject.current, null)
+      }
+    })
     toast('ok', `${plural(traces, 'trace')} remembered for later cases`)
     await again(reading)
   }
@@ -119,6 +128,11 @@ export default function Panel(props: PanelProps) {
   const edit = async (work: Promise<unknown>) => {
     await work
     await again(reading)
+  }
+  const say = async (m: Match, link: Link | null) => {
+    const was = m.link
+    await edit(setLink(m.record.id, caseId, link))
+    did?.(link ? `Marked ${link === 'same' ? 'the same attacker' : 'another attacker'}` : 'The link was taken off', () => setLink(m.record.id, caseId, was ?? null))
   }
 
   if (error)
@@ -139,6 +153,14 @@ export default function Panel(props: PanelProps) {
     )
   const links = found.matches.filter((m) => m.strength !== 'weak' && m.link !== 'different')
   const rest = found.matches.filter((m) => !links.includes(m))
+  // one at a time: the guide asks about the first link nobody judged
+  const asked = links.find((m) => !m.link)
+  const traces = reading.traits.filter((t) => picked.has(traitKey(t)) && !isTechnique(t)).length
+  const same = !!mine && keep === mine.keep && mine.traits.length === picked.size && mine.traits.every((t) => picked.has(traitKey(t)))
+  const compared = [
+    found.compared ? `Compared with ${plural(found.compared, 'earlier case')}` : 'No earlier case to compare with yet',
+    `${fmtNum(reading.rows)} records read for traces of the attacker`,
+  ]
   const label = (r: Remembered) => (r.caseId != null ? (names.get(r.caseId) ?? r.ref) : `${r.ref}, case deleted`)
   return (
     <div className="view-body am-panel">
@@ -154,44 +176,25 @@ export default function Panel(props: PanelProps) {
           )}
         </div>
         {busy && <Spinner />}
-        <button className="btn sm" disabled={busy} onClick={() => void again(null)}>
+        <button className="btn link" disabled={busy} onClick={() => void again(null)}>
           Compare again
         </button>
       </div>
       {(!found.assessed || !reading.assessed) && <div className="am-warn">The server did not answer, so addresses and domains were not weighed. None of them counts in this comparison.</div>}
 
       {links.map((m) => (
-        <MatchCard key={m.record.id} m={m} name={label(m.record)} openRecord={openRecord} onLink={(l) => void edit(setLink(m.record.id, caseId, l))} onShared={(h) => void edit(setShared(h, true))} />
+        <MatchCard key={m.record.id} m={m} name={label(m.record)} openRecord={openRecord} onLink={m === asked ? null : (l) => void say(m, l)} onShared={(h) => void edit(setShared(h, true))} />
       ))}
       {rest.length > 0 && (
         <details className="am-fold">
           <summary>{plural(rest.length, 'other case')} with little in common, or set apart by you</summary>
           {rest.map((m) => (
-            <MatchCard
-              key={m.record.id}
-              m={m}
-              name={label(m.record)}
-              openRecord={openRecord}
-              onLink={(l) => void edit(setLink(m.record.id, caseId, l))}
-              onShared={(h) => void edit(setShared(h, true))}
-            />
+            <MatchCard key={m.record.id} m={m} name={label(m.record)} openRecord={openRecord} onLink={(l) => void say(m, l)} onShared={(h) => void edit(setShared(h, true))} />
           ))}
         </details>
       )}
 
-      <RememberBox
-        reading={reading}
-        picked={picked}
-        setPicked={setPicked}
-        mine={mine}
-        keep={keep}
-        setKeep={setKeepChoice}
-        busy={busy}
-        whole={!story}
-        stories={stories.length}
-        openRecord={openRecord}
-        onSave={() => void save()}
-      />
+      <RememberBox reading={reading} picked={picked} setPicked={setPicked} mine={mine} keep={keep} setKeep={setKeepChoice} whole={!story} stories={stories.length} openRecord={openRecord} />
 
       {memory.length > 0 && (
         <details className="am-fold">
@@ -243,11 +246,43 @@ export default function Panel(props: PanelProps) {
           ))}
         </details>
       )}
+      {asked ? (
+        <Guide
+          tag="To decide"
+          head={`Is it the attacker of ${label(asked.record)}?`}
+          why={sentence(asked.basis)}
+          acts={[
+            { name: 'Same attacker', disabled: busy, run: () => void say(asked, 'same') },
+            { name: 'Another attacker', disabled: busy, run: () => void say(asked, 'different') },
+            ...(goOn ? [{ ...goOn, main: false, name: 'Later' }] : []),
+          ]}
+          did={compared}
+        />
+      ) : (
+        <Guide
+          tag={same ? 'Remembered' : 'Next'}
+          head={same ? 'This attacker will be recognised' : traces ? `Keep ${plural(traces, 'trace')} for later cases` : 'Nothing to keep yet'}
+          why={
+            same
+              ? 'A later case that shows one of these traces will say so here.'
+              : traces
+                ? 'The next case with the same address, domain or habit is then recognised on import. Only the ticked traces are kept, on this browser, without a name.'
+                : 'Confirm the story or escalate a finding, and its traces are offered here.'
+          }
+          acts={[
+            ...(same || (!traces && !mine)
+              ? []
+              : [{ name: mine ? `Update: keep ${plural(traces, 'trace')}` : `Remember ${plural(traces, 'trace')}`, main: true, disabled: busy || !traces, run: () => void save() }]),
+            ...(goOn ? [{ ...goOn, main: same || !traces }] : []),
+          ]}
+          did={compared}
+        />
+      )}
     </div>
   )
 }
 
-function MatchCard({ m, name, openRecord, onLink, onShared }: { m: Match; name: string; openRecord: PanelProps['openRecord']; onLink: (l: Link | null) => void; onShared: (h: Hit) => void }) {
+function MatchCard({ m, name, openRecord, onLink, onShared }: { m: Match; name: string; openRecord: PanelProps['openRecord']; onLink: ((l: Link | null) => void) | null; onShared: (h: Hit) => void }) {
   const counted = m.hits.filter((h) => h.counts === 'own' || h.counts === 'limited')
   const others = m.hits.filter((h) => !counted.includes(h))
   return (
@@ -279,12 +314,16 @@ function MatchCard({ m, name, openRecord, onLink, onShared }: { m: Match; name: 
           </div>
         )}
         <div className="row wrap">
-          <button className={`btn sm ${m.link === 'same' ? 'primary' : ''}`} aria-pressed={m.link === 'same'} onClick={() => onLink(m.link === 'same' ? null : 'same')}>
-            Same attacker
-          </button>
-          <button className={`btn sm ${m.link === 'different' ? 'primary' : ''}`} aria-pressed={m.link === 'different'} onClick={() => onLink(m.link === 'different' ? null : 'different')}>
-            Another attacker
-          </button>
+          {onLink && (
+            <>
+              <button className={`btn sm ${m.link === 'same' ? 'primary' : ''}`} aria-pressed={m.link === 'same'} onClick={() => onLink(m.link === 'same' ? null : 'same')}>
+                Same attacker
+              </button>
+              <button className={`btn sm ${m.link === 'different' ? 'primary' : ''}`} aria-pressed={m.link === 'different'} onClick={() => onLink(m.link === 'different' ? null : 'different')}>
+                Another attacker
+              </button>
+            </>
+          )}
           {counted.length > 0 && m.link !== 'different' && (
             <span className="row am-copy">
               <span className="small muted">Text for a report, without the earlier case:</span>
@@ -355,11 +394,9 @@ function RememberBox({
   mine,
   keep,
   setKeep,
-  busy,
   whole,
   stories,
   openRecord,
-  onSave,
 }: {
   reading: Reading
   picked: Set<string>
@@ -367,18 +404,15 @@ function RememberBox({
   mine: Remembered | null
   keep: boolean
   setKeep: (k: boolean) => void
-  busy: boolean
   whole: boolean
   stories: number
   openRecord: PanelProps['openRecord']
-  onSave: () => void
 }) {
   const [all, setAll] = useState(false)
   const confirmed = useMemo(() => reading.traits.filter((t) => t.confirmed && !isTechnique(t)), [reading])
   const proposed = useMemo(() => reading.traits.filter((t) => !t.confirmed && !isTechnique(t)), [reading])
   // said for context and never counted: they go along with the rest, on one line
   const techniques = reading.traits.filter((t) => isTechnique(t) && picked.has(traitKey(t))).map((t) => t.value)
-  const count = picked.size - techniques.length
   const named = Object.values(reading.named).reduce((n, x) => n + x, 0)
   const toggle = (t: Candidate) => {
     const next = new Set(picked)
@@ -468,11 +502,6 @@ function RememberBox({
             {plural(lost, 'remembered trace')} no longer in this reading: updating forgets {lost === 1 ? 'it' : 'them'}.
           </div>
         )}
-        <div>
-          <button className="btn primary" disabled={busy || !count} onClick={onSave}>
-            {mine ? `Update: keep ${plural(count, 'trace')}` : `Remember ${plural(count, 'trace')}`}
-          </button>
-        </div>
       </div>
     </section>
   )
